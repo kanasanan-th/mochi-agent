@@ -1,5 +1,6 @@
-import '@fontsource/pixelify-sans/latin-500.css';
-import '@fontsource/pixelify-sans/latin-700.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
 import './styles.css';
 
 import { SlimeScene } from './slime3d.js';
@@ -15,6 +16,7 @@ const els = {
   chatPanel: $('chat-panel'),
   chatMessages: $('chat-messages'),
   chatForm: $('chat-form'),
+  composerForm: $('chat-form'),
   chatInput: $('chat-input'),
   btnSend: $('btn-send'),
   btnClose: $('btn-close'),
@@ -24,11 +26,17 @@ const els = {
   btnNewSession: $('btn-new-session'),
   btnHistoryNew: $('btn-history-new'),
 
-  btnTabChat: $('btn-tab-chat'),
-  btnTabJobs: $('btn-tab-jobs'),
+  btnBack: $('btn-back'),
   btnTabHistory: $('btn-tab-history'),
-  runningBadge: $('running-badge'),
+  viewTitle: $('view-title'),
+  avatar: $('avatar'),
+  jobsChip: $('jobs-chip'),
   chatUnread: $('chat-unread'),
+  btnPlus: $('btn-plus'),
+  plusMenu: $('plus-menu'),
+  btnMode: $('btn-mode'),
+  modeMenu: $('mode-menu'),
+  attachments: $('attachments'),
 
   viewChat: $('view-chat'),
   viewJobs: $('view-jobs'),
@@ -149,17 +157,23 @@ function modelLabel(provider, id) {
 function setVisualStatus(state, effort = settings.effort) {
   const key = state === 'thinking' && effort === 'high' ? 'thinking_high' : state;
   els.statusDot.style.background = STATUS_COLORS[key] || STATUS_COLORS.idle;
-  els.statusLabel.textContent = state === 'thinking' ? `thinking · ${effort}` : state;
+  const labels = { idle: 'Ready', dragging: 'Moving', happy: 'Done', excited: 'Done', confused: 'Needs a look' };
+  els.statusLabel.textContent = state === 'thinking' ? `Working · ${effort}` : labels[state] || state;
 }
 
 function switchTab(tab) {
   activeTab = tab;
+  els.chatPanel.dataset.tab = tab;
   els.viewChat.classList.toggle('hidden', tab !== 'chat');
   els.viewJobs.classList.toggle('hidden', tab !== 'jobs');
   els.viewHistory.classList.toggle('hidden', tab !== 'history');
-  els.btnTabChat.classList.toggle('active', tab === 'chat');
-  els.btnTabJobs.classList.toggle('active', tab === 'jobs');
-  els.btnTabHistory.classList.toggle('active', tab === 'history');
+  // Chat is the home view; Jobs and Chats open on top of it with a back arrow.
+  els.btnBack.classList.toggle('hidden', tab === 'chat');
+  els.avatar.classList.toggle('hidden', tab !== 'chat');
+  els.btnTabHistory.classList.toggle('hidden', tab !== 'chat');
+  els.viewTitle.textContent = tab === 'jobs' ? 'Jobs' : tab === 'history' ? 'Chats' : 'Mochi';
+  els.composerForm.classList.toggle('hidden', tab !== 'chat');
+  closePopups();
   if (tab === 'chat') setUnread(0);
   if (tab === 'jobs') {
     renderJobs();
@@ -421,12 +435,12 @@ function renderJobs() {
   els.jobsSummary.textContent = `${running.length} running · ${jobs.length} total`;
 
   if (running.length > 0) {
-    els.runningBadge.textContent = String(running.length);
-    els.runningBadge.classList.remove('hidden');
+    els.jobsChip.textContent = `${running.length} job${running.length === 1 ? '' : 's'} running`;
+    els.jobsChip.classList.toggle('hidden', activeTab === 'jobs');
     els.liveTicker.classList.remove('hidden');
     els.liveTickerText.textContent = running[0].lastLog || `Running ${running[0].provider}`;
   } else {
-    els.runningBadge.classList.add('hidden');
+    els.jobsChip.classList.add('hidden');
     els.liveTicker.classList.add('hidden');
   }
 
@@ -438,7 +452,7 @@ function renderJobs() {
 
   for (const j of jobs) {
     const card = document.createElement('div');
-    card.className = `px job-card ${j.status}`;
+    card.className = `job-card ${j.status}`;
     const secs = j.endedAt ? ((j.endedAt - j.startedAt) / 1000).toFixed(1) : ((Date.now() - j.startedAt) / 1000).toFixed(0);
     const where = j.projectPath ? `${folderName(j.projectPath)}${j.scope ? '/' + j.scope : ''}` : 'no project';
     const label = { running: 'running', done: 'done', error: 'failed', cancelled: 'stopped' }[j.status] || j.status;
@@ -454,7 +468,7 @@ function renderJobs() {
     if (j.status === 'running') {
       const stop = document.createElement('button');
       stop.type = 'button';
-      stop.className = 'px-btn mini danger';
+      stop.className = 'btn mini danger';
       stop.title = 'Stop this job';
       stop.innerHTML = iconSvg('stop', 10);
       stop.addEventListener('click', () => api.cancelJob(j.id));
@@ -526,7 +540,7 @@ function renderSessions() {
 
   for (const s of sessions) {
     const card = document.createElement('div');
-    card.className = `px session-card${s.id === settings.active_session_id ? ' active' : ''}`;
+    card.className = `session-card${s.id === settings.active_session_id ? ' active' : ''}`;
     const where = s.project_path ? folderName(s.project_path) : 'no project';
     card.innerHTML = `
       <div class="session-info">
@@ -639,6 +653,7 @@ els.btnHistoryNew.addEventListener('click', newChat);
 function setChatOpen(open) {
   settings.chat_open = Boolean(open);
   closeAllDropdowns();
+  closePopups();
   if (settings.chat_open) {
     els.chatPanel.classList.remove('hidden');
     hideToast();
@@ -719,7 +734,7 @@ function makeCollapsible(bubble, body, startCollapsed) {
 
 function bubbleNode(msg, { collapsed = true } = {}) {
   const div = document.createElement('div');
-  div.className = `px bubble ${msg.role}`;
+  div.className = `bubble ${msg.role}`;
   if (msg.id) div.dataset.msgId = String(msg.id);
   const body = document.createElement('div');
   body.className = `bubble-body${msg.role === 'assistant' ? ' md' : ''}`;
@@ -741,23 +756,192 @@ const changesUI = createChangesUI({
   onNotice: (text) => showNotice(text)
 });
 
+// ---------------------------------------------------------------------------
+// Composer: + menu, permission mode, files given to Mochi
+// ---------------------------------------------------------------------------
 // Ask = read-only, Edit = the agent may change files (and every change can be
 // reviewed and undone).
-const modeBtn = $('btn-mode');
+const modeBtn = els.btnMode;
 function renderModeButton() {
   const ask = settings.mode === 'ask';
-  modeBtn.textContent = ask ? 'Ask' : 'Edit';
+  modeBtn.innerHTML = `${iconSvg(ask ? 'eye' : 'edit', 13)}${ask ? 'Ask' : 'Edit'}<span class="chev"></span>`;
   modeBtn.classList.toggle('ask', ask);
   modeBtn.title = ask
-    ? 'Ask mode: Mochi only reads and answers, it will not change files. Click for Edit mode.'
-    : 'Edit mode: Mochi may change files in the project; every change can be reviewed and undone. Click for Ask mode.';
+    ? 'Ask mode: Mochi only reads and answers, it will not change files.'
+    : 'Edit mode: Mochi may change files in the project; every change can be reviewed and undone.';
 }
-modeBtn.addEventListener('click', () => {
-  settings.mode = settings.mode === 'ask' ? 'edit' : 'ask';
-  renderModeButton();
-  queueSettingsSummary();
-  api.saveSettings({ mode: settings.mode });
-  soundEngine.playTypePop();
+
+function closePopups() {
+  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode]]) {
+    menu.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+}
+const popupOpen = () => !els.plusMenu.classList.contains('hidden') || !els.modeMenu.classList.contains('hidden');
+
+function togglePopup(menu, btn, render) {
+  const wasHidden = menu.classList.contains('hidden');
+  closeAllDropdowns();
+  closePopups();
+  if (wasHidden) {
+    render();
+    menu.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+  }
+}
+
+function menuItem(parent, { icon, label, right, onPick, disabled = false, desc = null, selected = false }) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `mi${desc ? ' desc' : ''}${selected ? ' on' : ''}`;
+  b.setAttribute('role', 'menuitem');
+  b.disabled = disabled;
+  const text = desc
+    ? `<span class="t"><b>${esc(label)}</b><span>${esc(desc)}</span></span>`
+    : `<span>${esc(label)}</span>`;
+  b.innerHTML = `${icon ? iconSvg(icon, 15) : ''}${text}${right ? `<span class="r">${esc(right)}</span>` : ''}${
+    selected ? `<span class="tick">${iconSvg('check', 14)}</span>` : ''
+  }`;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closePopups();
+    onPick?.();
+  });
+  parent.appendChild(b);
+}
+
+function renderPlusMenu() {
+  const m = els.plusMenu;
+  m.innerHTML = '';
+  menuItem(m, { icon: 'clip', label: 'Add files', right: 'Ctrl+U', onPick: addFilesFromDialog });
+  menuItem(m, { icon: 'folder', label: 'Add folder', right: 'Project', onPick: () => els.btnPickFolder.click() });
+  const sep = document.createElement('div');
+  sep.className = 'sep';
+  m.appendChild(sep);
+  menuItem(m, {
+    icon: 'shield',
+    label: 'Permission mode',
+    right: settings.mode === 'ask' ? 'Ask ›' : 'Edit ›',
+    onPick: () => setTimeout(() => togglePopup(els.modeMenu, els.btnMode, renderModeMenu), 0)
+  });
+}
+
+function renderModeMenu() {
+  const m = els.modeMenu;
+  m.innerHTML = '';
+  const scope = settings.project_path
+    ? `${folderName(settings.project_path)}${settings.scope_path ? ' / ' + settings.scope_path : ''}`
+    : 'the selected project';
+  const hd = document.createElement('div');
+  hd.className = 'hd';
+  hd.textContent = `WHAT MOCHI MAY DO IN ${scope.toUpperCase()}`;
+  m.appendChild(hd);
+  const pick = (mode) => () => {
+    settings.mode = mode;
+    renderModeButton();
+    queueSettingsSummary();
+    api.saveSettings({ mode });
+    soundEngine.playTypePop();
+  };
+  menuItem(m, { icon: 'eye', label: 'Ask', desc: 'Reads and answers. Never changes files.', selected: settings.mode === 'ask', onPick: pick('ask') });
+  menuItem(m, {
+    icon: 'edit',
+    label: 'Edit',
+    desc: 'Changes files inside the scope. Every change can be reviewed and undone.',
+    selected: settings.mode !== 'ask',
+    onPick: pick('edit')
+  });
+  menuItem(m, { icon: 'lock', label: 'Full access', desc: 'Also runs any command and network. Not offered yet.', disabled: true });
+}
+
+els.btnPlus.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePopup(els.plusMenu, els.btnPlus, renderPlusMenu);
+});
+els.btnMode.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePopup(els.modeMenu, els.btnMode, renderModeMenu);
+});
+document.addEventListener('click', (e) => {
+  if (popupOpen() && !e.target.closest?.('.menu-anchor')) closePopups();
+});
+
+// Files given to Mochi as context for the next message ---------------------------
+const MAX_ATTACHED = 8;
+let attached = [];
+
+const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+function renderAttachments() {
+  els.attachments.innerHTML = '';
+  els.attachments.classList.toggle('hidden', attached.length === 0);
+  for (const f of attached) {
+    const chip = document.createElement('span');
+    chip.className = 'file-chip';
+    chip.title = f.path;
+    chip.innerHTML = `<span class="name">${esc(f.name)}</span><span class="size">${fmtSize(f.size)}</span>`;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.setAttribute('aria-label', `Remove ${f.name}`);
+    x.innerHTML = iconSvg('close', 10);
+    x.addEventListener('click', () => {
+      attached = attached.filter((a) => a.path !== f.path);
+      renderAttachments();
+    });
+    chip.appendChild(x);
+    els.attachments.appendChild(chip);
+  }
+}
+
+function addFiles(list) {
+  let skipped = 0;
+  for (const f of list || []) {
+    if (attached.some((a) => a.path === f.path)) continue;
+    if (attached.length >= MAX_ATTACHED) {
+      skipped++;
+      continue;
+    }
+    attached.push(f);
+  }
+  if (skipped) showNotice(`At most ${MAX_ATTACHED} files per message; ${skipped} not added.`);
+  renderAttachments();
+  if (list?.length) soundEngine.playTypePop();
+}
+
+async function addFilesFromDialog() {
+  addFiles(await api.pickFiles());
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u' && settings.chat_open && activeTab === 'chat') {
+    e.preventDefault();
+    addFilesFromDialog();
+  }
+});
+
+// Drop files anywhere on the open chat.
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+els.chatPanel.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  els.chatPanel.classList.add('dropping');
+});
+els.chatPanel.addEventListener('dragover', (e) => {
+  if (hasFiles(e)) e.preventDefault();
+});
+els.chatPanel.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) els.chatPanel.classList.remove('dropping');
+});
+els.chatPanel.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  els.chatPanel.classList.remove('dropping');
+  const paths = [...e.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean);
+  addFiles(await api.describeFiles(paths));
 });
 
 // Links inside replies open in the system browser, never inside the pet window.
@@ -801,7 +985,7 @@ function streamAssistantReply(msg) {
 
   const content = msg.content || '';
   const div = document.createElement('div');
-  div.className = 'px bubble assistant typing';
+  div.className = 'bubble assistant typing';
   if (msg.id) div.dataset.msgId = String(msg.id);
   const body = document.createElement('div');
   body.className = 'bubble-body md';
@@ -1096,9 +1280,9 @@ els.btnRefreshCli.addEventListener('click', async () => {
   els.btnRefreshCli.disabled = false;
 });
 
-els.btnTabChat.addEventListener('click', () => switchTab('chat'));
-els.btnTabJobs.addEventListener('click', () => switchTab('jobs'));
+els.btnBack.addEventListener('click', () => switchTab('chat'));
 els.btnTabHistory.addEventListener('click', () => switchTab('history'));
+els.jobsChip.addEventListener('click', () => switchTab('jobs'));
 
 // ---------------------------------------------------------------------------
 // Sending
@@ -1110,7 +1294,12 @@ els.chatForm.addEventListener('submit', async (e) => {
   if (!text) return;
 
   closeAllDropdowns();
+  closePopups();
   if (activeTab !== 'chat') switchTab('chat');
+
+  const sentFiles = attached;
+  attached = [];
+  renderAttachments();
 
   els.chatInput.value = '';
   isBusy = true;
@@ -1119,7 +1308,7 @@ els.chatForm.addEventListener('submit', async (e) => {
   els.btnSend.disabled = true;
   autoGrowInput();
 
-  appendUserBubble(text);
+  appendUserBubble(sentFiles.length ? `${text}\n\nAttached: ${sentFiles.map((f) => f.name).join(', ')}` : text);
   soundEngine.playThinking(settings.effort);
   slime.setState('thinking', { effort: settings.effort });
   setVisualStatus('thinking', settings.effort);
@@ -1147,6 +1336,7 @@ els.chatForm.addEventListener('submit', async (e) => {
       model: settings.model,
       effort: settings.effort,
       mode: settings.mode,
+      attachments: sentFiles.map((f) => f.path),
       projectPath: settings.project_path,
       scopePath: settings.scope_path,
       sessionId: sentSessionId
@@ -1185,7 +1375,7 @@ els.chatForm.addEventListener('submit', async (e) => {
 function autoGrowInput() {
   const box = els.chatInput;
   box.style.height = 'auto';
-  box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`;
+  box.style.height = `${Math.min(Math.max(box.scrollHeight, 22), 132)}px`;
 }
 els.chatInput.addEventListener('input', autoGrowInput);
 els.chatInput.addEventListener('keydown', (e) => {
@@ -1194,7 +1384,8 @@ els.chatInput.addEventListener('keydown', (e) => {
     els.chatForm.requestSubmit();
   } else if (e.key === 'Escape') {
     e.preventDefault();
-    setChatOpen(false);
+    if (popupOpen()) closePopups();
+    else setChatOpen(false);
   }
 });
 

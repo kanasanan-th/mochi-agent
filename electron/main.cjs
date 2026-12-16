@@ -66,7 +66,7 @@ function clampToDisplays(x, y) {
 // the top of the screen there is no room above, so the layout flips: slime at
 // the top of the window, chat and bubble below. The slime itself never moves.
 // ---------------------------------------------------------------------------
-const SLIME_ZONE = 250; // slime canvas height
+const SLIME_ZONE = 200; // slime canvas height
 const ZONE_GAP_BOTTOM = 2; // #app bottom padding (normal layout)
 const ZONE_GAP_TOP = 2; // #app top padding (flipped layout)
 let layoutFlipped = false;
@@ -202,17 +202,21 @@ function createWindow() {
   });
 
   cursorTimer = setInterval(() => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
     const cursor = screen.getCursorScreenPoint();
     const bounds = mainWindow.getBounds();
-    mainWindow.webContents.send('cursor:update', {
-      cursorX: cursor.x,
-      cursorY: cursor.y,
-      winX: bounds.x,
-      winY: bounds.y,
-      winW: bounds.width,
-      winH: bounds.height
-    });
+    try {
+      mainWindow.webContents.send('cursor:update', {
+        cursorX: cursor.x,
+        cursorY: cursor.y,
+        winX: bounds.x,
+        winY: bounds.y,
+        winW: bounds.width,
+        winH: bounds.height
+      });
+    } catch {
+      // The page is reloading or closing; the next tick will try again.
+    }
   }, 33);
 }
 
@@ -409,17 +413,18 @@ function registerIpc() {
   // Chat ------------------------------------------------------------------
   ipcMain.handle(
     'ai:send-message',
-    async (_event, { text, provider, model, effort, mode, projectPath, scopePath, sessionId }) => {
+    async (_event, { text, provider, model, effort, mode, attachments, projectPath, scopePath, sessionId }) => {
       const cleanText = String(text || '').trim();
       if (!cleanText) return { error: 'Empty message' };
 
       const historyBefore = db.getMessages(sessionId, 12);
       const isFirstMessage = historyBefore.length === 0;
 
+      const files = describeFiles(attachments);
       const userMsg = db.addMessage({
         session_id: sessionId,
         role: 'user',
-        content: cleanText,
+        content: files.length ? `${cleanText}\n\nAttached: ${files.map((f) => f.name).join(', ')}` : cleanText,
         provider,
         model,
         effort
@@ -447,6 +452,7 @@ function registerIpc() {
           history: historyBefore,
           providerInfo,
           mode: mode === 'ask' ? 'ask' : 'edit',
+          attachments: files.map((f) => f.path),
           onLog: emitLogToRenderer,
           onJobsChange: emitJobsToRenderer
         });
@@ -491,6 +497,26 @@ function registerIpc() {
     await shell.openExternal(parsed.toString());
     return true;
   });
+
+  // Files given to the agent as context --------------------------------------
+  const describeFiles = (paths) =>
+    (Array.isArray(paths) ? paths : [])
+      .slice(0, 20)
+      .map((p) => {
+        try {
+          const st = fs.statSync(p);
+          return st.isFile() ? { path: path.resolve(p), name: path.basename(p), size: st.size } : null;
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+
+  ipcMain.handle('files:pick', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, { title: 'Add files', properties: ['openFile', 'multiSelections'] });
+    return res.canceled ? [] : describeFiles(res.filePaths);
+  });
+  ipcMain.handle('files:describe', (_event, paths) => describeFiles(paths));
 
   // Changed files: diff and undo -------------------------------------------
   const changesOf = (messageId) => {

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('slimeAPI', {
   getInitialState: () => ipcRenderer.invoke('app:get-initial-state'),
@@ -17,6 +17,17 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   selectSession: (sessionId) => ipcRenderer.invoke('sessions:select', sessionId),
   deleteSession: (sessionId) => ipcRenderer.invoke('sessions:delete', sessionId),
   clearHistory: (sessionId) => ipcRenderer.invoke('chat:clear-history', sessionId),
+
+  // Files given to the agent as context
+  pickFiles: () => ipcRenderer.invoke('files:pick'),
+  describeFiles: (paths) => ipcRenderer.invoke('files:describe', paths),
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
 
   // Files changed by an agent: diff and undo
   diffFile: (messageId, file) => ipcRenderer.invoke('changes:diff', { messageId, file }),

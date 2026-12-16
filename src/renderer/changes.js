@@ -1,3 +1,5 @@
+import { iconSvg } from './icons.js';
+
 // Review of files an agent changed: a card under the reply, a diff viewer,
 // and undo for one file or all of them.
 
@@ -17,16 +19,38 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
   view.className = 'diff-view hidden';
   view.innerHTML = `
     <div class="diff-head">
-      <button type="button" class="px-btn mini diff-back">Back</button>
-      <span class="diff-path"></span>
-      <button type="button" class="px-btn mini danger diff-undo">Undo file</button>
+      <button type="button" class="icon-btn diff-back" aria-label="Back to chat" title="Back">${iconSvg('back')}</button>
+      <div class="diff-title">
+        <span class="diff-path"></span>
+        <span class="diff-sub"></span>
+      </div>
+      <button type="button" class="btn mini danger diff-undo">Undo</button>
     </div>
-    <div class="diff-body px"></div>`;
+    <div class="diff-body"></div>
+    <div class="diff-foot">
+      <span class="diff-count"></span>
+      <button type="button" class="icon-btn diff-prev" aria-label="Previous file" title="Previous file">${iconSvg('back')}</button>
+      <button type="button" class="icon-btn diff-next" aria-label="Next file" title="Next file"><span style="display:block;transform:scaleX(-1)">${iconSvg('back')}</span></button>
+    </div>`;
   panel.appendChild(view);
   const vPath = view.querySelector('.diff-path');
   const vBody = view.querySelector('.diff-body');
   const vUndo = view.querySelector('.diff-undo');
+  const vSub = view.querySelector('.diff-sub');
+  const vCount = view.querySelector('.diff-count');
+  const vPrev = view.querySelector('.diff-prev');
+  const vNext = view.querySelector('.diff-next');
   let viewing = null; // { msg, file, refresh }
+
+  // Step through the changed files of the reply being reviewed.
+  function step(delta) {
+    if (!viewing) return;
+    const files = viewing.msg.changes.files;
+    const i = files.indexOf(viewing.file) + delta;
+    if (i >= 0 && i < files.length) openDiff(viewing.msg, files[i], viewing.refresh);
+  }
+  vPrev.addEventListener('click', () => step(-1));
+  vNext.addEventListener('click', () => step(1));
 
   const closeView = () => {
     view.classList.add('hidden');
@@ -64,8 +88,15 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
 
   async function openDiff(msg, file, refresh) {
     viewing = { msg, file, refresh };
+    const files = msg.changes.files;
+    const idx = files.indexOf(file);
     vPath.textContent = file.path;
     vPath.title = file.path;
+    vSub.innerHTML =
+      `${esc(file.status)}` + (file.added == null && file.removed == null ? '' : ` · <span class="ch-add">+${file.added ?? 0}</span> <span class="ch-del">−${file.removed ?? 0}</span>`);
+    vCount.textContent = `${idx + 1} of ${files.length}`;
+    vPrev.disabled = idx <= 0;
+    vNext.disabled = idx >= files.length - 1;
     syncUndoButton(vUndo, msg, file);
     vBody.innerHTML = '<div class="diff-line meta">Loading…</div>';
     view.classList.remove('hidden');
@@ -135,6 +166,7 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
         <div class="ch-head">
           <span class="ch-title">${open.length ? `${open.length} file${open.length === 1 ? '' : 's'} changed` : 'All changes undone'}${more}</span>
           ${open.length ? `<span class="ch-sum"><span class="ch-add">+${add}</span><span class="ch-del">−${del}</span></span>` : ''}
+          ${open.length ? '<button type="button" class="ch-review">Review</button>' : ''}
           ${open.length ? `<button type="button" class="ch-undo-all${armedOf(msg).has('all') ? ' armed' : ''}">${armedOf(msg).has('all') ? 'Overwrite all?' : 'Undo all'}</button>` : ''}
         </div>
         <div class="ch-list"></div>`;
@@ -159,6 +191,11 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
         row.addEventListener('click', () => openDiff(msg, f, render));
         list.appendChild(row);
       }
+      box.querySelector('.ch-review')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const first = files.find((f) => !f.reverted) || files[0];
+        if (first) openDiff(msg, first, render);
+      });
       box.querySelector('.ch-undo-all')?.addEventListener('click', (e) => {
         e.stopPropagation();
         undo(msg, 'all', e.currentTarget, render);

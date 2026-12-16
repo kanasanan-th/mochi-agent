@@ -10,6 +10,7 @@
     "electron": "electron ."
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.2",
     "@fontsource/pixelify-sans": "^5.3.1",
     "dompurify": "^3.5.1",
     "marked": "^15.0.12",
