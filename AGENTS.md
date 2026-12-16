@@ -26,6 +26,7 @@ npm install
 npm run dev            # Vite (เปิด /sandbox.html เพื่อดูแอนิเมชัน)
 npm start              # build แล้วเปิด Electron
 npm test               # unit test (node:test)
+npm run test:e2e       # build แล้วเปิดแอป Electron จริง (ข้อมูลชั่วคราว + CLI ปลอม) ทดสอบแชท Playbook คลิปบอร์ด
 npm run test:matrix    # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก
 npm run typecheck      # tsc strict ทั้งฝั่ง main และ renderer
 npm run build:main     # esbuild bundle ฝั่ง main ไป dist-electron/
@@ -58,7 +59,8 @@ src/
     scene/                three.js: slime3d, monsters3d, slime/ (builders, materials), vfx/ (effects)
     libs/ utils/ types/   markdown, icons, sound, api (slimeAPI) และ type ของหน้าเว็บ
     sandbox.html, sandbox.ts   หน้าเล่นแอนิเมชันสำหรับนักพัฒนา
-test/unit/                เทสทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
+test/e2e/                 เทสเปิดแอป Electron จริงด้วย Playwright (helpers/ มี CLI ปลอม)
+test/unit/                เทสหน่วยทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)
 .agents/skills/           skills ของโปรเจกต์ (project-map, plan-build-verify, test-matrix, doc-workflow)
 docs/                     เอกสารเสริมของ ARCHITECTURE.md

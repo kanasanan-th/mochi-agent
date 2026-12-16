@@ -13,6 +13,10 @@ import {
   watchDisplays
 } from './services/window.service';
 
+/* End-to-end tests point the app at a throw-away data folder so they never touch the real database. */
+const dataDirOverride = process.env.MOCHI_USER_DATA;
+if (dataDirOverride) app.setPath('userData', dataDirOverride);
+
 const db = new SlimeDatabase();
 initWindowService(db);
 

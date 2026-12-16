@@ -15,9 +15,9 @@
 
 ## Next (ถัดไป)
 
-- [ ] ทดสอบฟีเจอร์ใหม่ทั้งหมดใน Electron จริง (companion, Playbook, สกิล VFX, หน้า Achievements)
+- [ ] ขยายเทส e2e: สกิล VFX/ฉาก 3D (ภาพ), หน้า Achievements, hotkey/tray, Playbook กับ CLI จริง
+- [ ] ให้ CI รัน `npm run test:e2e` (ยังไม่เคยรันบน GitHub Actions)
 - [ ] MCP server เล็กๆ ให้ CLI เรียก project map, กฎ code style และสรุป git
-- [ ] เทส e2e ของ UI (Playwright + Electron) สำหรับ Playbook และแชทหลัก
 - [ ] เทสหน้าเว็บ (pages/components) ที่ยังไม่มีเทสหน่วย
 - [ ] เปลี่ยนโมเดล 3D เป็นชุดที่สัญญาอนุญาตเอื้อต่อการแจกจ่าย (CC0/CC-BY) ก่อนปล่อยจริง
 

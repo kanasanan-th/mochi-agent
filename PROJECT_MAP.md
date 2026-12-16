@@ -1,10 +1,10 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=d8b88bc dirty=true files=241 generated=2026-12-16T16:16:08.717Z -->
+<!-- project-map: head=988e504 dirty=true files=246 generated=2026-12-16T16:30:30.671Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (155), Markdown (46), JavaScript (11), HTML (4), CSS (1)
-- Frameworks/tools: Electron, Vite, three.js, TypeScript, ESLint, Prettier
+- Languages: TypeScript (159), Markdown (46), JavaScript (12), HTML (4), CSS (1)
+- Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
 - `dev`: `vite`
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 20 test file(s) in test, .
+- 25 test file(s) in test/e2e, test, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -60,9 +60,11 @@ src/ (157, ts/md/glb)
     plan-build-verify/ (7, md/txt/html)
     test-matrix/ (7, md/txt/mjs)
     project-map/ (5, md/txt/mjs)
-test/ (19, ts/mjs)
+test/ (24, ts/cjs/mjs)
   unit/ (18, ts)
     helpers/ (1, ts)
+  e2e/ (5, ts/cjs)
+    helpers/ (2, ts/cjs)
   live/ (1, mjs)
 docs/ (4, md)
 scripts/ (4, mjs)
@@ -70,7 +72,7 @@ scripts/ (4, mjs)
   workflows/ (1, yml)
 .cursor/ (1, mdc)
   rules/ (1, mdc)
-Root files: skills-lock.json, tsconfig.test.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, package-lock.json, package.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, vite.config.mjs
+Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, package-lock.json, package.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, tsconfig.test.json, vite.config.mjs
 
 ## Recently changed (45 days)
 - electron/main.cjs (14)
@@ -80,4 +82,4 @@ Root files: skills-lock.json, tsconfig.test.json, .gitignore, .prettierignore, .
 - electron/cliRunner.cjs (10)
 - src/renderer/styles.css (10)
 - electron/preload.cjs (9)
-- electron/database.cjs (6)
+- package.json (7)

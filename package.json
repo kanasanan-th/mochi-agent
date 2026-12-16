@@ -21,7 +21,8 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:matrix",
     "test:matrix": "node .agents/skills/test-matrix/scripts/test_matrix.mjs verify --tests test/unit --require happy,edge,error,perf,notfound --security A01,A05,A08,A10 --llm LLM01,LLM02,LLM05,LLM06,LLM10",
     "build:main": "node scripts/build-main.mjs",
-    "typecheck": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && tsc -p tsconfig.test.json"
+    "typecheck": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && tsc -p tsconfig.test.json",
+    "test:e2e": "npm run build && node --import tsx --test --test-concurrency=1 test/e2e/*.e2e.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
@@ -42,6 +43,7 @@
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
+    "playwright": "^1.66.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
