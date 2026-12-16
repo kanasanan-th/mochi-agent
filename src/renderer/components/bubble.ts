@@ -1,6 +1,6 @@
-import { formatModelName } from '../logic/modelFormat';
+import { formatModelName } from '../logic/model-format';
 import { iconSvg } from '../libs/icons';
-import { decorateMochiBlocks, lockOldWidgets } from './playbookUi';
+import { decorateMochiBlocks, lockOldWidgets } from './playbook-ui';
 import { decorateCodeBlocks, renderMarkdown } from '../libs/markdown';
 import { soundEngine } from '../libs/sound';
 import { createChangesUI } from './changes';

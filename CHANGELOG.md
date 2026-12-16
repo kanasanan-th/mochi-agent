@@ -9,6 +9,7 @@
 - คำถามแบบเลือกข้อเดียวของ Playbook เลือกได้ข้อเดียวจริง (เดิมแต่ละตัวเลือกมีชื่อ radio ไม่ซ้ำกัน จึงติ๊กได้หลายข้อ) และการพิมพ์ "อื่นๆ" จะล้างตัวเลือกที่เลือกไว้
 
 ### Changed
+- ชื่อไฟล์ renderer และเทสที่เป็น camelCase เปลี่ยนเป็น kebab-case ให้ตรงกับฝั่ง main (เช่น `playbook-ui.ts`, `companion-runtime.ts`, `diff-parse.ts`, `model-format.ts`, `vfx/effects/black-hole.ts`) ชื่อฟังก์ชันที่ export ไม่เปลี่ยน
 - ขนาดสไลม์ตอนปกติเล็กลงเล็กน้อย และสไลม์ในฉากต่อสู้ใหญ่ขึ้น ให้ขนาดบนจอใกล้กัน (ฉากต่อสู้ใหญ่ขึ้นราว 0.7 เท่าของตอนปกติ จากเดิมราว 0.3 เท่า)
 - เปิด/ปิดแชทมีแอนิเมชันแบบ wobbly: แชทเด้งออกจากตัวสไลม์ ส่ายตอนหยุด และถูกดูดกลับเข้าตัวสไลม์ตอนปิด (สไลม์กระโดดและกลืนตาม) เคารพ `prefers-reduced-motion`
 - ย้ายโค้ดทั้งหมดเป็น TypeScript (strict, ไม่มี `any`): `electron/*.cjs` → `src/main/**` (แตก `main.cjs` เป็น `ipc/` + `services/`, `cliRunner` เป็น `services/chat/`, `database` เป็น `repositories/`), หน้าเว็บ → `src/renderer/{pages,components,logic,scene,store,...}`, สัญญา `window.slimeAPI` ใน `src/shared/types/slime-api.ts`

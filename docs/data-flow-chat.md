@@ -7,7 +7,7 @@
    1. ตรวจว่าโฟลเดอร์โปรเจกต์ใช้ได้ (`isUsableDir`) และ resolve พาธ
    2. โหมด Edit: สร้าง snapshot ก่อนเริ่ม (`snapshots`)
    3. ดึง memory ที่เปิดไว้ (`database.listMemories`) ถ้าเปิดใช้
-   4. `cliRunner.askAI` ประกอบ prompt (system prompt + memory + ประวัติ + ไฟล์แนบ) แล้วเรียก CLI หรือ Ollama เป็นโพรเซสลูกที่มีเวลาจำกัดและยกเลิกได้
+   4. `askAI` (`services/chat/ask.service.ts`) ประกอบ prompt (system prompt + memory + ประวัติ + ไฟล์แนบ) แล้วเรียก CLI หรือ Ollama เป็นโพรเซสลูกที่มีเวลาจำกัดและยกเลิกได้
    5. parse คำตอบเป็น JSON ของ Mochi (`normalizeSlimePayload`: reply, emotion, effect, remember ≤3 รายการ) ถ้า parse ไม่ได้ใช้ข้อความดิบ
 3. **หลังโมเดลตอบ**
    - Edit: สร้าง snapshot หลังงานและเก็บรายการไฟล์ที่เปลี่ยนไว้กับข้อความ (ดู diff/undo ได้ภายหลัง)

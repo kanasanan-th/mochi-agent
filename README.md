@@ -53,7 +53,7 @@ npm run check         # lint + format:check + test
 ```bash
 npm test          # unit test (node:test) ไม่ใช้ CLI จริง ไม่เสียโควต้า ~1 นาที
 ```
-ครอบ: `snapshots` (list/diff/undo, ไฟล์ใหญ่, conflict, path ออกนอกโปรเจกต์), `tools` (MCP/skills/commands, ไม่หลุด secret), `database` (migration, changes, นับไฟล์), `cliRunner` (parse JSON ของโมเดล, prompt, ไฟล์แนบ, npm shim, โมเดลของ agy), `layout` (ตำแหน่งหน้าต่างและการสลับด้าน) และตัว parse diff
+ครอบ: `snapshots` (list/diff/undo, ไฟล์ใหญ่, conflict, path ออกนอกโปรเจกต์), `tools` (MCP/skills/commands, ไม่หลุด secret), `database` (migration, changes, นับไฟล์), `cli-runner` (parse JSON ของโมเดล, prompt, ไฟล์แนบ, npm shim, โมเดลของ agy), `layout` (ตำแหน่งหน้าต่างและการสลับด้าน) และตัว parse diff
 
 เทสกับ CLI จริงเปิดใช้เองเท่านั้น (ใช้โควต้าเล็กน้อย โดยเลือกโมเดลเล็ก/ถูกที่สุดของแต่ละ CLI และ effort ต่ำ):
 ```bash

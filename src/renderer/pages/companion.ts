@@ -1,5 +1,5 @@
 import { soundEngine } from '../libs/sound';
-import { createCompanion } from '../logic/companionRuntime';
+import { createCompanion } from '../logic/companion-runtime';
 import { DEFAULT_PREFS as COMPANION_DEFAULTS } from '../logic/companion';
 import { state } from '../store/state';
 import { els } from '../store/elements';

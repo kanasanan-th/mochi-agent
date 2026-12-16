@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=780b585 dirty=true files=251 generated=2026-12-16T16:53:02.297Z -->
+<!-- project-map: head=5779daa dirty=true files=254 generated=2026-12-16T17:28:08.149Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (164), Markdown (46), JavaScript (12), HTML (4), CSS (1)
+- Languages: TypeScript (167), Markdown (46), JavaScript (12), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -11,7 +11,7 @@
 - `build`: `vite build && npm run build:main`
 - `start`: `npm run build && electron .`
 - `test`: `node scripts/run-tests.mjs`
-- `test:live`: `node test/live/ask-mode.live.mjs`
+- `test:live`: `node --import tsx test/live/ask-mode.live.mjs`
 - `pack`: `npm run build && electron-builder --dir`
 - `dist`: `npm run build && electron-builder`
 - `lint`: `eslint .`
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 30 test file(s) in test/e2e, test, .
+- 32 test file(s) in test/e2e, test, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -31,15 +31,15 @@
 - tsconfig.json
 
 ## Layout (files per folder)
-src/ (157, ts/md/glb)
-  renderer/ (94, ts/glb/html)
+src/ (158, ts/md/glb)
+  renderer/ (95, ts/glb/html)
     scene/ (31, ts/tmp)
     components/ (15, ts)
     pages/ (11, ts)
     types/ (8, ts)
     models/ (7, glb/md)
+    libs/ (5, ts)
     logic/ (5, ts)
-    libs/ (4, ts)
     store/ (4, ts)
     context/ (2, ts)
     utils/ (2, ts)
@@ -54,10 +54,10 @@ src/ (157, ts/md/glb)
     validation/ (1, ts)
   shared/ (1, ts)
     types/ (1, ts)
-test/ (29, ts/cjs/mjs)
-  unit/ (18, ts)
+test/ (31, ts/cjs/mjs)
+  unit/ (19, ts)
     helpers/ (1, ts)
-  e2e/ (10, ts/cjs)
+  e2e/ (11, ts/cjs)
     helpers/ (3, ts/cjs)
   live/ (1, mjs)
 .agents/ (29, md/txt/mjs)
@@ -77,9 +77,9 @@ Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGE
 ## Recently changed (45 days)
 - electron/main.cjs (14)
 - src/renderer/main.js (13)
+- src/renderer/styles.css (11)
 - src/renderer/index.html (11)
 - README.md (11)
 - electron/cliRunner.cjs (10)
-- src/renderer/styles.css (10)
 - electron/preload.cjs (9)
 - package.json (8)

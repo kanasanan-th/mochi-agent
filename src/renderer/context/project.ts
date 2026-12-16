@@ -1,4 +1,4 @@
-import { formatModelLabel, reconcileSelection } from '../logic/modelFormat';
+import { formatModelLabel, reconcileSelection } from '../logic/model-format';
 import { soundEngine } from '../libs/sound';
 import { iconSvg } from '../libs/icons';
 import { state } from '../store/state';

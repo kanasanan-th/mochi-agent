@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const runner = require('../../electron/cliRunner.cjs');
+const runner = require('../../src/main/services/cli-runner.service.ts');
 
 if (process.env.MOCHI_LIVE !== '1') {
   console.log('Skipped: this test uses real CLIs. Run it with  MOCHI_LIVE=1 npm run test:live');

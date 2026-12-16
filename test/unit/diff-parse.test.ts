@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDiff } from '../../src/renderer/logic/diffParse';
+import { parseDiff } from '../../src/renderer/logic/diff-parse';
 import type { DiffRow } from '../../src/renderer/types/diff.types';
 
 /* Line rows carry numbers; hunk rows have none. */

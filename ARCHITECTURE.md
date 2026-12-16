@@ -10,7 +10,7 @@
  หน้าเว็บ (src/renderer)             preload/index.ts           main (electron/)
  ┌──────────────────────┐   window.slimeAPI   ┌──────────────────────────────┐
  │ main.js  UI/แชท      │ ──────────────────▶ │ main.cjs  IPC handlers       │
- │ slime3d  ฉาก 3D      │   (contextBridge)   │  ├ cliRunner  → CLI / Ollama │
+ │ slime3d  ฉาก 3D      │   (contextBridge)   │  ├ cli-runner → CLI / Ollama │
  │ playbook*, companion*│ ◀────────────────── │  ├ database   → SQLite       │
  │ (logic บริสุทธิ์     │      events         │  ├ snapshots  → git object   │
  │  แยกจาก DOM)         │                     │  ├ progression/achievements  │
@@ -36,8 +36,8 @@
 | `src/shared/types/slime-api.ts` | สัญญา `window.slimeAPI` (type เดียวที่ main และ renderer ใช้ร่วมกัน) | ไม่มี |
 | `src/renderer/main.ts` + `pages/` + `components/` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | store, logic, scene |
 | `src/renderer/scene/slime3d.ts` + `monsters3d.ts` + `slime/` + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
-| `src/renderer/logic/companion.ts` + `companionRuntime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
-| `src/renderer/logic/playbook.ts` + `components/playbookUi.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
+| `src/renderer/logic/companion.ts` + `companion-runtime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
+| `src/renderer/logic/playbook.ts` + `components/playbook-ui.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
 
 ## การไหลของข้อมูลทางธุรกิจ
 

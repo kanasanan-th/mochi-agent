@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { QUAD_VERT } from './shaders';
-import { blackHole } from './effects/blackHole';
+import { blackHole } from './effects/black-hole';
 import { fireball } from './effects/fireball';
-import { iceShards } from './effects/iceShards';
+import { iceShards } from './effects/ice-shards';
 import { impact } from './effects/impact';
 import { lightning } from './effects/lightning';
-import { slimeBullet } from './effects/slimeBullet';
+import { slimeBullet } from './effects/slime-bullet';
 import type {
   ActiveEffect,
   BlackHoleOptions,

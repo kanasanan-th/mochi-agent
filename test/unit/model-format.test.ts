@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatModelName, formatModelLabel, reconcileSelection } from '../../src/renderer/logic/modelFormat';
+import { formatModelName, formatModelLabel, reconcileSelection } from '../../src/renderer/logic/model-format';
 
 test('[edge] formatModelName: defaults and empty values', () => {
   assert.equal(formatModelName('default'), 'Default');

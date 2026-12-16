@@ -7,7 +7,7 @@ import type {
   CompanionState,
   Insight
 } from '../../src/renderer/types/companion.types';
-import { createCompanion } from '../../src/renderer/logic/companionRuntime';
+import { createCompanion } from '../../src/renderer/logic/companion-runtime';
 
 const T0 = new Date('2026-03-10T14:00:00').getTime();
 const MIN = 60_000;

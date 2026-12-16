@@ -1,5 +1,5 @@
 import { iconSvg } from '../libs/icons';
-import { parseDiff } from '../logic/diffParse';
+import { parseDiff } from '../logic/diff-parse';
 import type { ChangedFile, ChangesMessage, ChangesUI, ChangesUiOptions } from '../types/changes.types';
 
 // Review of files an agent changed: a card under the reply, a diff viewer,
