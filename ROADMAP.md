@@ -15,7 +15,7 @@
 
 ## Next (ถัดไป)
 
-- [ ] ขยายเทส e2e: สกิล VFX/ฉาก 3D (ภาพ), หน้า Achievements, hotkey/tray, Playbook กับ CLI จริง
+- [ ] ขยายเทส e2e: ภาพของสกิล VFX รายตัว, tray, Playbook กับ CLI จริง (ตอนนี้ใช้ CLI ปลอม)
 - [ ] ให้ CI รัน `npm run test:e2e` (ยังไม่เคยรันบน GitHub Actions)
 - [ ] MCP server เล็กๆ ให้ CLI เรียก project map, กฎ code style และสรุป git
 - [ ] เทสหน้าเว็บ (pages/components) ที่ยังไม่มีเทสหน่วย

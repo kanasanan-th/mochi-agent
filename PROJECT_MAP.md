@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=988e504 dirty=true files=246 generated=2026-12-16T16:30:30.671Z -->
+<!-- project-map: head=780b585 dirty=true files=251 generated=2026-12-16T16:53:02.297Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (159), Markdown (46), JavaScript (12), HTML (4), CSS (1)
+- Languages: TypeScript (164), Markdown (46), JavaScript (12), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 25 test file(s) in test/e2e, test, .
+- 30 test file(s) in test/e2e, test, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -54,18 +54,18 @@ src/ (157, ts/md/glb)
     validation/ (1, ts)
   shared/ (1, ts)
     types/ (1, ts)
+test/ (29, ts/cjs/mjs)
+  unit/ (18, ts)
+    helpers/ (1, ts)
+  e2e/ (10, ts/cjs)
+    helpers/ (3, ts/cjs)
+  live/ (1, mjs)
 .agents/ (29, md/txt/mjs)
   skills/ (29, md/txt/mjs)
     doc-workflow/ (10, md/txt/html)
     plan-build-verify/ (7, md/txt/html)
     test-matrix/ (7, md/txt/mjs)
     project-map/ (5, md/txt/mjs)
-test/ (24, ts/cjs/mjs)
-  unit/ (18, ts)
-    helpers/ (1, ts)
-  e2e/ (5, ts/cjs)
-    helpers/ (2, ts/cjs)
-  live/ (1, mjs)
 docs/ (4, md)
 scripts/ (4, mjs)
 .github/ (2, md/yml)
@@ -82,4 +82,4 @@ Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGE
 - electron/cliRunner.cjs (10)
 - src/renderer/styles.css (10)
 - electron/preload.cjs (9)
-- package.json (7)
+- package.json (8)

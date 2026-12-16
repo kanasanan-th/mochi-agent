@@ -10,18 +10,18 @@ export interface Launched {
   page: Page;
   dataDir: string;
   errors: string[];
-  close(): Promise<void>;
+  close(keepData?: boolean): Promise<void>;
 }
 
 /* Starts the built app (dist + dist-electron) with a throw-away data folder, and a fake `claude` CLI first on PATH
    so no real model is called. Run `npm run build` before the e2e tests. */
-export async function launchMochi(): Promise<Launched> {
+export async function launchMochi(options: { dataDir?: string } = {}): Promise<Launched> {
   for (const f of ['dist/index.html', 'dist-electron/main.cjs']) {
     if (!fs.existsSync(path.join(ROOT, f))) throw new Error(`${f} is missing: run "npm run build" first`);
   }
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-e2e-'));
+  const dataDir = options.dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-e2e-'));
   const binDir = path.join(dataDir, 'bin');
-  fs.mkdirSync(binDir);
+  fs.mkdirSync(binDir, { recursive: true });
   const fake = path.join(ROOT, 'test/e2e/helpers/fake-claude.cjs');
   if (process.platform === 'win32') {
     fs.writeFileSync(
@@ -42,7 +42,7 @@ export async function launchMochi(): Promise<Launched> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    if (m.type() === 'error') errors.push(`console: ${m.text()} @ ${m.location().url}:${m.location().lineNumber}`);
   });
   await page.waitForSelector('#slime-canvas', { state: 'attached', timeout: 30_000 });
   /* The provider list is detected asynchronously; until it is shown, a message would go to the demo provider. */
@@ -54,9 +54,9 @@ export async function launchMochi(): Promise<Launched> {
     page,
     dataDir,
     errors,
-    async close() {
+    async close(keepData = false) {
       await app.close().catch(() => undefined);
-      fs.rmSync(dataDir, { recursive: true, force: true });
+      if (!keepData) fs.rmSync(dataDir, { recursive: true, force: true });
     }
   };
 }

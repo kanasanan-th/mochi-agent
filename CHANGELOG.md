@@ -11,7 +11,7 @@
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 
 ### Added
-- เทส e2e ที่เปิดแอป Electron จริงด้วย Playwright (`npm run test:e2e`): บูต, แชทกับ CLI ปลอม, widget ของ Playbook, วางรูปจากคลิปบอร์ด, companion opt-in, สร้างเอกสารโปรเจกต์ ใช้โฟลเดอร์ข้อมูลชั่วคราวผ่านตัวแปร `MOCHI_USER_DATA`
+- เทส e2e ที่เปิดแอป Electron จริงด้วย Playwright (`npm run test:e2e`): บูต, แชทกับ CLI ปลอม, Edit/Undo และ Ask/Edit, ไฟล์แนบ, memory, sessions, ยกเลิกงาน, Playbook (ask/plan/canvas), ความปลอดภัยของ preload/CSP/IPC, เปิดแอปซ้ำ, hotkey, ฉาก 3D ระหว่างงาน, หน้า Achievements, วางรูปจากคลิปบอร์ด รวม 34 ข้อ ใช้โฟลเดอร์ข้อมูลชั่วคราวผ่านตัวแปร `MOCHI_USER_DATA`
 - Playbook: ปุ่มใน Mochi พร้อมแถบขั้นตอน 6 ขั้น, บล็อก `mochi-ask` / `mochi-plan` / `mochi-canvas` ที่แสดงเป็นคำถาม แผน และ mock-up ให้ผู้ใช้เลือกด้วยปุ่ม
 - สร้างเอกสารโปรเจกต์จากแม่แบบ (AGENTS, WORKFLOW, SECURITY, CODE_STYLE, ARCHITECTURE, DESIGN, FEATURE, ROADMAP, CHANGELOG) และไฟล์ที่ Agent อื่นโหลด (CLAUDE.md, GEMINI.md, Copilot, Cursor) ซึ่งชี้ไปที่ AGENTS.md โดยไม่เขียนทับของเดิม
 - GitHub Actions CI: lint, format, test, build, ตรวจ skills และ `npm audit`
