@@ -1,0 +1,80 @@
+name: CI
+
+# Runs the same gates as `npm run check` plus build, skill validation and a
+# dependency audit. Read-only token; no secrets are used.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The unit tests and the build do not need the Electron binary.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  CI: 'true'
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (from the lockfile)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Validate skills
+        run: npm run skills:validate
+
+      - name: Build
+        run: npm run build
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install without running install scripts
+        run: npm ci --ignore-scripts
+
+      # What ships to users: a high or critical finding here fails the build.
+      - name: Audit runtime dependencies (fails on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Build tooling (electron-builder and friends): shown for awareness, does not fail the build.
+      - name: Audit build tooling (informational)
+        continue-on-error: true
+        run: npm audit --audit-level=high

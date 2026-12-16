@@ -1,0 +1,40 @@
+# FEATURE.md
+
+รายการฟีเจอร์ของ Mochi พร้อมสถานะ ปรับปรุงเมื่อเริ่มและเมื่อปิดงาน (ดู [WORKFLOW.md](WORKFLOW.md))
+
+สถานะ: `planned` (วางแผน) · `in-progress` (กำลังทำ) · `done` (เสร็จและมีเทส) · `dropped` (ยกเลิก)
+
+## ฟีเจอร์
+
+| ฟีเจอร์ | สถานะ | คำอธิบาย | เกณฑ์สำเร็จ |
+| --- | --- | --- | --- |
+| แชทกับ CLI ของ Agent | done | ส่งงานหา Claude Code/Codex/Ollama พร้อมไฟล์แนบ, โหมด Ask/Edit, effort | เทส `cliRunner`; Ask ไม่แก้ไฟล์ |
+| ขอบเขตโปรเจกต์และ scope | done | Agent ทำงานเฉพาะโฟลเดอร์ที่เลือก | เทสพาธออกนอกโปรเจกต์ถูกปฏิเสธ |
+| Snapshot / diff / undo | done | ดูและย้อนการแก้ไขของ Agent | เทส `snapshots` |
+| Memory ข้ามแชท | done | จำสิ่งที่ผู้ใช้บอกเอง ลบได้ (`/memory`) | เทส `database`, `cliRunner` |
+| ภาพหน้าจอเป็น context | done | แคปจอ/วางรูปเป็นไฟล์แนบ (Ctrl+Alt+S) | เทส `capture` |
+| สไลม์ 3 มิติและฉากต่อสู้ | done | สไลม์โปร่งแสง, มอนสเตอร์ 5 ชนิด, พื้นป่า, intro วาร์ป | ตรวจใน sandbox |
+| เอฟเฟกต์สกิล (VFX) | done | fireball, slime bullet, black hole, lightning, ice shards + สกิลเดิม | ตรวจใน sandbox (Battle Lab) |
+| ระบบ RPG: เลเวล ภารกิจ สตรีค | done | XP, rank, ปลดล็อกสกิลและของตกแต่ง | เทส `progression` |
+| Achievement และตำรามอนสเตอร์ | done | 46 รายการ, หน้า Achievements, แจ้งเตือนตอนปลดล็อก | เทส `achievements` |
+| Companion (ผู้ช่วยตอนว่าง) | done | แนะนำเรื่อง git, พักสายตา, ภารกิจ, error ในคลิปบอร์ด (opt-in) | เทส `companion*`, `gitInsights` |
+| ท่าตอนว่าง ซ้อมสกิล ของกิน | done | fidget 4 ท่า, ซ้อมกับเป้าฝึก, ของกิน 4 ชนิด | ตรวจใน sandbox |
+| Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow | `npm run skills:validate` + เทส |
+| Lint/format gate และ CI | in-progress | ESLint + Prettier + GitHub Actions | CI ผ่านบน push |
+| Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |
+| คำสั่งเสียง | dropped | Windows ไม่รองรับภาษาไทยในตัวรู้จำเสียง | - |
+| MCP server ของ project-map | planned | ให้ CLI เรียกแผนที่โปรเจกต์/กฎได้โดยตรง | ดู ROADMAP.md |
+
+## แม่แบบสำหรับฟีเจอร์ใหม่
+
+```
+### {{ชื่อฟีเจอร์}}
+- เป้าหมาย / ผู้ใช้:
+- ขอบเขต (in scope):
+- ไม่ทำ (non-goals):
+- ข้อมูลที่เกี่ยวข้อง:
+- หน้าจอ: (ลิงก์ mock-up ใน DESIGN.md)
+- เกณฑ์สำเร็จ:
+- ความเสี่ยง/ความปลอดภัย:
+- เอกสารที่เกี่ยวข้อง: (ARCHITECTURE.md, docs/)
+```

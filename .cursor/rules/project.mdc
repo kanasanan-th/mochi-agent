@@ -1,0 +1,6 @@
+---
+description: กฎของโปรเจกต์ (ชี้ไปที่ AGENTS.md)
+alwaysApply: true
+---
+
+อ่านและทำตาม @AGENTS.md ก่อนทำงานทุกครั้ง ก่อน implement ให้อ่าน WORKFLOW.md และ SECURITY.md

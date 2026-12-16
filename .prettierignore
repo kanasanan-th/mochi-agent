@@ -1,0 +1,11 @@
+node_modules/
+dist/
+release/
+.claude/
+.agents/skills/upsert-skills/
+package-lock.json
+skills-lock.json
+*.glb
+*.md
+addon.py
+.agents/skills/*/assets/

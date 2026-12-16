@@ -8,8 +8,17 @@
     "build": "vite build",
     "start": "npm run build && electron .",
     "electron": "electron .",
-    "test": "node --test test/unit",
-    "test:live": "node test/live/ask-mode.live.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "test:live": "node test/live/ask-mode.live.mjs",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder",
+    "skills:validate": "node scripts/validate-skills.mjs",
+    "skills:sync": "node scripts/sync-skills.mjs --to claude",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm test"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
@@ -20,7 +29,44 @@
     "three": "^0.172.0"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
+    "@eslint/js": "^9.39.5",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "vite": "^6.2.0"
+  },
+  "build": {
+    "appId": "com.mochi.slimepet",
+    "productName": "Mochi",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
   }
 }

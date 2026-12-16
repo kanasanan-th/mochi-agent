@@ -1,0 +1,23 @@
+# Changelog
+
+รูปแบบตาม [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) และใช้ [Semantic Versioning](https://semver.org/) เมื่อออกเวอร์ชัน
+
+## [Unreleased]
+
+### Added
+- Playbook: ปุ่มใน Mochi พร้อมแถบขั้นตอน 6 ขั้น, บล็อก `mochi-ask` / `mochi-plan` / `mochi-canvas` ที่แสดงเป็นคำถาม แผน และ mock-up ให้ผู้ใช้เลือกด้วยปุ่ม
+- สร้างเอกสารโปรเจกต์จากแม่แบบ (AGENTS, WORKFLOW, SECURITY, CODE_STYLE, ARCHITECTURE, DESIGN, FEATURE, ROADMAP, CHANGELOG) และไฟล์ที่ Agent อื่นโหลด (CLAUDE.md, GEMINI.md, Copilot, Cursor) ซึ่งชี้ไปที่ AGENTS.md โดยไม่เขียนทับของเดิม
+- GitHub Actions CI: lint, format, test, build, ตรวจ skills และ `npm audit`
+- Achievement 46 รายการพร้อมตำรามอนสเตอร์ และหน้า Achievements
+- Companion: คำแนะนำตอนว่าง (git, พักสายตา, ภารกิจ, error ในคลิปบอร์ดแบบ opt-in), ท่าว่างใหม่, ซ้อมสกิล, ของกิน 4 ชนิด
+- เอฟเฟกต์สกิลใหม่ 5 แบบ, มอนสเตอร์ 5 ชนิดบนพื้นป่า, intro วาร์ป และสไลม์โปร่งใสขึ้น
+- Skills ของโปรเจกต์ 4 ตัวใน `.agents/skills` และตัวตรวจ/ซิงก์
+- ESLint + Prettier พร้อมคำสั่ง `npm run lint`, `format`, `check`
+
+### Changed
+- จัดรูปแบบโค้ดทั้งโปรเจกต์ด้วย Prettier (ไม่เปลี่ยนพฤติกรรม)
+- Battle Lab ใน sandbox: เลือกมอนสเตอร์/สกิล หยุด/ก้าวทีละเฟรม ปรับความเร็ว
+
+### Security
+- Mock-up จากโมเดลถูกกรอง (ตัด script, form, URL ภายนอก) และแสดงใน iframe sandbox ที่มี CSP `default-src 'none'`
+- บล็อกของโมเดลถูกตรวจ schema และจำกัดขนาดก่อนแสดง

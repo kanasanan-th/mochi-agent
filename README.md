@@ -35,6 +35,20 @@ npm run build
 npm run electron
 ```
 
+## Playbook และเอกสารโปรเจกต์
+ปุ่ม **Playbook** ในแถบพิมพ์ (หรือพิมพ์ `/playbook`) พา Mochi ทำฟีเจอร์ตามลำดับ: ถามให้เข้าใจ → ร่างแผนรออนุมัติ → mock-up → อัปเดตเอกสาร → implement (server ก่อน) → สรุป ตัวเลือกที่ผู้ใช้ต้องตัดสินใจแสดงเป็นปุ่ม/ช่องติ๊ก และ mock-up แสดงใน canvas ในแชท
+เมนูเดียวกันสร้างเอกสารที่ขั้นตอนนี้ต้องใช้ (`AGENTS.md`, `WORKFLOW.md`, `SECURITY.md`, `CODE_STYLE.md`, `ARCHITECTURE.md`, `DESIGN.md`, `FEATURE.md`, `ROADMAP.md`, `CHANGELOG.md` และ `CLAUDE.md`/`GEMINI.md` ที่ชี้ไป `AGENTS.md`) โดยไม่เขียนทับไฟล์เดิม อ่านขั้นตอนเต็มที่ [WORKFLOW.md](WORKFLOW.md) และกฎที่ [AGENTS.md](AGENTS.md)
+
+## คุณภาพโค้ด (lint / format)
+```bash
+npm run lint          # ESLint (ตรวจบั๊กและความเสี่ยง เช่น eval, ตัวแปรไม่ได้ใช้)
+npm run lint:fix      # แก้ที่แก้อัตโนมัติได้
+npm run format        # Prettier เขียนทับให้เป็นสไตล์เดียวกัน
+npm run format:check  # ตรวจสไตล์เฉย ๆ (ใช้เป็น gate)
+npm run check         # lint + format:check + test
+```
+ค่าอยู่ที่ `eslint.config.mjs` และ `.prettierrc.json` (single quote, semicolon, ความกว้าง 120) ส่วนไฟล์ `.md` และไฟล์ 3D ไม่ถูกจัดรูปแบบ
+
 ## เทส
 ```bash
 npm test          # unit test (node:test) ไม่ใช้ CLI จริง ไม่เสียโควต้า ~1 นาที

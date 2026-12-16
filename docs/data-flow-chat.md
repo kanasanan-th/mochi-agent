@@ -1,0 +1,20 @@
+# การไหลของข้อมูล: ส่งข้อความหาโมเดล
+
+**ผู้เริ่ม:** ผู้ใช้กดส่งในแชท (`submitPromptText` ใน `src/renderer/main.js`)
+
+1. **หน้าเว็บ** เก็บข้อความ ไฟล์แนบ (พาธ) โหมด (Ask/Edit) effort โมเดล โปรเจกต์ และ scope แล้วเรียก `api.sendMessage` (IPC `ai:send-message`)
+2. **main** (`electron/main.cjs`)
+   1. ตรวจว่าโฟลเดอร์โปรเจกต์ใช้ได้ (`isUsableDir`) และ resolve พาธ
+   2. โหมด Edit: สร้าง snapshot ก่อนเริ่ม (`snapshots`)
+   3. ดึง memory ที่เปิดไว้ (`database.listMemories`) ถ้าเปิดใช้
+   4. `cliRunner.askAI` ประกอบ prompt (system prompt + memory + ประวัติ + ไฟล์แนบ) แล้วเรียก CLI หรือ Ollama เป็นโพรเซสลูกที่มีเวลาจำกัดและยกเลิกได้
+   5. parse คำตอบเป็น JSON ของ Mochi (`normalizeSlimePayload`: reply, emotion, effect, remember ≤3 รายการ) ถ้า parse ไม่ได้ใช้ข้อความดิบ
+3. **หลังโมเดลตอบ**
+   - Edit: สร้าง snapshot หลังงานและเก็บรายการไฟล์ที่เปลี่ยนไว้กับข้อความ (ดู diff/undo ได้ภายหลัง)
+   - บันทึกข้อความผู้ใช้และคำตอบลง SQLite
+   - memory ที่โมเดลเสนอถูกบันทึกเฉพาะเมื่อไม่มีไฟล์แนบ ไม่ใช้ slash command และไม่ใช้ MCP (กันการวางยา memory)
+   - `progression.recordTaskResult` คำนวณ XP/ภารกิจ/ความสำเร็จ
+4. **กลับหน้าเว็บ**: ข้อความ, รายการไฟล์ที่เปลี่ยน, ผล progression → วาดคำตอบ (Markdown ผ่าน DOMPurify; บล็อก `mochi-*` กลายเป็น widget) และสไลม์แสดงอารมณ์
+
+**กรณีล้มเหลว:** โฟลเดอร์ไม่พบ/ไม่มีสิทธิ์ → ข้อความผิดพลาดชัดเจน ไม่เรียก CLI; CLI ไม่ตอบหรือหมดเวลา → ข้อความ "ไม่มีคำตอบ" และนับเป็นงานล้มเหลว (ไม่ให้ XP, ตั้ง `lastFailed` เพื่อให้รางวัลเมื่อกลับมาทำสำเร็จ); ผู้ใช้กดยกเลิก → โพรเซสถูกฆ่า
+**ความปลอดภัย:** ขอบเขตโปรเจกต์/scope, โหมด Ask ไม่แก้ไฟล์, ย้อนกลับได้ทุกการแก้ไข ดู [SECURITY.md](../SECURITY.md)
