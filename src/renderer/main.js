@@ -6,6 +6,7 @@ import { SlimeScene } from './slime3d.js';
 import { soundEngine } from './sound.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { renderMarkdown, decorateCodeBlocks } from './markdown.js';
+import { createChangesUI } from './changes.js';
 
 const api = window.slimeAPI;
 const $ = (id) => document.getElementById(id);
@@ -98,6 +99,7 @@ let jobs = [];
 let liveLogs = [];
 let activeTab = 'chat';
 let settings = {
+  mode: 'edit',
   provider: 'demo',
   model: 'slime-mini',
   effort: 'medium',
@@ -191,7 +193,8 @@ function renderSettingsSummary() {
     : '<span class="muted">No project</span>';
   const effort = EFFORT_OPTIONS.find((e) => e.id === settings.effort)?.label || settings.effort;
   $('settings-summary-text').innerHTML =
-    `${where} <span class="muted">·</span> ${esc(p?.name || '-')} <span class="muted">·</span> ` +
+    `${where} <span class="muted">·</span> ${settings.mode === 'ask' ? 'Ask' : 'Edit'} <span class="muted">·</span> ` +
+    `${esc(p?.name || '-')} <span class="muted">·</span> ` +
     `${esc(modelLabel(p, settings.model))} <span class="muted">·</span> ${esc(effort)}`;
   const open = settingsOpen || !settings.project_path;
   settingsRows.classList.toggle('hidden', !open);
@@ -723,9 +726,39 @@ function bubbleNode(msg, { collapsed = true } = {}) {
   fillBody(body, msg.role, msg.content);
   div.appendChild(body);
   makeCollapsible(div, body, collapsed);
-  if (msg.role === 'assistant') div.appendChild(metaNode(msg));
+  if (msg.role === 'assistant') {
+    if (msg.changes?.files?.length) div.appendChild(changesUI.card(msg));
+    div.appendChild(metaNode(msg));
+  }
   return div;
 }
+
+// Files the agent changed: card under the reply, diff viewer, undo.
+const changesUI = createChangesUI({
+  api,
+  panel: els.chatPanel,
+  onSound: () => soundEngine.playTypePop(),
+  onNotice: (text) => showNotice(text)
+});
+
+// Ask = read-only, Edit = the agent may change files (and every change can be
+// reviewed and undone).
+const modeBtn = $('btn-mode');
+function renderModeButton() {
+  const ask = settings.mode === 'ask';
+  modeBtn.textContent = ask ? 'Ask' : 'Edit';
+  modeBtn.classList.toggle('ask', ask);
+  modeBtn.title = ask
+    ? 'Ask mode: Mochi only reads and answers, it will not change files. Click for Edit mode.'
+    : 'Edit mode: Mochi may change files in the project; every change can be reviewed and undone. Click for Ask mode.';
+}
+modeBtn.addEventListener('click', () => {
+  settings.mode = settings.mode === 'ask' ? 'edit' : 'ask';
+  renderModeButton();
+  queueSettingsSummary();
+  api.saveSettings({ mode: settings.mode });
+  soundEngine.playTypePop();
+});
 
 // Links inside replies open in the system browser, never inside the pet window.
 function handleLinkClick(e) {
@@ -821,6 +854,7 @@ function streamAssistantReply(msg) {
       div.removeEventListener('click', skip);
       div.classList.remove('typing');
       fillBody(body, 'assistant', content);
+      if (msg.changes?.files?.length) div.insertBefore(changesUI.card(msg), meta);
       meta.style.opacity = '1';
       slime.setSpeaking(false);
       els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
@@ -1112,6 +1146,7 @@ els.chatForm.addEventListener('submit', async (e) => {
       provider: settings.provider,
       model: settings.model,
       effort: settings.effort,
+      mode: settings.mode,
       projectPath: settings.project_path,
       scopePath: settings.scope_path,
       sessionId: sentSessionId
@@ -1192,6 +1227,7 @@ async function init() {
   jobs = data.jobs || [];
   settings = { ...settings, ...(data.settings || {}) };
   settingsOpen = Boolean(settings.settings_open);
+  renderModeButton();
   applyLayoutFlip(settings.layout_flipped);
 
   soundEngine.setEnabled(settings.sound_enabled);

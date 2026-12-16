@@ -2,6 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const initSqlJs = require('sql.js');
 
+function withChanges(row) {
+  if (!row) return row;
+  try {
+    row.changes = row.changes ? JSON.parse(row.changes) : null;
+  } catch {
+    row.changes = null;
+  }
+  return row;
+}
+
 class SlimeDatabase {
   constructor() {
     this.db = null;
@@ -58,6 +68,10 @@ class SlimeDatabase {
     const colNames = (cols[0]?.values || []).map((row) => row[1]);
     if (!colNames.includes('session_id')) {
       this.db.run('ALTER TABLE messages ADD COLUMN session_id INTEGER');
+    }
+    // Files an agent changed during the turn (JSON), for review and undo.
+    if (!colNames.includes('changes')) {
+      this.db.run('ALTER TABLE messages ADD COLUMN changes TEXT');
     }
 
     // Ensure any orphaned messages belong to a default session
@@ -236,14 +250,15 @@ class SlimeDatabase {
     effect = 'none',
     provider = null,
     model = null,
-    effort = null
+    effort = null,
+    changes = null
   }) {
     if (!this.db) return null;
     const createdAt = Date.now();
     this.db.run(
-      `INSERT INTO messages (session_id, role, content, emotion, effect, provider, model, effort, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [session_id, role, content, emotion, effect, provider, model, effort, createdAt]
+      `INSERT INTO messages (session_id, role, content, emotion, effect, provider, model, effort, changes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [session_id, role, content, emotion, effect, provider, model, effort, changes ? JSON.stringify(changes) : null, createdAt]
     );
     const idRes = this.db.exec('SELECT last_insert_rowid() as id');
     const id = idRes[0]?.values?.[0]?.[0] ?? null;
@@ -261,8 +276,26 @@ class SlimeDatabase {
       provider,
       model,
       effort,
+      changes,
       created_at: createdAt
     };
+  }
+
+  getMessage(id) {
+    if (!this.db || !id) return null;
+    const stmt = this.db.prepare(
+      'SELECT id, session_id, role, content, emotion, effect, provider, model, effort, changes, created_at FROM messages WHERE id = ?'
+    );
+    stmt.bind([id]);
+    const row = stmt.step() ? withChanges(stmt.getAsObject()) : null;
+    stmt.free();
+    return row;
+  }
+
+  updateMessageChanges(id, changes) {
+    if (!this.db || !id) return;
+    this.db.run('UPDATE messages SET changes = ? WHERE id = ?', [changes ? JSON.stringify(changes) : null, id]);
+    this.save();
   }
 
   getMessages(sessionId = null, limit = 80) {
@@ -270,7 +303,7 @@ class SlimeDatabase {
     let stmt;
     if (sessionId) {
       stmt = this.db.prepare(
-        `SELECT id, session_id, role, content, emotion, effect, provider, model, effort, created_at
+        `SELECT id, session_id, role, content, emotion, effect, provider, model, effort, changes, created_at
          FROM (
            SELECT * FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?
          ) ORDER BY id ASC`
@@ -278,7 +311,7 @@ class SlimeDatabase {
       stmt.bind([sessionId, limit]);
     } else {
       stmt = this.db.prepare(
-        `SELECT id, session_id, role, content, emotion, effect, provider, model, effort, created_at
+        `SELECT id, session_id, role, content, emotion, effect, provider, model, effort, changes, created_at
          FROM (
            SELECT * FROM messages ORDER BY id DESC LIMIT ?
          ) ORDER BY id ASC`
@@ -287,7 +320,7 @@ class SlimeDatabase {
     }
     const rows = [];
     while (stmt.step()) {
-      rows.push(stmt.getAsObject());
+      rows.push(withChanges(stmt.getAsObject()));
     }
     stmt.free();
     return rows;

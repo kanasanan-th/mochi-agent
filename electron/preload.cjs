@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   deleteSession: (sessionId) => ipcRenderer.invoke('sessions:delete', sessionId),
   clearHistory: (sessionId) => ipcRenderer.invoke('chat:clear-history', sessionId),
 
+  // Files changed by an agent: diff and undo
+  diffFile: (messageId, file) => ipcRenderer.invoke('changes:diff', { messageId, file }),
+  revertChanges: (messageId, files, force = false) => ipcRenderer.invoke('changes:revert', { messageId, files, force }),
+
   // Background jobs & live logs
   listJobs: () => ipcRenderer.invoke('jobs:list'),
   cancelJob: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),

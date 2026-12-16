@@ -8,7 +8,8 @@ const {
   cancelJob,
   getJobsSnapshot,
   resolveWorkspace,
-  listScopes
+  listScopes,
+  snapshots
 } = require('./cliRunner.cjs');
 
 const WINDOW_WIDTH = 460;
@@ -281,6 +282,7 @@ function registerIpc() {
     }
 
     const effort = ['low', 'medium', 'high'].includes(settings.effort) ? settings.effort : 'medium';
+    const mode = settings.mode === 'ask' ? 'ask' : 'edit';
 
     // No implicit project: the user has to choose where the agent may work.
     const projectPath = isUsableDir(settings.project_path) ? path.resolve(settings.project_path) : '';
@@ -306,6 +308,7 @@ function registerIpc() {
         provider,
         model,
         effort,
+        mode,
         sound_enabled: settings.sound_enabled !== false,
         chat_open: Boolean(settings.chat_open),
         settings_open: Boolean(settings.settings_open),
@@ -406,7 +409,7 @@ function registerIpc() {
   // Chat ------------------------------------------------------------------
   ipcMain.handle(
     'ai:send-message',
-    async (_event, { text, provider, model, effort, projectPath, scopePath, sessionId }) => {
+    async (_event, { text, provider, model, effort, mode, projectPath, scopePath, sessionId }) => {
       const cleanText = String(text || '').trim();
       if (!cleanText) return { error: 'Empty message' };
 
@@ -443,6 +446,7 @@ function registerIpc() {
           text: cleanText,
           history: historyBefore,
           providerInfo,
+          mode: mode === 'ask' ? 'ask' : 'edit',
           onLog: emitLogToRenderer,
           onJobsChange: emitJobsToRenderer
         });
@@ -455,7 +459,8 @@ function registerIpc() {
           effect: aiRes.effect,
           provider,
           model,
-          effort
+          effort,
+          changes: aiRes.changes
         });
         return { userMsg, assistantMsg, sessions: db.listSessions(40) };
       } catch (err) {
@@ -467,7 +472,8 @@ function registerIpc() {
           effect: 'question',
           provider,
           model,
-          effort
+          effort,
+          changes: err.changes || null
         });
         return { userMsg, assistantMsg, sessions: db.listSessions(40), error: err.message };
       }
@@ -484,6 +490,52 @@ function registerIpc() {
     if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) return false;
     await shell.openExternal(parsed.toString());
     return true;
+  });
+
+  // Changed files: diff and undo -------------------------------------------
+  const changesOf = (messageId) => {
+    const msg = db.getMessage(messageId);
+    if (!msg?.changes?.files?.length) throw new Error('No recorded changes for this reply');
+    return msg;
+  };
+
+  ipcMain.handle('changes:diff', async (_event, { messageId, file }) => {
+    try {
+      const { changes } = changesOf(messageId);
+      if (!changes.files.some((f) => f.path === file)) return { error: 'Unknown file' };
+      const diff = await snapshots.fileDiff(changes.root, changes.before, changes.after, file);
+      return { diff };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  // Reverts one file or all of them. A file edited again since the job is
+  // reported as a conflict and left alone unless `force` is set.
+  ipcMain.handle('changes:revert', async (_event, { messageId, files, force = false }) => {
+    try {
+      const msg = changesOf(messageId);
+      const { changes } = msg;
+      const wanted = files === 'all' ? changes.files.filter((f) => !f.reverted && f.revertible !== false) : changes.files.filter((f) => files.includes(f.path));
+      const result = { reverted: [], conflicts: [], errors: [] };
+      for (const f of wanted) {
+        try {
+          const r = await snapshots.revertFile(changes.root, changes.before, changes.after, f.path, { force });
+          if (r.conflict) result.conflicts.push(f.path);
+          else {
+            f.reverted = true;
+            result.reverted.push(f.path);
+          }
+        } catch (err) {
+          result.errors.push({ path: f.path, message: err.message });
+        }
+      }
+      db.updateMessageChanges(msg.id, changes);
+      emitLogToRenderer({ jobId: 0, level: 'warn', text: `reverted ${result.reverted.length} file(s)`, time: Date.now() });
+      return { ...result, changes };
+    } catch (err) {
+      return { error: err.message };
+    }
   });
 
   // Window ----------------------------------------------------------------
@@ -529,6 +581,7 @@ if (!app.requestSingleInstanceLock()) {
 
 async function startApp() {
   await db.init(path.join(app.getPath('userData'), 'slime-pet.sqlite'));
+  snapshots.init(app.getPath('userData'));
   registerIpc();
   createWindow();
   createTray();

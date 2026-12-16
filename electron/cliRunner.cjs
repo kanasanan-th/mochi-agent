@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const snapshots = require('./snapshots.cjs');
 
 const VALID_EMOTIONS = new Set(['idle', 'happy', 'excited', 'confused']);
 const VALID_EFFECTS = new Set([
@@ -488,7 +489,7 @@ function listScopes(projectPath) {
 // ---------------------------------------------------------------------------
 // Prompt + response handling
 // ---------------------------------------------------------------------------
-function buildConversationPrompt(userText, history, effort, workspace) {
+function buildConversationPrompt(userText, history, effort, workspace, mode = 'edit') {
   const effortHint =
     effort === 'high'
       ? 'Effort: HIGH. Work carefully and verify before answering.'
@@ -496,19 +497,33 @@ function buildConversationPrompt(userText, history, effort, workspace) {
       ? 'Effort: LOW. Answer briefly and directly.'
       : 'Effort: MEDIUM. Give a clear, balanced answer.';
 
+  const modeLine =
+    mode === 'ask'
+      ? '- MODE: ASK (read-only). You may read files and run read-only commands, but do NOT create, edit, move or delete files, and do not run anything that changes the project. If a change is needed, describe it or show it as a diff in your reply.'
+      : '- MODE: EDIT. You may create, edit and delete files inside the allowed scope. The app records every change so the user can review and undo it.';
+
   const scopeBlock = workspace.root
     ? `WORKSPACE BOUNDARY (mandatory):
 - Project root: ${workspace.root}
 - Allowed scope: ${workspace.cwd}${workspace.scope ? ` (sub-folder "${workspace.scope}")` : ' (whole project)'}
-- Read, create, edit or run commands ONLY inside the allowed scope.
-- Never touch files outside it. If the user asks for that, refuse and say which scope is active.`
+- Work ONLY inside the allowed scope.
+- Never touch files outside it. If the user asks for that, refuse and say which scope is active.
+${modeLine}`
     : `No project is selected. Do not read or modify any files on this computer; answer from general knowledge only.`;
 
+  // Earlier turns, with the files each one changed, so the agent can pick up
+  // where it left off.
   let historyBlock = '(no earlier messages)';
   if (history.length) {
-    const lines = history
-      .slice(-8)
-      .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${clip(m.content, 700)}`);
+    const lines = history.slice(-12).map((m) => {
+      let line = `${m.role === 'user' ? 'User' : 'Assistant'}: ${clip(m.content, 1500)}`;
+      const files = m.changes?.files;
+      if (files?.length) {
+        const list = files.slice(0, 15).map((f) => `${f.path} (${f.reverted ? 'reverted by user' : f.status})`);
+        line += `\n  [files changed in this turn: ${list.join(', ')}${files.length > 15 ? ', …' : ''}]`;
+      }
+      return line;
+    });
     historyBlock = lines.join('\n');
   }
 
@@ -585,7 +600,7 @@ const NOISE_PATTERNS = [
   /^\s*$/
 ];
 
-function runProcess({ bin, args, stdinText, cwd, jobId, onLog, label, timeoutMs = 240000 }) {
+function runProcess({ bin, args, stdinText, cwd, jobId, onLog, label, timeoutMs = 15 * 60 * 1000 }) {
   return new Promise((resolve, reject) => {
     const shown = args.map((a) => (a.length > 48 ? `${a.slice(0, 45)}…` : a)).join(' ');
     onLog?.({ jobId, level: 'run', text: `${label || bin.name} ${shown}`, time: Date.now() });
@@ -802,11 +817,14 @@ async function runClaude(ctx) {
     '-p',
     '--output-format', 'json',
     '--no-session-persistence',
-    '--restricted',
-    '--permission-mode', 'acceptEdits'
+    '--restricted'
   ];
+  // Ask mode: edits are refused (in print mode nothing can be approved).
+  if (ctx.mode === 'ask') args.push('--permission-mode', 'default');
+  else args.push('--permission-mode', 'acceptEdits');
   if (model && model !== 'default') args.push('--model', model);
   if (effort) args.push('--effort', effort);
+  if (ctx.mode === 'ask') args.push('--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit');
 
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'claude' });
 
@@ -831,7 +849,7 @@ async function runCodex(ctx) {
     'exec',
     '--skip-git-repo-check',
     '--ephemeral',
-    '-s', 'workspace-write',
+    '-s', ctx.mode === 'ask' ? 'read-only' : 'workspace-write',
     '--color', 'never',
     '-o', outFile
   ];
@@ -858,7 +876,7 @@ async function runAgy(ctx) {
 
   // agy takes the prompt through -p=<prompt> (stdin is not read) and the flag
   // must not be followed by another option, hence the "=" form.
-  const args = ['--sandbox', '--mode', 'accept-edits', '--output-format', 'text'];
+  const args = ['--sandbox', '--mode', ctx.mode === 'ask' ? 'plan' : 'accept-edits', '--output-format', 'text'];
 
   if (model && model !== 'default') {
     const entry = providerInfo?.models?.find((m) => m.id === model);
@@ -895,6 +913,8 @@ async function runOpenCode(ctx) {
   if (!bin) throw new Error('opencode CLI not found in PATH');
 
   const args = ['run'];
+  // opencode's built-in "plan" agent is its read-only agent.
+  if (ctx.mode === 'ask') args.push('--agent', 'plan');
   if (model && model !== 'default') args.push('-m', model);
 
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'opencode' });
@@ -910,6 +930,9 @@ async function runGemini(ctx) {
 
   const args = [];
   if (model && model !== 'default') args.push('-m', model);
+  // Headless Gemini cannot ask for approval, so edits need auto_edit; in Ask
+  // mode they stay at the default, where they are refused.
+  if (ctx.mode !== 'ask') args.push('--approval-mode', 'auto_edit');
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'gemini' });
   return requireOutput(run, 'gemini');
 }
@@ -944,6 +967,7 @@ async function askAI({
   text,
   history = [],
   providerInfo = null,
+  mode = 'edit',
   onLog,
   onJobsChange
 }) {
@@ -976,11 +1000,41 @@ async function askAI({
   emit({
     jobId,
     level: 'start',
-    text: `Job #${jobId} ${provider}/${model || 'default'} effort=${effort}`,
+    text: `Job #${jobId} ${provider}/${model || 'default'} effort=${effort} mode=${mode}`,
     time: Date.now()
   });
 
-  const prompt = buildConversationPrompt(text, history, effort, workspace);
+  // Edit mode: snapshot the scope before the agent runs, so the files it
+  // changes can be listed, diffed and reverted afterwards.
+  let before = null;
+  const canEdit = mode === 'edit' && workspace.root && !['demo', 'ollama'].includes(provider);
+  if (canEdit) {
+    if (await snapshots.isAvailable()) {
+      try {
+        emit({ jobId, level: 'info', text: 'snapshot of files before the job', time: Date.now() });
+        before = await snapshots.snapshot(workspace.root, workspace.scope);
+      } catch (err) {
+        emit({ jobId, level: 'warn', text: `snapshot skipped: ${clip(err.message, 120)}`, time: Date.now() });
+      }
+    } else {
+      emit({ jobId, level: 'warn', text: 'git not found: changed files will not be tracked', time: Date.now() });
+    }
+  }
+  const collectChanges = async () => {
+    if (!before) return null;
+    try {
+      const after = await snapshots.snapshot(workspace.root, workspace.scope);
+      const files = await snapshots.changedFiles(workspace.root, before, after);
+      emit({ jobId, level: 'info', text: `${files.length} file(s) changed`, time: Date.now() });
+      if (!files.length) return null;
+      return { root: workspace.root, scope: workspace.scope, before, after, files: files.slice(0, 300), total: files.length };
+    } catch (err) {
+      emit({ jobId, level: 'warn', text: `could not list changed files: ${clip(err.message, 120)}`, time: Date.now() });
+      return null;
+    }
+  };
+
+  const prompt = buildConversationPrompt(text, history, effort, workspace, mode);
   const ctx = {
     prompt,
     text,
@@ -988,6 +1042,7 @@ async function askAI({
     model,
     effort,
     workspace,
+    mode,
     cwd: workspace.cwd,
     providerInfo,
     jobId,
@@ -1008,6 +1063,7 @@ async function askAI({
     }
 
     const parsed = parseSlimeJson(raw);
+    parsed.changes = await collectChanges();
     job.status = 'done';
     job.endedAt = Date.now();
     emit({
@@ -1023,11 +1079,14 @@ async function askAI({
       job.endedAt = Date.now();
       emit({ jobId, level: 'err', text: clip(err.message || String(err), 200), time: Date.now() });
     }
+    // A failed or stopped job may still have changed files.
+    err.changes = await collectChanges();
     throw err;
   }
 }
 
 module.exports = {
+  snapshots,
   detectProviders,
   askAI,
   parseSlimeJson,

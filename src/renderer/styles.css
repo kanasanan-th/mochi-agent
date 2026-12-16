@@ -1270,6 +1270,203 @@ button {
   align-items: flex-end;
 }
 
+/* Ask / Edit mode toggle ---------------------------------------------------------- */
+.px-btn.mode-btn {
+  --fill: var(--amber);
+  --hi: var(--gold-hi);
+  --lo: var(--gold-lo);
+  height: 34px;
+  min-width: 50px;
+  padding: 0 8px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.px-btn.mode-btn.ask {
+  --fill: var(--slate);
+  --hi: var(--slate-hi);
+  --lo: var(--slate-lo);
+  color: #f3ead0;
+}
+
+/* Changed files card ---------------------------------------------------------------- */
+.changes-card {
+  margin-top: 8px;
+  padding: 6px 7px 5px;
+  background: rgba(27, 20, 14, 0.08);
+  box-shadow: inset 0 0 0 1px var(--parch-lo);
+  font-size: 11.5px;
+}
+
+.ch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-family: var(--font-pixel);
+  font-size: 11.5px;
+  color: #4a3316;
+}
+
+.ch-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ch-sum,
+.ch-counts {
+  display: inline-flex;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ch-add { color: #3f7a2b; }
+.ch-del { color: #a8372c; }
+.ch-bin { color: #7d6a48; }
+
+.ch-undo-all,
+.ch-undo {
+  padding: 1px 6px;
+  border: none;
+  background: rgba(27, 20, 14, 0.14);
+  color: #2a1d12;
+  font-family: var(--font-pixel);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ch-undo-all:hover,
+.ch-undo:hover:not(:disabled) {
+  background: var(--red);
+  color: #fff4ee;
+}
+
+.ch-undo-all.armed,
+.ch-undo.armed,
+.diff-undo.armed {
+  background: var(--red);
+  color: #fff4ee;
+}
+
+.ch-undo:disabled {
+  background: none;
+  color: #8a7754;
+  cursor: default;
+}
+
+.ch-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 168px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.ch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 3px;
+  cursor: pointer;
+}
+
+.ch-row:hover {
+  background: rgba(27, 20, 14, 0.1);
+}
+
+.ch-row.reverted .ch-path,
+.ch-row.reverted .ch-counts {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.ch-mark {
+  width: 15px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 10.5px;
+  color: #fff4ee;
+  background: var(--slate);
+}
+
+.ch-row.added .ch-mark { background: var(--green); }
+.ch-row.deleted .ch-mark { background: var(--red); }
+
+.ch-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* Diff viewer ------------------------------------------------------------------------- */
+.diff-view {
+  position: absolute;
+  inset: 30px 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px 9px;
+  background: var(--stone);
+}
+
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diff-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--gold-hi);
+}
+
+.diff-body {
+  --fill: var(--field);
+  --hi: var(--field-hi);
+  --lo: var(--field-lo);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  user-select: text;
+  scrollbar-width: thin;
+}
+
+.diff-line {
+  padding: 0 10px;
+  white-space: pre;
+  color: var(--text);
+}
+
+.diff-line.add { background: rgba(118, 169, 91, 0.2); color: #cfeabf; }
+.diff-line.del { background: rgba(192, 73, 61, 0.22); color: #f2c3bd; }
+.diff-line.hunk { color: #8fb6d8; background: rgba(76, 122, 148, 0.18); margin-top: 4px; }
+.diff-line.meta { color: var(--muted); white-space: normal; }
+
 /* Settings summary --------------------------------------------------------------- */
 .settings-summary {
   display: flex;
