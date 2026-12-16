@@ -1,0 +1,29 @@
+# Mochi — 3D Slime Desktop AI Assistant
+
+ผู้ช่วย AI รูปสไลม์ 3D แบบโปร่งแสงเงา ๆ ลอยอยู่บนหน้าจอคอมพิวเตอร์ด้วย **Electron + Three.js + SQLite (sql.js)**
+
+## ฟีเจอร์หลัก
+- **3D Translucent Glossy Slime (Three.js)**: ตัวสไลม์โปร่งแสงเงา ๆ พร้อมฟองอากาศด้านใน มีตาที่มองตามเมาส์ได้ทั่วทั้งหน้าจอ (global cursor tracking) และฟิสิกส์ยืดหดเด้งดึ๋ง (Squash & Stretch)
+- **ลากวางได้ทุกที่ + จำค่าใน Local SQLite**: ลากสไลม์ไปวางตรงไหนของหน้าจอก็ได้ พื้นที่โปร่งใสคลิกทะลุไปยังหน้าต่าง/Tab อื่นได้ และจำตำแหน่งสไลม์ การตั้งค่า และประวัติแชทไว้ในฐานข้อมูล SQLite (`slime-pet.sqlite`)
+- **UI แชทแบบย่อได้ + Auto-detect CLI**: คลิกที่ตัวสไลม์เพื่อเปิด/ย่อกล่องแชท มี Dropdown เลือก:
+  - **CLI Provider**: ตรวจจับอัตโนมัติจาก CLI ในเครื่อง (`claude`, `codex`, `agy`, `opencode`, `ollama`, `gemini` + `Demo Slime (Offline)`)
+  - **Model**: ดึงรายการโมเดลตาม CLI ที่เลือก (รวมถึงดึงรายการโมเดลท้องถิ่นจาก Ollama และ OpenCode)
+  - **Effort**: `low`, `medium`, `high`
+- **เสียงสังเคราะห์ + ท่าทาง + 3D Particle Effects**:
+  - สังเคราะห์เสียงดึ๋ง ๆ / เสียงป๊อป ด้วย Web Audio API ตอนคลิก ลาก วาง กำลังคิด และตอนตอบกลับ
+  - เปลี่ยนสี ท่าทาง และยิง Particle Effect ตามสถานะ: `idle`, `dragging`, `thinking` (ระดับ `high` เรืองแสงแรงและสั่นรัวพร้อมประกายสายฟ้า!), `happy`, `excited`, `confused`
+- **Markdown ในคำตอบ**: หัวข้อ, รายการ, ตาราง, task list, code block (มีปุ่ม Copy) แสดงผลระหว่างพิมพ์ทันที ผ่าน `marked` + `DOMPurify` และลิงก์จะเปิดใน browser ของระบบ
+- **Expand / Collapse**: ข้อความยาวจะย่อเหลือ ~240px พร้อมปุ่ม Show more / Show less ส่วน bubble บนตัวสไลม์จะแสดงราว 5 บรรทัด และคลิกเพื่อเปิดอ่านต่อในแชทได้
+- **Idle life**: ขยับตัวเล่นเองเป็นระยะ (มองซ้ายขวา, ส่ายตัว, กระโดด, ยืดตัว, หาว, เป่าฟอง), เอาเมาส์วางบนตัวเพื่อลูบหัว (หน้าแดง + หัวใจ) และหลับ (Zzz) เมื่อไม่มีการขยับเมาส์ 45 วินาที
+- **Structured JSON Response**: บังคับ AI ตอบกลับเป็น JSON `{ "reply", "emotion", "effect" }` พร้อมตัวแกะ JSON อัตโนมัติ
+
+## วิธีรัน
+```bash
+npm install
+npm start
+```
+หรือรันแบบ dev (Vite + Electron):
+```bash
+npm run build
+npm run electron
+```

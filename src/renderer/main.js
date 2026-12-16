@@ -1,0 +1,1076 @@
+import '@fontsource/pixelify-sans/latin-500.css';
+import '@fontsource/pixelify-sans/latin-700.css';
+import './styles.css';
+
+import { SlimeScene } from './slime3d.js';
+import { soundEngine } from './sound.js';
+import { hydrateIcons, iconSvg } from './icons.js';
+import { renderMarkdown, decorateCodeBlocks } from './markdown.js';
+
+const api = window.slimeAPI;
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  chatPanel: $('chat-panel'),
+  chatMessages: $('chat-messages'),
+  chatForm: $('chat-form'),
+  chatInput: $('chat-input'),
+  btnSend: $('btn-send'),
+  btnClose: $('btn-close'),
+  btnSound: $('btn-sound'),
+  soundIcon: $('sound-icon'),
+  btnRefreshCli: $('btn-refresh-cli'),
+  btnNewSession: $('btn-new-session'),
+  btnHistoryNew: $('btn-history-new'),
+
+  btnTabChat: $('btn-tab-chat'),
+  btnTabJobs: $('btn-tab-jobs'),
+  btnTabHistory: $('btn-tab-history'),
+  runningBadge: $('running-badge'),
+  chatUnread: $('chat-unread'),
+
+  viewChat: $('view-chat'),
+  viewJobs: $('view-jobs'),
+  viewHistory: $('view-history'),
+
+  btnPickFolder: $('btn-pick-folder'),
+
+  liveTicker: $('live-ticker'),
+  liveTickerText: $('live-ticker-text'),
+  btnTickerLogs: $('btn-ticker-logs'),
+  btnTickerStop: $('btn-ticker-stop'),
+
+  jobsList: $('jobs-list'),
+  jobsSummary: $('jobs-summary'),
+  liveLogList: $('live-log-list'),
+  btnClearLogs: $('btn-clear-logs'),
+  sessionsList: $('sessions-list'),
+
+  statusDot: $('status-dot'),
+  statusLabel: $('status-label'),
+  slimeZone: $('slime-zone'),
+  slimeCanvas: $('slime-canvas'),
+  speechToast: $('speech-toast'),
+  effortMeter: $('effort-meter')
+};
+
+const dd = {
+  project: { root: $('dd-project'), btn: $('dd-project-btn'), val: $('dd-project-val'), menu: $('dd-project-menu') },
+  scope: { root: $('dd-scope'), btn: $('dd-scope-btn'), val: $('dd-scope-val'), menu: $('dd-scope-menu') },
+  provider: { root: $('dd-provider'), btn: $('dd-provider-btn'), val: $('dd-provider-val'), menu: $('dd-provider-menu') },
+  model: { root: $('dd-model'), btn: $('dd-model-btn'), val: $('dd-model-val'), menu: $('dd-model-menu') },
+  effort: { root: $('dd-effort'), btn: $('dd-effort-btn'), val: $('dd-effort-val'), menu: $('dd-effort-menu') }
+};
+
+const STATUS_COLORS = {
+  idle: '#8fd0f4',
+  dragging: '#9fdcf8',
+  thinking: '#a3b9f1',
+  thinking_high: '#ffcf6a',
+  happy: '#8fe0d6',
+  excited: '#ffe09a',
+  confused: '#c0b2f2'
+};
+
+const EFFORT_OPTIONS = [
+  { id: 'low', label: 'Low', level: 1, hint: 'fast' },
+  { id: 'medium', label: 'Medium', level: 2, hint: 'balanced' },
+  { id: 'high', label: 'High', level: 3, hint: 'thorough' }
+];
+
+const LOG_TAGS = {
+  start: 'job',
+  run: 'run',
+  scope: 'scope',
+  info: 'info',
+  diag: 'cli',
+  out: 'out',
+  ok: 'ok',
+  err: 'error',
+  warn: 'warn'
+};
+
+let providers = [];
+let recentProjects = [];
+let scopes = [''];
+let sessions = [];
+let jobs = [];
+let liveLogs = [];
+let activeTab = 'chat';
+let settings = {
+  provider: 'demo',
+  model: 'slime-mini',
+  effort: 'medium',
+  sound_enabled: true,
+  chat_open: false,
+  project_path: '',
+  scope_path: '',
+  active_session_id: null
+};
+let isBusy = false;
+let toastTimer = null;
+let openDropdown = null;
+let cancelTypewriter = null;
+
+const slime = new SlimeScene(els.slimeCanvas);
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function folderName(p) {
+  if (!p) return '';
+  const parts = String(p).replace(/[\\/]+$/, '').split(/[\\/]/);
+  return parts[parts.length - 1] || p;
+}
+
+function fmtTime(ts) {
+  return new Date(ts || Date.now()).toLocaleTimeString('en-GB', { hour12: false });
+}
+
+function fmtDate(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function currentProvider() {
+  return providers.find((p) => p.id === settings.provider) || providers[0];
+}
+
+function modelLabel(provider, id) {
+  const m = provider?.models?.find((x) => x.id === id);
+  return m ? m.label : id;
+}
+
+function setVisualStatus(state, effort = settings.effort) {
+  const key = state === 'thinking' && effort === 'high' ? 'thinking_high' : state;
+  els.statusDot.style.background = STATUS_COLORS[key] || STATUS_COLORS.idle;
+  els.statusLabel.textContent = state === 'thinking' ? `thinking · ${effort}` : state;
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  els.viewChat.classList.toggle('hidden', tab !== 'chat');
+  els.viewJobs.classList.toggle('hidden', tab !== 'jobs');
+  els.viewHistory.classList.toggle('hidden', tab !== 'history');
+  els.btnTabChat.classList.toggle('active', tab === 'chat');
+  els.btnTabJobs.classList.toggle('active', tab === 'jobs');
+  els.btnTabHistory.classList.toggle('active', tab === 'history');
+  if (tab === 'chat') setUnread(0);
+  if (tab === 'jobs') {
+    renderJobs();
+    renderLiveLogs();
+  }
+  if (tab === 'history') renderSessions();
+}
+
+// Replies that arrived while the Chat tab was not on screen.
+let unreadCount = 0;
+function setUnread(n) {
+  unreadCount = n;
+  els.chatUnread.textContent = String(n);
+  els.chatUnread.classList.toggle('hidden', n === 0);
+}
+
+// ---------------------------------------------------------------------------
+// Dropdowns
+// ---------------------------------------------------------------------------
+function closeAllDropdowns() {
+  for (const d of Object.values(dd)) {
+    d.root.classList.remove('open');
+    d.menu.classList.add('hidden');
+  }
+  openDropdown = null;
+}
+
+function toggleDropdown(d) {
+  const wasOpen = d.root.classList.contains('open');
+  closeAllDropdowns();
+  if (!wasOpen) {
+    d.root.classList.add('open');
+    d.menu.classList.remove('hidden');
+    openDropdown = d.root;
+  }
+}
+
+for (const d of Object.values(dd)) {
+  d.btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleDropdown(d);
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (openDropdown && !openDropdown.contains(e.target)) closeAllDropdowns();
+});
+
+function addItem(menu, { html, selected = false, disabled = false, title = '', onPick }) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `dd-item${selected ? ' selected' : ''}`;
+  btn.disabled = disabled;
+  if (title) btn.title = title;
+  btn.innerHTML = html;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onPick?.();
+    closeAllDropdowns();
+  });
+  menu.appendChild(btn);
+}
+
+function renderProjectDropdown() {
+  const { val, menu, btn } = dd.project;
+  val.textContent = settings.project_path ? folderName(settings.project_path) : 'No project';
+  btn.title = settings.project_path || 'Choose a project folder first';
+  menu.innerHTML = '';
+
+  if (recentProjects.length === 0) {
+    addItem(menu, { html: '<span class="dd-left">Use "Open" to pick a folder</span>', disabled: true });
+  }
+  for (const p of recentProjects) {
+    addItem(menu, {
+      html: `<span class="dd-left">${esc(folderName(p))}</span><small>${esc(p)}</small>`,
+      selected: p === settings.project_path,
+      title: p,
+      onPick: async () => {
+        const res = await api.setProjectFolder(p);
+        if (res && !res.error) applyProject(res);
+      }
+    });
+  }
+}
+
+function applyProject(res) {
+  settings.project_path = res.projectPath;
+  settings.scope_path = '';
+  recentProjects = res.recentProjects || recentProjects;
+  scopes = res.scopes || [''];
+  renderProjectDropdown();
+  renderScopeDropdown();
+  soundEngine.playTypePop();
+  slime.emitParticles('sparkles', 4);
+}
+
+function renderScopeDropdown() {
+  const { val, menu, btn } = dd.scope;
+  const hasProject = Boolean(settings.project_path);
+  btn.disabled = !hasProject;
+  btn.style.opacity = hasProject ? '1' : '0.5';
+  val.textContent = settings.scope_path ? settings.scope_path : '/ (all)';
+  btn.title = hasProject
+    ? `Agent works only in: ${settings.project_path}${settings.scope_path ? '/' + settings.scope_path : ''}`
+    : 'Choose a project first';
+  menu.innerHTML = '';
+
+  for (const s of scopes) {
+    addItem(menu, {
+      html: `<span class="dd-left">${s ? esc(s) : '/ (whole project)'}</span>`,
+      selected: s === settings.scope_path,
+      onPick: async () => {
+        const res = await api.setProjectScope({ projectPath: settings.project_path, scopePath: s });
+        settings.scope_path = res.scopePath;
+        renderScopeDropdown();
+        soundEngine.playTypePop();
+      }
+    });
+  }
+}
+
+els.btnPickFolder.addEventListener('click', async () => {
+  closeAllDropdowns();
+  soundEngine.playClick();
+  const res = await api.pickProjectFolder();
+  if (res && !res.canceled) applyProject(res);
+});
+
+function renderProviderDropdown() {
+  const { val, menu } = dd.provider;
+  const active = currentProvider();
+  val.textContent = active ? active.name : '-';
+  menu.innerHTML = '';
+
+  for (const p of providers) {
+    addItem(menu, {
+      html: `<span class="dd-left"><span class="dd-dot ${p.available ? 'on' : 'off'}"></span>${esc(p.name)}</span>${
+        p.available ? '' : '<small>not found</small>'
+      }`,
+      selected: p.id === settings.provider,
+      disabled: !p.available,
+      onPick: () => {
+        settings.provider = p.id;
+        const first = p.models?.[0]?.id || 'default';
+        settings.model = p.models?.some((m) => m.id === settings.model) ? settings.model : first;
+        renderProviderDropdown();
+        renderModelDropdown();
+        api.saveSettings({ provider: settings.provider, model: settings.model });
+        soundEngine.playTypePop();
+      }
+    });
+  }
+}
+
+function renderModelDropdown() {
+  const { val, menu } = dd.model;
+  const active = currentProvider();
+  const list = active?.models?.length ? active.models : [{ id: 'default', label: 'Default' }];
+  if (!list.some((m) => m.id === settings.model)) settings.model = list[0].id;
+
+  val.textContent = modelLabel(active, settings.model);
+  menu.innerHTML = '';
+
+  for (const m of list) {
+    const sub = m.label !== m.id ? `<small>${esc(m.id)}</small>` : '';
+    addItem(menu, {
+      html: `<span class="dd-left">${esc(m.label)}</span>${sub}`,
+      selected: m.id === settings.model,
+      onPick: () => {
+        settings.model = m.id;
+        renderModelDropdown();
+        api.saveSettings({ model: settings.model });
+        soundEngine.playTypePop();
+      }
+    });
+  }
+}
+
+function renderEffortDropdown() {
+  const { val, menu } = dd.effort;
+  const current = EFFORT_OPTIONS.find((e) => e.id === settings.effort) || EFFORT_OPTIONS[1];
+  val.textContent = current.label;
+  [...els.effortMeter.children].forEach((bar, i) => bar.classList.toggle('on', i < current.level));
+  menu.innerHTML = '';
+
+  for (const opt of EFFORT_OPTIONS) {
+    addItem(menu, {
+      html: `<span class="dd-left">${opt.label}</span><small>${opt.hint}</small>`,
+      selected: opt.id === settings.effort,
+      onPick: () => {
+        settings.effort = opt.id;
+        renderEffortDropdown();
+        api.saveSettings({ effort: settings.effort });
+        soundEngine.playTypePop();
+        if (opt.id === 'high') {
+          slime.emitParticles('runes', 1);
+          slime.triggerBounce(0.2, 1.2);
+        }
+      }
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Jobs + activity log
+// ---------------------------------------------------------------------------
+function renderJobs() {
+  const running = jobs.filter((j) => j.status === 'running');
+  els.jobsSummary.textContent = `${running.length} running · ${jobs.length} total`;
+
+  if (running.length > 0) {
+    els.runningBadge.textContent = String(running.length);
+    els.runningBadge.classList.remove('hidden');
+    els.liveTicker.classList.remove('hidden');
+    els.liveTickerText.textContent = running[0].lastLog || `Running ${running[0].provider}`;
+  } else {
+    els.runningBadge.classList.add('hidden');
+    els.liveTicker.classList.add('hidden');
+  }
+
+  els.jobsList.innerHTML = '';
+  if (jobs.length === 0) {
+    els.jobsList.innerHTML = '<div class="muted" style="padding:6px 4px">No jobs yet. They appear here while an agent is working.</div>';
+    return;
+  }
+
+  for (const j of jobs) {
+    const card = document.createElement('div');
+    card.className = `px job-card ${j.status}`;
+    const secs = j.endedAt ? ((j.endedAt - j.startedAt) / 1000).toFixed(1) : ((Date.now() - j.startedAt) / 1000).toFixed(0);
+    const where = j.projectPath ? `${folderName(j.projectPath)}${j.scope ? '/' + j.scope : ''}` : 'no project';
+    const label = { running: 'running', done: 'done', error: 'failed', cancelled: 'stopped' }[j.status] || j.status;
+
+    card.innerHTML = `
+      <div class="job-info">
+        <div class="job-title">#${j.id} ${esc(j.title)}</div>
+        <div class="job-sub">${esc(j.provider)} · ${esc(j.model)} · ${esc(j.effort)} · ${esc(where)} · ${secs}s</div>
+      </div>
+      <span class="job-status ${j.status}">${label}</span>
+    `;
+
+    if (j.status === 'running') {
+      const stop = document.createElement('button');
+      stop.type = 'button';
+      stop.className = 'px-btn mini danger';
+      stop.title = 'Stop this job';
+      stop.innerHTML = iconSvg('stop', 10);
+      stop.addEventListener('click', () => api.cancelJob(j.id));
+      card.appendChild(stop);
+    }
+    els.jobsList.appendChild(card);
+  }
+}
+
+function logRow(entry) {
+  const row = document.createElement('div');
+  row.className = `log-line ${entry.level || 'info'}`;
+  row.innerHTML = `<span class="log-time">${fmtTime(entry.time)}</span><span class="log-tag">${
+    LOG_TAGS[entry.level] || 'info'
+  }</span><span class="log-text">${esc(entry.text)}</span>`;
+  return row;
+}
+
+function renderLiveLogs() {
+  els.liveLogList.innerHTML = '';
+  if (liveLogs.length === 0) {
+    els.liveLogList.innerHTML = '<div class="log-line diag"><span class="log-text">Waiting for a task. Agent activity streams here.</span></div>';
+    return;
+  }
+  for (const entry of liveLogs) els.liveLogList.appendChild(logRow(entry));
+  els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+}
+
+els.btnClearLogs.addEventListener('click', () => {
+  liveLogs = [];
+  renderLiveLogs();
+});
+
+els.btnTickerLogs.addEventListener('click', () => switchTab('jobs'));
+els.btnTickerStop.addEventListener('click', () => {
+  const running = jobs.find((j) => j.status === 'running');
+  if (running) api.cancelJob(running.id);
+});
+
+api.onAgentLog((entry) => {
+  liveLogs.push(entry);
+  if (liveLogs.length > 200) liveLogs.shift();
+  els.liveTickerText.textContent = entry.text;
+  if (activeTab === 'jobs') {
+    if (liveLogs.length === 1) els.liveLogList.innerHTML = '';
+    els.liveLogList.appendChild(logRow(entry));
+    els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+  }
+});
+
+api.onAgentJobs((updated) => {
+  jobs = updated || [];
+  renderJobs();
+});
+
+setInterval(() => {
+  if (activeTab === 'jobs' && jobs.some((j) => j.status === 'running')) renderJobs();
+}, 1000);
+
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
+function renderSessions() {
+  els.sessionsList.innerHTML = '';
+  if (!sessions.length) {
+    els.sessionsList.innerHTML = '<div class="empty-state">No saved chats yet.</div>';
+    return;
+  }
+
+  for (const s of sessions) {
+    const card = document.createElement('div');
+    card.className = `px session-card${s.id === settings.active_session_id ? ' active' : ''}`;
+    const where = s.project_path ? folderName(s.project_path) : 'no project';
+    card.innerHTML = `
+      <div class="session-info">
+        <div class="session-title">${esc(s.title || 'Chat')}</div>
+        <div class="session-meta">${esc(where)} · ${s.message_count || 0} msgs · ${fmtDate(s.updated_at)}</div>
+      </div>
+    `;
+
+    card.addEventListener('click', async () => {
+      soundEngine.playTypePop();
+      const res = await api.selectSession(s.id);
+      settings.active_session_id = res.sessionId;
+      renderMessages(res.messages || []);
+      switchTab('chat');
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'session-del';
+    del.title = 'Delete this chat';
+    del.innerHTML = iconSvg('trash', 13);
+    del.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      soundEngine.playClick();
+      const res = await api.deleteSession(s.id);
+      sessions = res.sessions || [];
+      settings.active_session_id = res.activeSessionId;
+      renderMessages(res.messages || []);
+      renderSessions();
+    });
+
+    card.appendChild(del);
+    els.sessionsList.appendChild(card);
+  }
+}
+
+async function newChat() {
+  soundEngine.playClick();
+  const res = await api.createSession({
+    title: 'New chat',
+    project_path: settings.project_path,
+    provider: settings.provider,
+    model: settings.model
+  });
+  sessions = res.sessions || [];
+  settings.active_session_id = res.session.id;
+  renderMessages([]);
+  switchTab('chat');
+  els.chatInput.focus();
+}
+
+els.btnNewSession.addEventListener('click', newChat);
+els.btnHistoryNew.addEventListener('click', newChat);
+
+// ---------------------------------------------------------------------------
+// Chat rendering
+// ---------------------------------------------------------------------------
+function setChatOpen(open) {
+  settings.chat_open = Boolean(open);
+  closeAllDropdowns();
+  if (settings.chat_open) {
+    els.chatPanel.classList.remove('hidden');
+    hideToast();
+    if (activeTab === 'chat') setUnread(0);
+    setTimeout(() => els.chatInput.focus(), 60);
+  } else {
+    els.chatPanel.classList.add('hidden');
+  }
+  api.saveSettings({ chat_open: settings.chat_open });
+}
+
+function metaNode(msg) {
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const parts = [];
+  if (msg.emotion) parts.push(`<span class="tag">${esc(msg.emotion)}</span>`);
+  if (msg.effect && msg.effect !== 'none') parts.push(`<span class="tag">${esc(msg.effect)}</span>`);
+  if (msg.provider) {
+    const m = msg.model && msg.model !== 'default' ? ` · ${esc(msg.model)}` : '';
+    parts.push(`<span>${esc(msg.provider)}${m}</span>`);
+  }
+  meta.innerHTML = parts.join('');
+  return meta;
+}
+
+function markTails() {
+  const bubbles = [...els.chatMessages.querySelectorAll('.bubble')];
+  bubbles.forEach((b, i) => {
+    const next = bubbles[i + 1];
+    const role = b.classList.contains('user') ? 'user' : 'assistant';
+    const nextRole = next ? (next.classList.contains('user') ? 'user' : 'assistant') : null;
+    b.classList.toggle('has-tail', nextRole !== role);
+  });
+}
+
+// Long messages fold to this height; a toggle appears only when they overflow.
+const COLLAPSE_PX = 240;
+
+function fillBody(body, role, content) {
+  if (role === 'assistant') {
+    body.innerHTML = renderMarkdown(content);
+    decorateCodeBlocks(body);
+  } else {
+    body.textContent = content;
+  }
+}
+
+function makeCollapsible(bubble, body, startCollapsed) {
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'bubble-toggle hidden';
+  body.after(toggle);
+
+  const sync = () => {
+    const collapsed = body.classList.contains('collapsed');
+    toggle.innerHTML = `${collapsed ? 'Show more' : 'Show less'}<span class="chev${collapsed ? '' : ' up'}"></span>`;
+  };
+  const measure = () => {
+    if (!body.isConnected || body.offsetParent === null) return;
+    const long = body.scrollHeight > COLLAPSE_PX + 32;
+    toggle.classList.toggle('hidden', !long);
+    if (!long) body.classList.remove('collapsed');
+    sync();
+  };
+
+  if (startCollapsed) body.classList.add('collapsed');
+  toggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const collapsing = !body.classList.contains('collapsed');
+    body.classList.toggle('collapsed', collapsing);
+    sync();
+    soundEngine.playTypePop();
+    if (collapsing) bubble.scrollIntoView({ block: 'nearest' });
+  });
+
+  new ResizeObserver(measure).observe(body);
+  sync();
+}
+
+function bubbleNode(msg, { collapsed = true } = {}) {
+  const div = document.createElement('div');
+  div.className = `px bubble ${msg.role}`;
+  if (msg.id) div.dataset.msgId = String(msg.id);
+  const body = document.createElement('div');
+  body.className = `bubble-body${msg.role === 'assistant' ? ' md' : ''}`;
+  fillBody(body, msg.role, msg.content);
+  div.appendChild(body);
+  makeCollapsible(div, body, collapsed);
+  if (msg.role === 'assistant') div.appendChild(metaNode(msg));
+  return div;
+}
+
+// Links inside replies open in the system browser, never inside the pet window.
+function handleLinkClick(e) {
+  const a = e.target.closest?.('a[href]');
+  if (!a) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  api.openExternal?.(a.getAttribute('href'));
+  return true;
+}
+els.chatMessages.addEventListener('click', handleLinkClick);
+
+function renderMessages(messages) {
+  els.chatMessages.innerHTML = '';
+  if (!messages || messages.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = settings.project_path
+      ? '<b>Ready</b>Mochi will only work inside the project and scope selected above. Give it a task.'
+      : '<b>No project selected</b>Press Open to choose a project folder. Until then Mochi answers questions but does not touch any files.';
+    els.chatMessages.appendChild(empty);
+    return;
+  }
+  for (const m of messages) els.chatMessages.appendChild(bubbleNode(m));
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+function appendUserBubble(text) {
+  els.chatMessages.querySelector('.empty-state')?.remove();
+  els.chatMessages.appendChild(bubbleNode({ role: 'user', content: text }));
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+// Replies are rendered gradually, both in the chat and in the floating bubble.
+function streamAssistantReply(msg) {
+  if (cancelTypewriter) cancelTypewriter();
+  els.chatMessages.querySelector('.empty-state')?.remove();
+
+  const content = msg.content || '';
+  const div = document.createElement('div');
+  div.className = 'px bubble assistant typing';
+  if (msg.id) div.dataset.msgId = String(msg.id);
+  const body = document.createElement('div');
+  body.className = 'bubble-body md';
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  const meta = metaNode(msg);
+  meta.style.opacity = '0';
+  div.append(body, meta);
+  makeCollapsible(div, body, false);
+  els.chatMessages.appendChild(div);
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+
+  const units = Intl.Segmenter
+    ? Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(content), (s) => s.segment)
+    : Array.from(content);
+  const step = units.length > 180 ? 10 : units.length > 80 ? 16 : 24;
+  // Long replies are paced by the clock so they always finish in ~4.5 s,
+  // however slow re-rendering the Markdown gets.
+  const LONG_MS = 4500;
+  const timed = units.length * step > LONG_MS;
+  const startedAt = performance.now();
+
+  // Reply arrived where the user cannot see it: count it on the Chat tab.
+  if (!settings.chat_open || activeTab !== 'chat') setUnread(unreadCount + 1);
+
+  const toastOnly = !settings.chat_open;
+  if (toastOnly) showToast('', { typing: true, targetBubble: div });
+
+  // The typed part is re-rendered as Markdown so formatting appears live.
+  const paint = (partial) => {
+    body.innerHTML = renderMarkdown(partial);
+    const last = body.lastElementChild;
+    (last && /^(P|LI|H[1-6])$/.test(last.tagName) ? last : body).appendChild(caret);
+    if (!settings.chat_open) updateToast(partial);
+  };
+
+  // Clicking the bubble while it types shows the whole reply at once.
+  const skip = () => cancelTypewriter?.();
+  div.addEventListener('click', skip, { once: true });
+
+  slime.setSpeaking(true);
+  let i = 0;
+  let timer = null;
+  let cancelled = false;
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      div.removeEventListener('click', skip);
+      div.classList.remove('typing');
+      fillBody(body, 'assistant', content);
+      meta.style.opacity = '1';
+      slime.setSpeaking(false);
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      if (!settings.chat_open) finishToast(content);
+      cancelTypewriter = null;
+      resolve();
+    };
+
+    cancelTypewriter = () => {
+      cancelled = true;
+      finish();
+    };
+
+    let typed = '';
+    const tick = () => {
+      if (cancelled) return;
+      if (i >= units.length) {
+        finish();
+        return;
+      }
+      const target = timed
+        ? Math.max(i + 1, Math.ceil((units.length * (performance.now() - startedAt)) / LONG_MS))
+        : i + 1;
+      const before = i;
+      let ch = '';
+      while (i < target && i < units.length) {
+        ch = units[i++];
+        typed += ch;
+      }
+      paint(typed);
+      if (Math.floor(i / 5) !== Math.floor(before / 5) && ch.trim()) soundEngine.playTypePop();
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      // Punctuation pauses only for short replies; long ones keep a steady pace.
+      const pause = timed ? 16 : /[.!?…\n]/.test(ch) ? step * 4 : /[,;:]/.test(ch) ? step * 2 : step;
+      timer = setTimeout(tick, pause);
+    };
+    tick();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Floating speech bubble (shown while the chat is minimised)
+// ---------------------------------------------------------------------------
+const toastBody = document.createElement('div');
+toastBody.className = 'toast-body md';
+const toastMore = document.createElement('div');
+toastMore.className = 'toast-more hidden';
+toastMore.textContent = 'Click to read more';
+els.speechToast.append(toastBody, toastMore);
+let toastTarget = null;
+
+function syncToastOverflow() {
+  const over = toastBody.scrollHeight > toastBody.clientHeight + 2;
+  toastBody.classList.toggle('overflowing', over);
+  toastMore.classList.toggle('hidden', !over);
+  return over;
+}
+
+function showToast(content, { typing = false, targetBubble = null } = {}) {
+  clearTimeout(toastTimer);
+  toastTarget = targetBubble;
+  toastBody.innerHTML = content ? renderMarkdown(content) : '';
+  els.speechToast.classList.remove('hidden');
+  if (!typing) syncToastOverflow();
+}
+
+function updateToast(partial) {
+  toastBody.innerHTML = renderMarkdown(partial);
+  syncToastOverflow();
+}
+
+function finishToast(content) {
+  toastBody.innerHTML = renderMarkdown(content);
+  const over = syncToastOverflow();
+  // Long replies stay up longer, short ones get time in proportion to length.
+  const ms = over ? 15000 : Math.min(10000, Math.max(4200, 2500 + content.length * 45));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, ms);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  els.speechToast.classList.add('hidden');
+  toastTarget = null;
+}
+
+els.speechToast.addEventListener('click', (e) => {
+  if (handleLinkClick(e)) return;
+  const target = toastTarget;
+  soundEngine.playClick();
+  if (activeTab !== 'chat') switchTab('chat');
+  setChatOpen(true);
+  if (target?.isConnected) {
+    target.querySelector('.bubble-body')?.classList.remove('collapsed');
+    requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+  }
+});
+
+// Hovering the bubble keeps it on screen.
+els.speechToast.addEventListener('mouseenter', () => clearTimeout(toastTimer));
+els.speechToast.addEventListener('mouseleave', () => {
+  if (!els.speechToast.classList.contains('hidden') && !cancelTypewriter) {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 3000);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Click-through hit testing (only the slime body and the open panel catch the mouse)
+// ---------------------------------------------------------------------------
+let captureMouse = false;
+let isDragging = false;
+
+function setCapture(capture) {
+  if (captureMouse === capture) return;
+  captureMouse = capture;
+  api.setIgnoreMouseEvents(!capture);
+}
+
+function overSlimeBody(clientX, clientY) {
+  const r = els.slimeZone.getBoundingClientRect();
+  const x = (clientX - (r.left + r.width / 2)) / (r.width * 0.42);
+  const y = (clientY - (r.top + r.height * 0.5)) / (r.height * 0.3);
+  return x * x + y * y <= 1;
+}
+
+window.addEventListener('mousemove', (e) => {
+  if (isDragging || openDropdown) {
+    setCapture(true);
+    return;
+  }
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const overPanel = !els.chatPanel.classList.contains('hidden') && Boolean(hit?.closest('#chat-panel'));
+  const overToast = !els.speechToast.classList.contains('hidden') && Boolean(hit?.closest('#speech-toast'));
+  setCapture(overPanel || overToast || overSlimeBody(e.clientX, e.clientY));
+});
+
+window.addEventListener('mouseleave', () => {
+  if (!isDragging && !openDropdown) setCapture(false);
+});
+
+// ---------------------------------------------------------------------------
+// Slime: click toggles chat, drag moves the window
+// ---------------------------------------------------------------------------
+let pointerDown = false;
+let dragMoved = false;
+let start = { sx: 0, sy: 0, wx: 0, wy: 0 };
+let last = { sx: 0, sy: 0 };
+
+els.slimeZone.addEventListener('pointerdown', async (e) => {
+  if (e.button !== 0 || !overSlimeBody(e.clientX, e.clientY)) return;
+  pointerDown = true;
+  dragMoved = false;
+  start.sx = last.sx = e.screenX;
+  start.sy = last.sy = e.screenY;
+  els.slimeZone.setPointerCapture(e.pointerId);
+  slime.triggerBounce(0.16, 0);
+  const pos = await api.getWindowPosition();
+  start.wx = pos.x;
+  start.wy = pos.y;
+});
+
+els.slimeZone.addEventListener('pointermove', (e) => {
+  if (!pointerDown) return;
+  const dx = e.screenX - start.sx;
+  const dy = e.screenY - start.sy;
+
+  if (!dragMoved && Math.hypot(dx, dy) > 6) {
+    dragMoved = true;
+    isDragging = true;
+    els.slimeZone.classList.add('dragging');
+    soundEngine.playDragStart();
+    slime.setState('dragging');
+    setVisualStatus('dragging');
+  }
+
+  if (dragMoved) {
+    slime.setDragVelocity(e.screenX - last.sx, e.screenY - last.sy);
+    last.sx = e.screenX;
+    last.sy = e.screenY;
+    api.setWindowPosition(start.wx + dx, start.wy + dy);
+  }
+});
+
+els.slimeZone.addEventListener('pointerup', async (e) => {
+  if (!pointerDown) return;
+  pointerDown = false;
+  try { els.slimeZone.releasePointerCapture(e.pointerId); } catch {}
+
+  if (dragMoved) {
+    isDragging = false;
+    els.slimeZone.classList.remove('dragging');
+    soundEngine.playDragEnd();
+    slime.triggerBounce(0.28, 0);
+    slime.setState(isBusy ? 'thinking' : 'idle', { effort: settings.effort });
+    setVisualStatus(isBusy ? 'thinking' : 'idle');
+    await api.saveWindowPosition(start.wx + (e.screenX - start.sx), start.wy + (e.screenY - start.sy));
+  } else {
+    soundEngine.playClick();
+    slime.triggerBounce(0.3, 2.0);
+    slime.emitParticles('bubbles', 3);
+    setChatOpen(!settings.chat_open);
+  }
+});
+
+api.onCursorUpdate(({ cursorX, cursorY, winX, winY }) => {
+  const r = els.slimeZone.getBoundingClientRect();
+  const cx = winX + r.left + r.width / 2;
+  const cy = winY + r.top + r.height * 0.5;
+  slime.updateCursor((cursorX - cx) / 420, -(cursorY - cy) / 320);
+});
+
+// ---------------------------------------------------------------------------
+// Header controls
+// ---------------------------------------------------------------------------
+els.btnClose.addEventListener('click', () => {
+  soundEngine.playClick();
+  setChatOpen(false);
+});
+
+function renderSoundIcon() {
+  els.soundIcon.innerHTML = iconSvg(settings.sound_enabled ? 'sound' : 'mute', 12);
+}
+
+els.btnSound.addEventListener('click', () => {
+  settings.sound_enabled = !settings.sound_enabled;
+  soundEngine.setEnabled(settings.sound_enabled);
+  renderSoundIcon();
+  if (settings.sound_enabled) soundEngine.playClick();
+  api.saveSettings({ sound_enabled: settings.sound_enabled });
+});
+
+els.btnRefreshCli.addEventListener('click', async () => {
+  soundEngine.playClick();
+  els.btnRefreshCli.disabled = true;
+  providers = await api.detectProviders();
+  renderProviderDropdown();
+  renderModelDropdown();
+  els.btnRefreshCli.disabled = false;
+});
+
+els.btnTabChat.addEventListener('click', () => switchTab('chat'));
+els.btnTabJobs.addEventListener('click', () => switchTab('jobs'));
+els.btnTabHistory.addEventListener('click', () => switchTab('history'));
+
+// ---------------------------------------------------------------------------
+// Sending
+// ---------------------------------------------------------------------------
+els.chatForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (isBusy) return;
+  const text = els.chatInput.value.trim();
+  if (!text) return;
+
+  closeAllDropdowns();
+  if (activeTab !== 'chat') switchTab('chat');
+
+  els.chatInput.value = '';
+  isBusy = true;
+  els.btnSend.disabled = true;
+  els.chatInput.disabled = true;
+
+  appendUserBubble(text);
+  soundEngine.playThinking(settings.effort);
+  slime.setState('thinking', { effort: settings.effort });
+  setVisualStatus('thinking', settings.effort);
+
+  try {
+    const res = await api.sendMessage({
+      text,
+      provider: settings.provider,
+      model: settings.model,
+      effort: settings.effort,
+      projectPath: settings.project_path,
+      scopePath: settings.scope_path,
+      sessionId: settings.active_session_id
+    });
+
+    if (res?.sessions) sessions = res.sessions;
+
+    if (res?.assistantMsg) {
+      const { emotion, effect } = res.assistantMsg;
+      soundEngine.playReply(emotion);
+      slime.setState(emotion || 'happy', { effort: settings.effort, effect: effect || 'sparkles', duration: 5.5 });
+      setVisualStatus(emotion || 'happy');
+      await streamAssistantReply(res.assistantMsg);
+      setTimeout(() => {
+        if (!isBusy && !isDragging) setVisualStatus('idle');
+      }, 2500);
+    }
+  } catch (err) {
+    soundEngine.playReply('confused');
+    slime.setState('confused', { effect: 'question', duration: 4 });
+    setVisualStatus('confused');
+    await streamAssistantReply({ role: 'assistant', content: `Error: ${err.message || err}`, emotion: 'confused', effect: 'question' });
+  } finally {
+    isBusy = false;
+    els.btnSend.disabled = false;
+    els.chatInput.disabled = false;
+    if (settings.chat_open) els.chatInput.focus();
+  }
+});
+
+api.onTrayToggleChat(() => {
+  soundEngine.playClick();
+  setChatOpen(!settings.chat_open);
+});
+
+api.onTrayClearHistory(() => renderMessages([]));
+
+// Near the top of the screen the main process flips the layout so the chat and
+// speech bubble open below the slime instead of off-screen above it.
+const appRoot = $('app');
+function applyLayoutFlip(flipped) {
+  appRoot.classList.toggle('flipped', Boolean(flipped));
+}
+api.onLayoutFlip?.(applyLayoutFlip);
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+async function init() {
+  hydrateIcons();
+
+  const data = await api.getInitialState();
+  providers = data.providers || [];
+  recentProjects = data.recentProjects || [];
+  scopes = data.scopes || [''];
+  sessions = data.sessions || [];
+  jobs = data.jobs || [];
+  settings = { ...settings, ...(data.settings || {}) };
+  applyLayoutFlip(settings.layout_flipped);
+
+  soundEngine.setEnabled(settings.sound_enabled);
+  renderSoundIcon();
+  renderProjectDropdown();
+  renderScopeDropdown();
+  renderProviderDropdown();
+  renderModelDropdown();
+  renderEffortDropdown();
+  renderMessages(data.messages || []);
+  renderJobs();
+  renderSessions();
+  setChatOpen(settings.chat_open);
+  setVisualStatus('idle');
+
+  setTimeout(() => {
+    slime.triggerBounce(0.24, 1.8);
+    slime.emitParticles('sparkles', 4);
+  }, 350);
+}
+
+init();

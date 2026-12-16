@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title></title>
+  </head>
+  <body>
+    <div id="app">
+      <section id="chat-panel" class="panel hidden" aria-label="Mochi chat">
+        <header class="titlebar">
+          <div class="tb-left">
+            <span class="gem" id="status-dot"></span>
+            <span class="tb-title">MOCHI</span>
+            <span class="tb-status" id="status-label">idle</span>
+          </div>
+          <div class="tb-actions">
+            <button id="btn-new-session" class="tb-btn" type="button" title="New chat"><span data-icon="plus" data-size="12"></span></button>
+            <button id="btn-refresh-cli" class="tb-btn" type="button" title="Rescan CLIs and models"><span data-icon="refresh" data-size="12"></span></button>
+            <button id="btn-sound" class="tb-btn" type="button" title="Sound on / off"><span id="sound-icon" data-icon="sound" data-size="12"></span></button>
+            <button id="btn-close" class="tb-btn" type="button" title="Minimise"><span data-icon="close" data-size="12"></span></button>
+          </div>
+        </header>
+
+        <div class="panel-body">
+          <nav class="tabs">
+            <button id="btn-tab-chat" class="tab active" type="button"><span data-icon="chat" data-size="13"></span>Chat<span id="chat-unread" class="count hidden" title="New replies">0</span></button>
+            <button id="btn-tab-jobs" class="tab" type="button">
+              <span data-icon="jobs" data-size="13"></span>Jobs<span id="running-badge" class="count hidden">0</span>
+            </button>
+            <button id="btn-tab-history" class="tab" type="button"><span data-icon="history" data-size="13"></span>History</button>
+          </nav>
+
+          <!-- Workspace: the agent may only touch Project / Scope -->
+          <div class="field-row scope-row">
+            <div class="dropdown grow" id="dd-project">
+              <span class="dd-label"><span data-icon="lock" data-size="9"></span>Project</span>
+              <button type="button" class="dd-trigger px" id="dd-project-btn">
+                <span class="dd-value" id="dd-project-val">No project</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="10"></span>
+              </button>
+              <div class="dd-menu px hidden" id="dd-project-menu"></div>
+            </div>
+            <div class="dropdown scope" id="dd-scope">
+              <span class="dd-label">Scope</span>
+              <button type="button" class="dd-trigger px" id="dd-scope-btn">
+                <span class="dd-value" id="dd-scope-val">/ (all)</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="10"></span>
+              </button>
+              <div class="dd-menu px hidden" id="dd-scope-menu"></div>
+            </div>
+            <button id="btn-pick-folder" class="px-btn browse" type="button" title="Choose a project folder">
+              <span data-icon="folder" data-size="13"></span>Open
+            </button>
+          </div>
+
+          <!-- CLI -> Model -> Effort -->
+          <div class="field-row model-row">
+            <div class="dropdown" id="dd-provider">
+              <span class="dd-label">CLI</span>
+              <button type="button" class="dd-trigger px" id="dd-provider-btn">
+                <span class="dd-value" id="dd-provider-val">...</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="10"></span>
+              </button>
+              <div class="dd-menu px hidden" id="dd-provider-menu"></div>
+            </div>
+            <div class="dropdown model" id="dd-model">
+              <span class="dd-label">Model</span>
+              <button type="button" class="dd-trigger px" id="dd-model-btn">
+                <span class="dd-value" id="dd-model-val">default</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="10"></span>
+              </button>
+              <div class="dd-menu px hidden" id="dd-model-menu"></div>
+            </div>
+            <div class="dropdown effort" id="dd-effort">
+              <span class="dd-label">Effort</span>
+              <button type="button" class="dd-trigger px" id="dd-effort-btn">
+                <span class="dd-value" id="dd-effort-val">Medium</span>
+                <span class="meter" id="effort-meter"><i></i><i></i><i></i></span>
+              </button>
+              <div class="dd-menu px hidden" id="dd-effort-menu"></div>
+            </div>
+          </div>
+
+          <!-- Chat -->
+          <div id="view-chat" class="view px">
+            <div id="chat-messages" class="chat-messages"></div>
+            <div id="live-ticker" class="live-ticker hidden">
+              <div class="ticker-line">
+                <span id="live-ticker-text" class="ticker-text">Starting</span>
+                <button id="btn-ticker-logs" class="px-btn mini" type="button">Log</button>
+                <button id="btn-ticker-stop" class="px-btn mini danger" type="button" title="Stop this job"><span data-icon="stop" data-size="10"></span></button>
+              </div>
+              <div class="bar"><div class="bar-fill"></div></div>
+            </div>
+          </div>
+
+          <!-- Jobs + activity log -->
+          <div id="view-jobs" class="view hidden">
+            <div class="section">
+              <div class="section-title"><span>Background jobs</span><span id="jobs-summary" class="muted">0 running</span></div>
+              <div id="jobs-list" class="jobs-list"></div>
+            </div>
+            <div class="section grow">
+              <div class="section-title">
+                <span>Activity log</span>
+                <button id="btn-clear-logs" class="px-btn mini" type="button">Clear</button>
+              </div>
+              <div id="live-log-list" class="live-log-list px"></div>
+            </div>
+          </div>
+
+          <!-- History -->
+          <div id="view-history" class="view hidden">
+            <div class="section-title pad">
+              <span>Past chats</span>
+              <button id="btn-history-new" class="px-btn mini gold" type="button"><span data-icon="plus" data-size="10"></span>New</button>
+            </div>
+            <div id="sessions-list" class="sessions-list"></div>
+          </div>
+
+          <form id="chat-form" class="chat-input-bar">
+            <input id="chat-input" class="field-input px" type="text" placeholder="Give Mochi a task..." autocomplete="off" />
+            <button id="btn-send" class="px-btn send" type="submit" title="Send"><span data-icon="send" data-size="14"></span></button>
+          </form>
+        </div>
+      </section>
+
+      <div id="slime-zone" class="slime-zone" title="Click to open chat, drag to move">
+        <div id="speech-toast" class="px bubble assistant toast hidden"></div>
+        <canvas id="slime-canvas" width="250" height="250"></canvas>
+      </div>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
