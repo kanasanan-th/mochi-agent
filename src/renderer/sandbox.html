@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mochi 3D Slime — Animation Sandbox</title>
+    <style>
+      :root {
+        --bg: #111318;
+        --panel: #181b22;
+        --card: #1f232c;
+        --card-hover: #272c38;
+        --line: rgba(255, 255, 255, 0.08);
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-soft: rgba(124, 196, 242, 0.15);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+        font-size: 13px;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      header h1 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      header p {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .layout {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        min-height: 0;
+      }
+      @media (max-width: 860px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+      .stage-col {
+        padding: 20px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .stage-box {
+        width: 320px;
+        height: 320px;
+        border-radius: 20px;
+        background: radial-gradient(circle at 50% 60%, #232836 0%, #14171f 75%);
+        border: 1px solid var(--line);
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+      }
+      #sandbox-canvas {
+        width: 300px;
+        height: 300px;
+        display: block;
+      }
+      .active-info {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .active-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .active-when {
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--text);
+      }
+      .cos-bar {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sec-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--muted);
+      }
+      .toggles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .pill {
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .pill:hover {
+        background: var(--card-hover);
+        color: var(--text);
+      }
+      .pill.on {
+        background: var(--accent-soft);
+        border-color: rgba(124, 196, 242, 0.45);
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .lab-row {
+        display: flex;
+        gap: 8px;
+      }
+      .lab-row label,
+      .lab-speed {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .lab-row select {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 6px;
+        font-size: 12px;
+      }
+      .lab-speed input {
+        flex: 1;
+      }
+      .lab-status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+      .lab-chip {
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--muted);
+      }
+      .lab-chip.ok {
+        color: #8fe3a8;
+        border-color: rgba(143, 227, 168, 0.4);
+      }
+      .lab-chip.bad {
+        color: #ff9a9a;
+        border-color: rgba(255, 154, 154, 0.5);
+      }
+      .list-col {
+        padding: 20px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 8px;
+      }
+      .anim-card {
+        text-align: left;
+        padding: 10px 12px;
+        border-radius: 11px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--text);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        transition: all 0.14s ease;
+      }
+      .anim-card:hover {
+        background: var(--card-hover);
+        border-color: rgba(255, 255, 255, 0.16);
+      }
+      .anim-card.active {
+        background: var(--accent-soft);
+        border-color: rgba(124, 196, 242, 0.55);
+      }
+      .anim-name {
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .anim-when {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+      .anim-card.active .anim-name {
+        color: var(--accent);
+      }
+      .anim-card.active .anim-when {
+        color: #cfd8e6;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Mochi 3D Slime — Animation Sandbox</h1>
+        <p>คลิกการ์ดแต่ละพฤติกรรมเพื่อดูแอนิเมชัน 3D จริง พร้อมคำอธิบายเงื่อนไขการทำงานในแอป</p>
+      </div>
+      <button id="btn-cycle" class="pill" type="button">Auto-Play ทั้งหมด</button>
+    </header>
+
+    <div class="layout">
+      <aside class="stage-col">
+        <div class="stage-box">
+          <canvas id="sandbox-canvas" width="300" height="300"></canvas>
+        </div>
+
+        <div class="active-info">
+          <div id="active-title" class="active-title">Idle + Fluid Crawl</div>
+          <div id="active-when" class="active-when">เลือกแอนิเมชันทางขวาเพื่อดูตัวอย่าง</div>
+        </div>
+
+        <div class="cos-bar" id="lab">
+          <div class="sec-label">Battle Lab (เลือกมอนสเตอร์/สกิลดูเอง)</div>
+          <div class="lab-row">
+            <label
+              >Monster
+              <select id="lab-monster"></select></label
+            ><label
+              >Skill
+              <select id="lab-skill"></select
+            ></label>
+          </div>
+          <div class="toggles">
+            <button class="pill" id="lab-start" type="button">▶ Start battle</button>
+            <button class="pill" id="lab-cast" type="button">✦ Cast</button>
+            <button class="pill" id="lab-pause" type="button">⏸ Pause</button>
+            <button class="pill" id="lab-step" type="button">⏭ Step</button>
+            <button class="pill" id="lab-loop" type="button">↻ Loop: on</button>
+          </div>
+          <div class="lab-row">
+            <label
+              >Idle
+              <select id="lab-idle"></select></label
+            ><button class="pill" id="lab-idle-play" type="button">▶ Play idle</button>
+          </div>
+          <div id="lab-status" class="lab-status"></div>
+          <label class="lab-speed"
+            >Speed <input id="lab-speed" type="range" min="0.05" max="1.5" step="0.05" value="1" />
+            <span id="lab-speed-v">1.00×</span></label
+          >
+        </div>
+
+        <div class="cos-bar">
+          <div class="sec-label">World & 3D Cosmetics (เปิด/ปิดสด)</div>
+          <div class="toggles" id="cos-toggles"></div>
+        </div>
+      </aside>
+
+      <main class="list-col" id="groups-root"></main>
+    </div>
+
+    <script type="module" src="./sandbox.js"></script>
+  </body>
+</html>
