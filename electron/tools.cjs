@@ -36,7 +36,7 @@ const sameDir = (a, b) => {
 
 // "---\nkey: value\n---\nbody" -> { meta, body }
 function parseFrontmatter(text) {
-  const m = String(text || '').match(/^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  const m = String(text || '').match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!m) return { meta: {}, body: String(text || '') };
   const meta = {};
   for (const line of m[1].split(/\r?\n/)) {
@@ -51,7 +51,9 @@ function parseFrontmatter(text) {
 }
 
 const clip = (s, n = 140) => {
-  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  const t = String(s || '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
@@ -122,7 +124,8 @@ function codexMcpDefinitions() {
 }
 
 function listMcp(provider, projectPath) {
-  const defs = provider === 'claude' ? claudeMcpDefinitions(projectPath) : provider === 'codex' ? codexMcpDefinitions() : {};
+  const defs =
+    provider === 'claude' ? claudeMcpDefinitions(projectPath) : provider === 'codex' ? codexMcpDefinitions() : {};
   return Object.entries(defs).map(([name, d]) => ({
     name,
     detail: hintFor(d.def),
@@ -237,7 +240,12 @@ function listCommands(projectPath) {
         const text = readText(full) || '';
         const { meta, body } = parseFrontmatter(text);
         const firstLine = body.split(/\r?\n/).find((l) => l.trim()) || '';
-        seen.set(name, { name, description: clip(meta.description || firstLine.replace(/^#+\s*/, '')), source, file: full });
+        seen.set(name, {
+          name,
+          description: clip(meta.description || firstLine.replace(/^#+\s*/, '')),
+          source,
+          file: full
+        });
       }
     }
   };

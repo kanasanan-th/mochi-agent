@@ -8,8 +8,15 @@ import { soundEngine } from './sound.js';
 import { hydrateIcons, iconSvg } from './icons.js';
 import { renderMarkdown, decorateCodeBlocks } from './markdown.js';
 import { createChangesUI } from './changes.js';
+import { formatModelName, formatModelLabel, reconcileSelection } from './modelFormat.mjs';
+import { createCompanion } from './companionRuntime.mjs';
+import { PHASES, advance, goTo, normalizePlaybookMap, phasePrompt, startPlaybook, stripBlocks } from './playbook.mjs';
+import { decorateMochiBlocks, lockOldWidgets } from './playbookUi.js';
+import { DEFAULT_PREFS as COMPANION_DEFAULTS } from './companion.mjs';
 
 const api = window.slimeAPI;
+// Progress events waiting to be sent (declared early: the slime may report before the rest of this file has run).
+const pending = { events: [], timer: null };
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -29,6 +36,10 @@ const els = {
   btnBack: $('btn-back'),
   btnTabHistory: $('btn-tab-history'),
   viewTitle: $('view-title'),
+  btnLevel: $('btn-level'),
+  lvLabel: $('lv-label'),
+  lvBarFill: $('lv-bar-fill'),
+  profilePop: $('profile-pop'),
   avatar: $('avatar'),
   jobsChip: $('jobs-chip'),
   chatUnread: $('chat-unread'),
@@ -38,6 +49,9 @@ const els = {
   modeMenu: $('mode-menu'),
   attachments: $('attachments'),
   btnTools: $('btn-tools'),
+  btnPlaybook: $('btn-playbook'),
+  playbookMenu: $('playbook-menu'),
+  playbookBar: $('playbook-bar'),
   slimeBadge: $('slime-badge'),
   workPill: $('work-pill'),
   minis: $('minis'),
@@ -47,8 +61,8 @@ const els = {
   viewChat: $('view-chat'),
   viewJobs: $('view-jobs'),
   viewHistory: $('view-history'),
-
-  btnPickFolder: $('btn-pick-folder'),
+  viewAch: $('view-achievements'),
+  achRoot: $('ach-root'),
 
   liveTicker: $('live-ticker'),
   liveTickerText: $('live-ticker-text'),
@@ -66,13 +80,24 @@ const els = {
   slimeZone: $('slime-zone'),
   slimeCanvas: $('slime-canvas'),
   speechToast: $('speech-toast'),
+  spotlight: $('spotlight'),
+  spotlightInput: $('spotlight-input'),
+  spMode: $('sp-mode'),
+  spMeta: $('sp-meta'),
+  spOpenChat: $('sp-open-chat'),
+  spSend: $('sp-send'),
   effortMeter: $('effort-meter')
 };
 
 const dd = {
   project: { root: $('dd-project'), btn: $('dd-project-btn'), val: $('dd-project-val'), menu: $('dd-project-menu') },
   scope: { root: $('dd-scope'), btn: $('dd-scope-btn'), val: $('dd-scope-val'), menu: $('dd-scope-menu') },
-  provider: { root: $('dd-provider'), btn: $('dd-provider-btn'), val: $('dd-provider-val'), menu: $('dd-provider-menu') },
+  provider: {
+    root: $('dd-provider'),
+    btn: $('dd-provider-btn'),
+    val: $('dd-provider-val'),
+    menu: $('dd-provider-menu')
+  },
   model: { root: $('dd-model'), btn: $('dd-model-btn'), val: $('dd-model-val'), menu: $('dd-model-menu') },
   effort: { root: $('dd-effort'), btn: $('dd-effort-btn'), val: $('dd-effort-val'), menu: $('dd-effort-menu') }
 };
@@ -129,18 +154,203 @@ let isBusy = false;
 let toastTimer = null;
 let openDropdown = null;
 let cancelTypewriter = null;
+let progression = null;
 
 const slime = new SlimeScene(els.slimeCanvas);
+
+// ---------------------------------------------------------------------------
+// Slime RPG Progression, Profile Popover & 3D Meadow/Battle sync
+// ---------------------------------------------------------------------------
+function renderProfilePopover() {
+  if (!progression || !els.profilePop) return;
+  const p = progression;
+  const pct = Math.min(100, Math.round((p.xp / Math.max(1, p.xpNeeded)) * 100));
+  const maxStat = Math.max(1, p.stats?.int || 1, p.stats?.dex || 1, p.stats?.wis || 1);
+  const statPct = (v) => Math.max(18, Math.round(((v || 1) / maxStat) * 100));
+
+  const questsHtml = (p.daily?.quests || [])
+    .map(
+      (q) =>
+        `<div class="prof-quest${q.claimed ? ' done' : ''}">` +
+        `<span class="prof-q-left">${q.claimed ? iconSvg('check', 13) : ''}<span class="prof-q-title">${esc(q.title)}</span></span>` +
+        `<span class="prof-q-right">${q.progress}/${q.target} · +${q.reward}</span></div>`
+    )
+    .join('');
+
+  const cosList = [
+    { key: 'darkAura', label: 'Dark Aura', lv: 2 },
+    { key: 'magicRing', label: 'Magic Orbs', lv: 3 },
+    { key: 'halo', label: 'Radiant Halo', lv: 5 },
+    { key: 'crown', label: 'Crown', lv: 10 },
+    { key: 'prism', label: 'Prism', lv: 15 }
+  ];
+  const cosHtml = cosList
+    .map((c) => {
+      const unlocked = Boolean(p.unlockedCosmetics?.[c.key]);
+      const on = Boolean(p.activeCosmetics?.[c.key]);
+      const right = unlocked
+        ? `<span class="prof-dot"></span>`
+        : `<span class="prof-lock">${iconSvg('lock', 11)}Lv.${c.lv}</span>`;
+      return `<button type="button" class="prof-toggle${on ? ' on' : ''}" data-cos="${c.key}" ${unlocked ? '' : 'disabled'}><span>${esc(c.label)}</span>${right}</button>`;
+    })
+    .join('');
+
+  els.profilePop.innerHTML =
+    `<div class="prof-head">` +
+    `<div class="prof-title-wrap"><span class="prof-lv-badge">Lv.${p.level}</span>` +
+    `<div><div class="prof-rank">${esc(p.rank?.name || 'Slime')}</div>` +
+    `<div class="prof-sub">${esc(p.rank?.titleTh || '')}</div></div></div>` +
+    `<span class="prof-streak">${p.streak || 0}d · ×${p.streakMultiplier || 1}</span></div>` +
+    `<div class="prof-xp-wrap"><div class="prof-xp-meta"><span>${p.xp} / ${p.xpNeeded} Magicules</span><span>${pct}%</span></div>` +
+    `<div class="prof-xp-track"><div class="prof-xp-fill" style="width:${pct}%"></div></div></div>` +
+    `<div class="prof-stats">` +
+    `<div class="prof-stat"><div class="prof-stat-top"><span>INT</span><b>${p.stats?.int || 1}</b></div><div class="prof-stat-bar"><i style="width:${statPct(p.stats?.int)}%"></i></div></div>` +
+    `<div class="prof-stat"><div class="prof-stat-top"><span>DEX</span><b>${p.stats?.dex || 1}</b></div><div class="prof-stat-bar"><i style="width:${statPct(p.stats?.dex)}%"></i></div></div>` +
+    `<div class="prof-stat"><div class="prof-stat-top"><span>WIS</span><b>${p.stats?.wis || 1}</b></div><div class="prof-stat-bar"><i style="width:${statPct(p.stats?.wis)}%"></i></div></div></div>` +
+    `<div class="prof-section"><div class="prof-sec-head"><span class="prof-sec-title">Daily Quests</span>` +
+    `${p.daily?.chestClaimed ? '<span class="prof-sec-note">Chest Claimed</span>' : ''}</div>` +
+    `<div class="prof-quests">${questsHtml}</div></div>` +
+    `<button type="button" class="prof-ach" data-open-ach="1"><span>${iconSvg('check', 13)} Achievements</span><b>${p.achievementsUnlocked || 0} / ${p.achievementsTotal || 0}</b></button>` +
+    `<div class="prof-section"><div class="prof-sec-title">World</div><div class="prof-grid-2">` +
+    `<button type="button" class="prof-toggle${p.prefs?.meadow ? ' on' : ''}" data-pref="meadow"><span>Grass Meadow</span><span class="prof-dot"></span></button>` +
+    `<button type="button" class="prof-toggle${p.prefs?.battle ? ' on' : ''}" data-pref="battle"><span>RPG Battle</span><span class="prof-dot"></span></button></div></div>` +
+    `<div class="prof-section"><div class="prof-sec-title">Cosmetics</div><div class="prof-grid-2">${cosHtml}</div></div>`;
+
+  els.profilePop.querySelector('[data-open-ach]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    els.profilePop.classList.add('hidden');
+    setChatOpen(true);
+    switchTab('achievements');
+  });
+  els.profilePop.querySelectorAll('[data-pref]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.pref;
+      const next = await api.updateProgressionPrefs({ [key]: !progression.prefs[key] });
+      soundEngine.playTypePop();
+      applyProgression(next);
+    });
+  });
+  els.profilePop.querySelectorAll('[data-cos]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.cos;
+      const next = await api.updateProgressionPrefs({ cosmetics: { [key]: !progression.prefs.cosmetics[key] } });
+      soundEngine.playTypePop();
+      applyProgression(next);
+    });
+  });
+}
+
+function applyProgression(next, rpgEvent = null) {
+  if (!next) return;
+  progression = next;
+  if (els.lvLabel) els.lvLabel.textContent = `Lv.${next.level}`;
+  if (els.lvBarFill) {
+    const pct = Math.min(100, Math.round((next.xp / Math.max(1, next.xpNeeded)) * 100));
+    els.lvBarFill.style.width = `${pct}%`;
+  }
+  slime.setIdleSkills(next.unlockedSkills);
+  slime.setRpgPrefs({
+    meadow: next.prefs?.meadow !== false,
+    battle: next.prefs?.battle !== false,
+    cosmetics: next.activeCosmetics || {}
+  });
+  if (els.profilePop && !els.profilePop.classList.contains('hidden')) renderProfilePopover();
+  if (activeTab === 'achievements') renderAchievements();
+  if (rpgEvent?.achievements?.length) announceAchievements(rpgEvent.achievements);
+
+  if (rpgEvent?.evolved) {
+    soundEngine.playLevelUp();
+    slime.emitParticles('stars', 10);
+    slime.triggerBounce(0.38, 3.0);
+    showNotice(`แจ้งเตือน: บรรลุเงื่อนไขแล้ว — วิวัฒนาการสู่ [${next.rank?.name}] (Lv.${next.level})!`);
+  } else if (rpgEvent?.leveledUp) {
+    soundEngine.playLevelUp();
+    slime.emitParticles('stars', 7);
+    slime.triggerBounce(0.32, 2.5);
+    showNotice(`Level Up! Mochi ขึ้นสู่ Lv.${next.level} (+${rpgEvent.xpGain} Magicules)`);
+  } else if (rpgEvent?.chestBonus) {
+    soundEngine.playLevelUp();
+    slime.emitParticles('stars', 6);
+    showNotice(`Daily Quests ครบแล้ว! รับโบนัส +80 Magicules`);
+  } else if (rpgEvent?.revenge) {
+    showNotice(`Revenge Clear! +${rpgEvent.xpGain} Magicules`);
+  }
+}
+
+els.btnLevel?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeAllDropdowns();
+  closePopups();
+  const willOpen = els.profilePop.classList.contains('hidden');
+  els.profilePop.classList.toggle('hidden', !willOpen);
+  if (willOpen) {
+    renderProfilePopover();
+    soundEngine.playTypePop();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (
+    els.profilePop &&
+    !els.profilePop.classList.contains('hidden') &&
+    !els.profilePop.contains(e.target) &&
+    e.target !== els.btnLevel
+  ) {
+    els.profilePop.classList.add('hidden');
+  }
+});
+
+slime.onHerbEaten = async () => {
+  soundEngine.playHerbEat();
+  const res = await api.claimHerb?.();
+  if (res?.progression) applyProgression(res.progression, res);
+};
+slime.onSkillCast = (skill) => {
+  soundEngine.playSkillCast(skill);
+  queueEvent({ type: 'skill', id: skill });
+};
+const SKILL_NAMES = {
+  water_blade: 'Water Blade',
+  slime_bullet: 'Slime Bullet',
+  fireball: 'Fireball',
+  steel_thread: 'Sticky Steel Thread',
+  ice_shards: 'Ice Shards',
+  megiddo: 'Megiddo',
+  lightning: 'Lightning Strike',
+  black_hole: 'Black Hole',
+  black_flame: 'Black Flame'
+};
+// Treats other than the herb: a little reaction in the bubble, no XP.
+const FOOD_LINES = {
+  berry: 'หวานเจี๊ยบ! เบอร์รี่สีม่วงอร่อยจัง',
+  mushroom: 'ฟู่ว! เห็ดนี้ทำให้ตัวผมกระโดดเด้งเลย',
+  crystal: 'ผลึกข้อมูล! พลังเต็มเปี่ยม ขอลองสกิลหน่อย'
+};
+slime.onFoodEaten = (kind) => {
+  queueEvent({ type: 'food', kind });
+  if (kind !== 'herb') soundEngine.playHerbEat();
+  if (FOOD_LINES[kind]) showInsight({ text: FOOD_LINES[kind] }, { quick: true });
+};
+slime.onIdleEvent = (e) => {
+  if (e.type === 'practice') queueEvent({ type: 'practice' });
+  if (e.type === 'practice') showInsight({ text: `ซ้อม ${SKILL_NAMES[e.skill] || e.skill} อยู่ครับ` }, { quick: true });
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
 
 function folderName(p) {
   if (!p) return '';
-  const parts = String(p).replace(/[\\/]+$/, '').split(/[\\/]/);
+  const parts = String(p)
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/);
   return parts[parts.length - 1] || p;
 }
 
@@ -158,14 +368,20 @@ function currentProvider() {
 }
 
 function modelLabel(provider, id) {
-  const m = provider?.models?.find((x) => x.id === id);
-  return m ? m.label : id;
+  return formatModelLabel(provider, id);
 }
 
 function setVisualStatus(state, effort = settings.effort) {
   const key = state === 'thinking' && effort === 'high' ? 'thinking_high' : state;
   els.statusDot.style.background = STATUS_COLORS[key] || STATUS_COLORS.idle;
-  const labels = { idle: 'Ready', dragging: 'Moving', happy: 'Done', excited: 'Done', confused: 'Needs a look', error: 'Failed' };
+  const labels = {
+    idle: 'Ready',
+    dragging: 'Moving',
+    happy: 'Done',
+    excited: 'Done',
+    confused: 'Needs a look',
+    error: 'Failed'
+  };
   els.statusLabel.textContent = state === 'thinking' ? `Working · ${effort}` : labels[state] || state;
 }
 
@@ -175,11 +391,13 @@ function switchTab(tab) {
   els.viewChat.classList.toggle('hidden', tab !== 'chat');
   els.viewJobs.classList.toggle('hidden', tab !== 'jobs');
   els.viewHistory.classList.toggle('hidden', tab !== 'history');
+  els.viewAch.classList.toggle('hidden', tab !== 'achievements');
   // Chat is the home view; Jobs and Chats open on top of it with a back arrow.
   els.btnBack.classList.toggle('hidden', tab === 'chat');
   els.avatar.classList.toggle('hidden', tab !== 'chat');
   els.btnTabHistory.classList.toggle('hidden', tab !== 'chat');
-  els.viewTitle.textContent = tab === 'jobs' ? 'Jobs' : tab === 'history' ? 'Chats' : 'Mochi';
+  els.viewTitle.textContent =
+    tab === 'jobs' ? 'Jobs' : tab === 'history' ? 'Chats' : tab === 'achievements' ? 'Achievements' : 'Mochi';
   els.composerForm.classList.toggle('hidden', tab !== 'chat');
   closePopups();
   if (tab === 'chat') setUnread(0);
@@ -188,52 +406,11 @@ function switchTab(tab) {
     renderLiveLogs();
   }
   if (tab === 'history') renderSessions();
+  if (tab === 'achievements') renderAchievements();
 }
 
-// ---------------------------------------------------------------------------
-// Settings summary: the project / CLI / model / effort rows fold into one line
-// so the chat gets the room. They stay open while no project is chosen.
-// ---------------------------------------------------------------------------
-const settingsRows = $('settings-rows');
-const settingsSummary = $('settings-summary');
-let settingsOpen = false;
-let summaryQueued = false;
-
-function queueSettingsSummary() {
-  if (summaryQueued) return;
-  summaryQueued = true;
-  queueMicrotask(() => {
-    summaryQueued = false;
-    renderSettingsSummary();
-  });
-}
-
-function renderSettingsSummary() {
-  const p = currentProvider();
-  const where = settings.project_path
-    ? `${esc(folderName(settings.project_path))}${settings.scope_path ? ' / ' + esc(settings.scope_path) : ''}`
-    : '<span class="muted">No project</span>';
-  const effort = EFFORT_OPTIONS.find((e) => e.id === settings.effort)?.label || settings.effort;
-  $('settings-summary-text').innerHTML =
-    `${where} <span class="muted">·</span> ${settings.mode === 'ask' ? 'Ask' : 'Edit'} <span class="muted">·</span> ` +
-    `${esc(p?.name || '-')} <span class="muted">·</span> ` +
-    `${esc(modelLabel(p, settings.model))} <span class="muted">·</span> ${esc(effort)}`;
-  const open = settingsOpen || !settings.project_path;
-  settingsRows.classList.toggle('hidden', !open);
-  settingsSummary.classList.toggle('open', open);
-}
-
-function setSettingsOpen(open) {
-  settingsOpen = open;
-  if (!open) closeAllDropdowns();
-  renderSettingsSummary();
-  api.saveSettings({ settings_open: open });
-}
-
-settingsSummary.addEventListener('click', () => {
-  soundEngine.playTypePop();
-  setSettingsOpen(!(settingsOpen || !settings.project_path));
-});
+// Bottom context bar replaces the old top settings drawer.
+function queueSettingsSummary() {}
 
 // Replies that arrived while the Chat tab was not on screen.
 let unreadCount = 0;
@@ -298,15 +475,28 @@ function addItem(menu, { html, selected = false, disabled = false, title = '', o
   menu.appendChild(btn);
 }
 
+async function pickProjectFolder() {
+  closeAllDropdowns();
+  soundEngine.playClick();
+  const res = await api.pickProjectFolder();
+  if (res && !res.canceled) applyProject(res);
+}
+
+function addMenuSep(menu) {
+  const sep = document.createElement('div');
+  sep.className = 'dd-sep';
+  menu.appendChild(sep);
+}
+
 function renderProjectDropdown() {
-  queueSettingsSummary();
   const { val, menu, btn } = dd.project;
   val.textContent = settings.project_path ? folderName(settings.project_path) : 'No project';
-  btn.title = settings.project_path || 'Choose a project folder first';
+  btn.title = settings.project_path || 'Choose a project folder';
   menu.innerHTML = '';
+  syncSpotlightMeta();
 
   if (recentProjects.length === 0) {
-    addItem(menu, { html: '<span class="dd-left">Use "Open" to pick a folder</span>', disabled: true });
+    addItem(menu, { html: '<span class="dd-left">No recent projects</span>', disabled: true });
   }
   for (const p of recentProjects) {
     addItem(menu, {
@@ -319,6 +509,12 @@ function renderProjectDropdown() {
       }
     });
   }
+  addMenuSep(menu);
+  addItem(menu, {
+    html: `<span class="dd-left">${iconSvg('folder', 13)}Open folder…</span>`,
+    onPick: () => pickProjectFolder()
+  });
+  menu.lastElementChild?.classList.add('dd-action');
 }
 
 function applyProject(res) {
@@ -333,12 +529,11 @@ function applyProject(res) {
 }
 
 function renderScopeDropdown() {
-  queueSettingsSummary();
   const { val, menu, btn } = dd.scope;
   const hasProject = Boolean(settings.project_path);
   btn.disabled = !hasProject;
-  btn.style.opacity = hasProject ? '1' : '0.5';
-  val.textContent = settings.scope_path ? settings.scope_path : '/ (all)';
+  btn.style.opacity = hasProject ? '1' : '0.45';
+  val.textContent = settings.scope_path ? settings.scope_path : 'all';
   btn.title = hasProject
     ? `Agent works only in: ${settings.project_path}${settings.scope_path ? '/' + settings.scope_path : ''}`
     : 'Choose a project first';
@@ -358,19 +553,28 @@ function renderScopeDropdown() {
   }
 }
 
-els.btnPickFolder.addEventListener('click', async () => {
-  closeAllDropdowns();
+async function rescanProviders() {
   soundEngine.playClick();
-  const res = await api.pickProjectFolder();
-  if (res && !res.canceled) applyProject(res);
-});
+  if (els.btnRefreshCli) els.btnRefreshCli.disabled = true;
+  providers = await api.detectProviders();
+  const rec = reconcileSelection(providers, settings.provider, settings.model);
+  if (rec.changed) {
+    settings.provider = rec.provider;
+    settings.model = rec.model;
+    api.saveSettings({ provider: settings.provider, model: settings.model });
+  }
+  renderProviderDropdown();
+  renderModelDropdown();
+  refreshTools();
+  if (els.btnRefreshCli) els.btnRefreshCli.disabled = false;
+}
 
 function renderProviderDropdown() {
-  queueSettingsSummary();
   const { val, menu } = dd.provider;
   const active = currentProvider();
   val.textContent = active ? active.name : '-';
   menu.innerHTML = '';
+  syncSpotlightMeta();
 
   for (const p of providers) {
     addItem(menu, {
@@ -391,23 +595,34 @@ function renderProviderDropdown() {
       }
     });
   }
+  addMenuSep(menu);
+  addItem(menu, {
+    html: `<span class="dd-left">${iconSvg('refresh', 12)}Rescan CLIs</span>`,
+    onPick: () => rescanProviders()
+  });
+  menu.lastElementChild?.classList.add('dd-action');
 }
 
 function renderModelDropdown() {
-  queueSettingsSummary();
-  const { val, menu } = dd.model;
+  const { val, menu, btn } = dd.model;
   const active = currentProvider();
   const list = active?.models?.length ? active.models : [{ id: 'default', label: 'Default' }];
-  if (!list.some((m) => m.id === settings.model)) settings.model = list[0].id;
+  if (!list.some((m) => m.id === settings.model)) {
+    settings.model = list[0].id;
+    api.saveSettings({ model: settings.model });
+  }
 
   val.textContent = modelLabel(active, settings.model);
+  btn.title = settings.model;
   menu.innerHTML = '';
+  syncSpotlightMeta();
 
   for (const m of list) {
-    const sub = m.label !== m.id ? `<small>${esc(m.id)}</small>` : '';
+    const display = modelLabel(active, m.id);
     addItem(menu, {
-      html: `<span class="dd-left">${esc(m.label)}</span>${sub}`,
+      html: `<span class="dd-left">${esc(display)}</span>`,
       selected: m.id === settings.model,
+      title: m.id,
       onPick: () => {
         settings.model = m.id;
         renderModelDropdown();
@@ -465,7 +680,8 @@ function renderJobs() {
 
   els.jobsList.innerHTML = '';
   if (jobs.length === 0) {
-    els.jobsList.innerHTML = '<div class="muted" style="padding:6px 4px">No jobs yet. They appear here while an agent is working.</div>';
+    els.jobsList.innerHTML =
+      '<div class="muted" style="padding:6px 4px">No jobs yet. They appear here while an agent is working.</div>';
     return;
   }
 
@@ -473,7 +689,10 @@ function renderJobs() {
     const t = Math.max(0, Math.round(ms / 1000));
     return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   };
-  const modeTag = (j) => (j.mode ? `<span class="mode-tag ${j.mode === 'ask' ? 'ask' : 'edit'}">${j.mode === 'ask' ? 'Ask' : 'Edit'}</span>` : '');
+  const modeTag = (j) =>
+    j.mode
+      ? `<span class="mode-tag ${j.mode === 'ask' ? 'ask' : 'edit'}">${j.mode === 'ask' ? 'Ask' : 'Edit'}</span>`
+      : '';
 
   const finished = jobs.filter((j) => j.status !== 'running');
 
@@ -517,8 +736,8 @@ function renderJobs() {
       j.status === 'error'
         ? `failed · ${dur}`
         : j.status === 'cancelled'
-        ? `stopped · ${dur}`
-        : `${dur}${j.filesChanged ? ` · ${j.filesChanged} file${j.filesChanged === 1 ? '' : 's'}` : ''}`;
+          ? `stopped · ${dur}`
+          : `${dur}${j.filesChanged ? ` · ${j.filesChanged} file${j.filesChanged === 1 ? '' : 's'}` : ''}`;
     row.innerHTML = `<span class="job-dot ${j.status}"></span><span class="job-title">${esc(j.title)}</span><span class="job-meta">${esc(meta)}</span>`;
     const target = j.sessionId && sessions.find((s) => s.id === j.sessionId);
     if (target) {
@@ -546,7 +765,8 @@ function logRow(entry) {
 function renderLiveLogs() {
   els.liveLogList.innerHTML = '';
   if (liveLogs.length === 0) {
-    els.liveLogList.innerHTML = '<div class="log-line diag"><span class="log-text">Waiting for a task. Agent activity streams here.</span></div>';
+    els.liveLogList.innerHTML =
+      '<div class="log-line diag"><span class="log-text">Waiting for a task. Agent activity streams here.</span></div>';
     return;
   }
   for (const entry of liveLogs) els.liveLogList.appendChild(logRow(entry));
@@ -575,9 +795,17 @@ api.onAgentLog((entry) => {
   }
 });
 
+let lastCrystalAt = 0;
 api.onAgentJobs((updated) => {
+  const before = new Map(jobs.map((j) => [j.id, j.status]));
   jobs = updated || [];
   renderJobs();
+  // A finished job leaves a data crystal on the grass (at most one every 10 minutes).
+  const finished = jobs.some((j) => j.status === 'done' && before.get(j.id) === 'running');
+  if (finished && Date.now() - lastCrystalAt > 10 * 60_000) {
+    lastCrystalAt = Date.now();
+    slime.dropFood('crystal');
+  }
 });
 
 setInterval(() => {
@@ -599,7 +827,8 @@ function renderSessions() {
 
   const q = chatQuery.trim().toLowerCase();
   const shown = sessions.filter(
-    (s) => !q || `${s.title || ''} ${s.project_path ? folderName(s.project_path) : 'no project'}`.toLowerCase().includes(q)
+    (s) =>
+      !q || `${s.title || ''} ${s.project_path ? folderName(s.project_path) : 'no project'}`.toLowerCase().includes(q)
   );
   if (!shown.length) {
     els.sessionsList.innerHTML = '<div class="empty-state">No chats match your search.</div>';
@@ -617,7 +846,9 @@ function renderSessions() {
   for (const [project, list] of groups) {
     const head = document.createElement('div');
     head.className = 'group-head';
-    head.innerHTML = project ? `${iconSvg('folder', 13)}<span>${esc(folderName(project))}</span>` : '<span>No project</span>';
+    head.innerHTML = project
+      ? `${iconSvg('folder', 13)}<span>${esc(folderName(project))}</span>`
+      : '<span>No project</span>';
     head.title = project || '';
     els.sessionsList.appendChild(head);
 
@@ -750,6 +981,14 @@ function setChatOpen(open) {
   closeAllDropdowns();
   closePopups();
   if (settings.chat_open) {
+    // Carry over any drafted text from Spotlight into the full chat composer.
+    const draft = els.spotlightInput?.value || '';
+    if (draft && !els.chatInput.value) {
+      els.chatInput.value = draft;
+      els.spotlightInput.value = '';
+      autoGrowInput();
+    }
+    hideSpotlight(true);
     els.chatPanel.classList.remove('hidden');
     hideToast();
     if (activeTab === 'chat') setUnread(0);
@@ -762,20 +1001,78 @@ function setChatOpen(open) {
   api.saveSettings({ chat_open: settings.chat_open });
 }
 
+function findPrecedingUserText(bubbleEl) {
+  let prev = bubbleEl?.previousElementSibling;
+  while (prev) {
+    if (prev.classList.contains('user')) {
+      const raw = prev.querySelector('.bubble-body')?.textContent || '';
+      return raw.replace(/\n\nAttached:[^\n]*$/, '').trim();
+    }
+    prev = prev.previousElementSibling;
+  }
+  return '';
+}
+
+function isErrorReply(msg) {
+  const c = String(msg?.content || '');
+  return msg?.emotion === 'confused' || /No response came back|failed:|Error:/i.test(c);
+}
+
 function metaNode(msg) {
   const meta = document.createElement('div');
   meta.className = 'meta';
   // Emotion and effect only drive the slime's animation; they are not shown.
-  const parts = [];
+  const info = document.createElement('span');
   if (msg.provider) {
-    const m = msg.model && msg.model !== 'default' ? ` · ${esc(msg.model)}` : '';
-    parts.push(`<span>${esc(msg.provider)}${m}</span>`);
+    const prov = providers.find((p) => p.id === msg.provider);
+    const provName = prov?.name || msg.provider;
+    const m = msg.model && msg.model !== 'default' ? ` · ${formatModelName(msg.model)}` : '';
+    info.textContent = `${provName}${m}`;
   }
-  meta.innerHTML = parts.join('');
+  meta.appendChild(info);
+
+  const actions = document.createElement('span');
+  actions.className = 'msg-actions';
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'msg-act-btn';
+  copyBtn.title = 'Copy reply';
+  copyBtn.innerHTML = `${iconSvg('copy', 12)}<span>Copy</span>`;
+  copyBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(msg.content || '');
+      copyBtn.innerHTML = `${iconSvg('check', 12)}<span>Copied</span>`;
+      setTimeout(() => {
+        copyBtn.innerHTML = `${iconSvg('copy', 12)}<span>Copy</span>`;
+      }, 1400);
+    } catch {}
+  });
+  actions.appendChild(copyBtn);
+
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
+  retryBtn.className = `msg-act-btn${isErrorReply(msg) ? ' retry-prominent' : ''}`;
+  retryBtn.title = 'Retry previous message';
+  retryBtn.innerHTML = `${iconSvg('retry', 12)}<span>Retry</span>`;
+  retryBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isBusy) return;
+    const prompt = findPrecedingUserText(meta.closest('.bubble'));
+    if (!prompt) return;
+    els.chatInput.value = prompt;
+    autoGrowInput();
+    els.chatForm.requestSubmit();
+  });
+  actions.appendChild(retryBtn);
+
+  meta.appendChild(actions);
   return meta;
 }
 
 function markTails() {
+  lockOldWidgets(els.chatMessages); // only the latest reply can still be answered
   const bubbles = [...els.chatMessages.querySelectorAll('.bubble')];
   bubbles.forEach((b, i) => {
     const next = bubbles[i + 1];
@@ -791,6 +1088,7 @@ const COLLAPSE_PX = 240;
 function fillBody(body, role, content) {
   if (role === 'assistant') {
     body.innerHTML = renderMarkdown(content);
+    decorateMochiBlocks(body, widgetContext); // questions, plans and mock-ups become interactive
     decorateCodeBlocks(body);
   } else {
     body.textContent = content;
@@ -866,6 +1164,10 @@ function renderModeButton() {
   modeBtn.title = ask
     ? 'Ask mode: Mochi only reads and answers, it will not change files.'
     : 'Edit mode: Mochi may change files in the project; every change can be reviewed and undone.';
+  if (els.spMode) {
+    els.spMode.innerHTML = `${iconSvg(ask ? 'eye' : 'edit', 13)}${ask ? 'Ask' : 'Edit'}`;
+    els.spMode.classList.toggle('ask', ask);
+  }
 }
 
 function setMode(mode) {
@@ -878,14 +1180,21 @@ function setMode(mode) {
 }
 
 function closePopups() {
-  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode], [els.toolsMenu, els.btnTools]]) {
+  for (const [menu, btn] of [
+    [els.plusMenu, els.btnPlus],
+    [els.modeMenu, els.btnMode],
+    [els.toolsMenu, els.btnTools],
+    [els.playbookMenu, els.btnPlaybook]
+  ]) {
     menu.classList.add('hidden');
     btn.setAttribute('aria-expanded', 'false');
   }
   closeSlash();
 }
 const popupOpen = () =>
-  [els.plusMenu, els.modeMenu, els.toolsMenu, els.slashMenu].some((m) => !m.classList.contains('hidden'));
+  [els.plusMenu, els.modeMenu, els.toolsMenu, els.playbookMenu, els.slashMenu].some(
+    (m) => !m.classList.contains('hidden')
+  );
 
 function togglePopup(menu, btn, render) {
   const wasHidden = menu.classList.contains('hidden');
@@ -922,7 +1231,9 @@ function renderPlusMenu() {
   const m = els.plusMenu;
   m.innerHTML = '';
   menuItem(m, { icon: 'clip', label: 'Add files', right: 'Ctrl+U', onPick: addFilesFromDialog });
-  menuItem(m, { icon: 'folder', label: 'Add folder', right: 'Project', onPick: () => els.btnPickFolder.click() });
+  menuItem(m, { icon: 'clip', label: 'Screenshot this screen', right: 'Ctrl+Alt+S', onPick: attachScreenshot });
+  menuItem(m, { icon: 'clip', label: 'Paste image from clipboard', onPick: attachClipboardImage });
+  menuItem(m, { icon: 'folder', label: 'Add folder', right: 'Project', onPick: pickProjectFolder });
   menuItem(m, { icon: 'slash', label: 'Slash commands', right: '/', onPick: () => setTimeout(startSlash, 0) });
   menuItem(m, {
     icon: 'tools',
@@ -952,7 +1263,13 @@ function renderModeMenu() {
   hd.textContent = `WHAT MOCHI MAY DO IN ${scope.toUpperCase()}`;
   m.appendChild(hd);
   const pick = (mode) => () => setMode(mode);
-  menuItem(m, { icon: 'eye', label: 'Ask', desc: 'Reads and answers. Never changes files.', selected: settings.mode === 'ask', onPick: pick('ask') });
+  menuItem(m, {
+    icon: 'eye',
+    label: 'Ask',
+    desc: 'Reads and answers. Never changes files.',
+    selected: settings.mode === 'ask',
+    onPick: pick('ask')
+  });
   menuItem(m, {
     icon: 'edit',
     label: 'Edit',
@@ -960,7 +1277,12 @@ function renderModeMenu() {
     selected: settings.mode !== 'ask',
     onPick: pick('edit')
   });
-  menuItem(m, { icon: 'lock', label: 'Full access', desc: 'Also runs any command and network. Not offered yet.', disabled: true });
+  menuItem(m, {
+    icon: 'lock',
+    label: 'Full access',
+    desc: 'Also runs any command and network. Not offered yet.',
+    disabled: true
+  });
 }
 
 els.btnPlus.addEventListener('click', (e) => {
@@ -1034,11 +1356,19 @@ function renderToolsMenu() {
 
   add('hd', `MCP SERVERS · ${esc((provider?.name || '').toUpperCase())}`);
   if (!toolsData.mcp.length) {
-    add('empty', provider && ['claude', 'codex'].includes(provider.id) ? 'No MCP servers are set up for this CLI.' : 'Mochi cannot list MCP servers for this CLI.');
+    add(
+      'empty',
+      provider && ['claude', 'codex'].includes(provider.id)
+        ? 'No MCP servers are set up for this CLI.'
+        : 'Mochi cannot list MCP servers for this CLI.'
+    );
   }
   for (const s of toolsData.mcp) {
     const on = mcpIsOn(s);
-    const row = add(`mcp-row${on ? '' : ' off'}`, `<span class="dot"></span><span class="nm mono">${esc(s.name)}</span><span class="ds">${esc(s.detail || s.source || '')}</span>`);
+    const row = add(
+      `mcp-row${on ? '' : ' off'}`,
+      `<span class="dot"></span><span class="nm mono">${esc(s.name)}</span><span class="ds">${esc(s.detail || s.source || '')}</span>`
+    );
     const sw = document.createElement('button');
     sw.type = 'button';
     sw.className = 'sw';
@@ -1046,7 +1376,11 @@ function renderToolsMenu() {
     sw.setAttribute('aria-checked', String(on));
     sw.setAttribute('aria-label', `${s.name} ${on ? 'on' : 'off'}`);
     sw.disabled = !s.switchable || s.configuredOff;
-    sw.title = s.configuredOff ? 'Turned off in the CLI\'s own settings' : !s.switchable ? 'This CLI manages its own servers' : '';
+    sw.title = s.configuredOff
+      ? "Turned off in the CLI's own settings"
+      : !s.switchable
+        ? 'This CLI manages its own servers'
+        : '';
     sw.addEventListener('click', (e) => {
       e.stopPropagation();
       setMcpOn(s.name, !on);
@@ -1086,6 +1420,76 @@ function renderToolsMenu() {
   if (toolsData.skills.length) add('note', 'Pick a skill to start a message with it.');
 }
 
+// Long-term memory: what Mochi saved from chats, always visible and deletable.
+function noteRemembered(items) {
+  const div = document.createElement('div');
+  div.className = 'memory-note';
+  div.innerHTML = `${iconSvg('check', 12)}<span>Remembered: ${esc(items.join(' · '))}</span><button type="button" class="link">Manage</button>`;
+  div
+    .querySelector('button')
+    .addEventListener('click', () => togglePopup(els.toolsMenu, els.btnTools, renderMemoryMenu));
+  els.chatMessages.appendChild(div);
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+async function renderMemoryMenu() {
+  const m = els.toolsMenu;
+  const data = await api.listMemories();
+  m.innerHTML = '';
+  const add = (cls, html) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.innerHTML = html;
+    m.appendChild(d);
+    return d;
+  };
+  add('hd', `MEMORY · ${data.items.length}`);
+  const row = add('mcp-row', `<span class="nm">Remember things from chats</span>`);
+  const sw = document.createElement('button');
+  sw.type = 'button';
+  sw.className = 'sw';
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', String(data.enabled));
+  sw.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await api.setMemoryEnabled(!data.enabled);
+    renderMemoryMenu();
+  });
+  row.appendChild(sw);
+  if (!data.items.length)
+    add('empty', 'Nothing saved yet. Tell Mochi a lasting preference, e.g. "remember that I prefer Thai replies".');
+  for (const it of data.items) {
+    const scope = it.project_path ? it.project_path.split(/[\\/]/).filter(Boolean).pop() : 'everywhere';
+    const r = add('mcp-row', `<span class="nm">${esc(it.text)}</span><span class="ds">${esc(scope)}</span>`);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'link';
+    del.textContent = 'Forget';
+    del.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await api.deleteMemory(it.id);
+      renderMemoryMenu();
+    });
+    r.appendChild(del);
+  }
+  if (data.items.length) {
+    const clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'mi';
+    clr.innerHTML = '<span class="nm">Forget everything</span>';
+    clr.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await api.clearMemories();
+      renderMemoryMenu();
+    });
+    m.appendChild(clr);
+  }
+  add(
+    'note',
+    'Notes are sent with your messages to the CLI you pick. They are never created from attached files or tool output.'
+  );
+}
+
 // Slash commands: typing "/" at the start of the box lists Mochi's own
 // commands, the CLI's custom commands and skills.
 const BUILTIN_COMMANDS = [
@@ -1093,9 +1497,36 @@ const BUILTIN_COMMANDS = [
   { name: 'edit', description: 'Switch to Edit mode', run: () => setMode('edit') },
   { name: 'new', description: 'Start a new chat', run: () => newChat() },
   { name: 'files', description: 'Add files to this message', run: () => addFilesFromDialog() },
+  { name: 'screenshot', description: 'Attach a screenshot of this screen', run: () => attachScreenshot() },
   { name: 'jobs', description: 'Show running and past jobs', run: () => switchTab('jobs') },
   { name: 'chats', description: 'Show your chats', run: () => switchTab('history') },
-  { name: 'tools', description: 'Choose MCP servers and skills', run: () => togglePopup(els.toolsMenu, els.btnTools, renderToolsMenu) }
+  {
+    name: 'playbook',
+    description: 'Plan, mock up, build and verify a feature step by step',
+    run: () => togglePopup(els.playbookMenu, els.btnPlaybook, renderPlaybookMenu)
+  },
+  {
+    name: 'achievements',
+    description: 'See your achievements and bestiary',
+    run: () => {
+      switchTab('achievements');
+    }
+  },
+  {
+    name: 'companion',
+    description: 'Choose when Mochi speaks up while idle',
+    run: () => togglePopup(els.toolsMenu, els.btnTools, renderCompanionMenu)
+  },
+  {
+    name: 'memory',
+    description: 'See and edit what Mochi remembers',
+    run: () => togglePopup(els.toolsMenu, els.btnTools, renderMemoryMenu)
+  },
+  {
+    name: 'tools',
+    description: 'Choose MCP servers and skills',
+    run: () => togglePopup(els.toolsMenu, els.btnTools, renderToolsMenu)
+  }
 ];
 
 let slashItems = [];
@@ -1163,7 +1594,11 @@ function updateSlash() {
   }
   slashIndex = Math.min(slashIndex, slashItems.length - 1);
   closeAllDropdowns();
-  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode], [els.toolsMenu, els.btnTools]]) {
+  for (const [menu, btn] of [
+    [els.plusMenu, els.btnPlus],
+    [els.modeMenu, els.btnMode],
+    [els.toolsMenu, els.btnTools]
+  ]) {
     menu.classList.add('hidden');
     btn.setAttribute('aria-expanded', 'false');
   }
@@ -1230,7 +1665,8 @@ els.btnTools.addEventListener('click', (e) => {
 const MAX_ATTACHED = 8;
 let attached = [];
 
-const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+const fmtSize = (n) =>
+  n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
 function renderAttachments() {
   els.attachments.innerHTML = '';
@@ -1239,7 +1675,7 @@ function renderAttachments() {
     const chip = document.createElement('span');
     chip.className = 'file-chip';
     chip.title = f.path;
-    chip.innerHTML = `<span class="name">${esc(f.name)}</span><span class="size">${fmtSize(f.size)}</span>`;
+    chip.innerHTML = `${f.thumb ? `<img class="thumb" alt="" src="${esc(f.thumb)}">` : ''}<span class="name">${esc(f.name)}</span><span class="size">${fmtSize(f.size)}</span>`;
     const x = document.createElement('button');
     x.type = 'button';
     x.setAttribute('aria-label', `Remove ${f.name}`);
@@ -1271,6 +1707,38 @@ function addFiles(list) {
 async function addFilesFromDialog() {
   addFiles(await api.pickFiles());
 }
+
+// Pictures as context: a screenshot of this screen (Mochi hides for a moment),
+// the clipboard, or an image pasted into the box. Nothing is sent until the
+// user sends the message, and the chip shows exactly what will go.
+function takeCapture(res) {
+  if (res?.files?.length) {
+    addFiles(res.files);
+    if (!settings.chat_open) els.chatInput?.focus();
+  } else if (res?.error) {
+    showNotice(res.error);
+  }
+}
+async function attachScreenshot() {
+  closePopups();
+  takeCapture(await api.captureScreen());
+}
+async function attachClipboardImage() {
+  closePopups();
+  takeCapture(await api.captureClipboard());
+}
+api.onCaptureAttached?.((res) => {
+  takeCapture(res);
+  if (activeTab !== 'chat') switchTab('chat');
+  setChatOpen(true);
+});
+els.chatInput.addEventListener('paste', async (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+  if (!item) return;
+  e.preventDefault();
+  const file = item.getAsFile();
+  if (file) takeCapture(await api.saveImage(new Uint8Array(await file.arrayBuffer())));
+});
 
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u' && settings.chat_open && activeTab === 'chat') {
@@ -1320,8 +1788,8 @@ function renderMessages(messages) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.innerHTML = settings.project_path
-      ? '<b>Ready</b>Mochi will only work inside the project and scope selected above. Give it a task.'
-      : '<b>No project selected</b>Press Open to choose a project folder. Until then Mochi answers questions but does not touch any files.';
+      ? '<b>Ready</b>Mochi will only work inside the project and scope selected below. Give it a task.'
+      : '<b>No project selected</b>Choose a project folder from the bar below. Until then Mochi answers questions without touching any files.';
     els.chatMessages.appendChild(empty);
     return;
   }
@@ -1379,7 +1847,7 @@ function streamAssistantReply(msg) {
     body.innerHTML = renderMarkdown(partial);
     const last = body.lastElementChild;
     (last && /^(P|LI|H[1-6])$/.test(last.tagName) ? last : body).appendChild(caret);
-    if (!settings.chat_open) updateToast(partial);
+    if (!settings.chat_open) updateToast(stripBlocks(partial));
   };
 
   // Clicking the bubble while it types shows the whole reply at once.
@@ -1458,6 +1926,7 @@ function syncToastOverflow() {
 
 function showToast(content, { typing = false, targetBubble = null } = {}) {
   clearTimeout(toastTimer);
+  endInsightToast();
   toastTarget = targetBubble;
   toastBody.innerHTML = content ? renderMarkdown(content) : '';
   els.speechToast.classList.remove('hidden');
@@ -1471,7 +1940,7 @@ function updateToast(partial) {
 }
 
 function finishToast(content) {
-  toastBody.innerHTML = renderMarkdown(content);
+  toastBody.innerHTML = renderMarkdown(stripBlocks(content));
   const over = syncToastOverflow();
   // Long replies stay up longer, short ones get time in proportion to length.
   const ms = over ? 15000 : Math.min(10000, Math.max(4200, 2500 + content.length * 45));
@@ -1481,12 +1950,525 @@ function finishToast(content) {
 
 function hideToast() {
   clearTimeout(toastTimer);
+  endInsightToast();
   els.speechToast.classList.add('hidden');
   toastTarget = null;
   updateWorkPill();
 }
 
+// ---------------------------------------------------------------------------
+// Achievements: events batched to the engine, unlock announcements, the view
+// ---------------------------------------------------------------------------
+const MONSTER_INFO = [
+  { id: 'swee', name: 'Swee', boss: false },
+  { id: 'ghost', name: 'Ghost', boss: false },
+  { id: 'golem', name: 'Golem', boss: false },
+  { id: 'bat', name: 'Bat Beastman', boss: true },
+  { id: 'dragon', name: 'Dragon', boss: true }
+];
+const SKILL_LEVELS = {
+  water_blade: 1,
+  slime_bullet: 2,
+  fireball: 3,
+  steel_thread: 5,
+  ice_shards: 7,
+  megiddo: 10,
+  lightning: 13,
+  black_hole: 16,
+  black_flame: 20
+};
+
+function queueEvent(e) {
+  pending.events.push(e);
+  if (!pending.timer) pending.timer = setTimeout(flushEvents, 5000);
+}
+async function flushEvents() {
+  clearTimeout(pending.timer);
+  pending.timer = null;
+  const batch = pending.events;
+  pending.events = [];
+  try {
+    const res = await api.progressionEvents(batch);
+    if (res?.progression) applyProgression(res.progression, res);
+  } catch {
+    /* progress is a nicety: never let it break the app */
+  }
+}
+
+// Unlocks are shown one after another so several at once do not pile up.
+const announceQueue = [];
+let announcing = false;
+function announceAchievements(list) {
+  announceQueue.push(...list);
+  if (!announcing) nextAnnouncement();
+}
+function nextAnnouncement() {
+  const a = announceQueue.shift();
+  if (!a) {
+    announcing = false;
+    return;
+  }
+  announcing = true;
+  soundEngine.playLevelUp();
+  slime.emitParticles('stars', 6);
+  slime.triggerBounce(0.3, 2.2);
+  showNotice(`🏆 ปลดล็อกความสำเร็จ: ${a.name} — ${a.desc} (+${a.reward} Magicules)`, () => {
+    switchTab('achievements');
+  });
+  if (!settings.chat_open) showInsight({ text: `🏆 ${a.name}\n${a.desc} · +${a.reward} Magicules` }, { quick: true });
+  setTimeout(nextAnnouncement, 3600);
+}
+
+function renderAchievements() {
+  const p = progression;
+  const root = els.achRoot;
+  if (!p || !root) return;
+  const list = p.achievementList || [];
+  const total = p.achievementsTotal || list.length;
+  const got = p.achievementsUnlocked || 0;
+  const pct = total ? Math.round((got / total) * 100) : 0;
+  const monsters = p.bestiary?.monsters || {};
+  const skills = p.bestiary?.skills || {};
+
+  const bestiary = MONSTER_INFO.map((m) => {
+    const n = monsters[m.id] || 0;
+    return (
+      `<div class="ach-mon${n ? ' seen' : ''}${m.boss ? ' boss' : ''}" title="${esc(m.name)}">` +
+      `<div class="ach-mon-face">${n ? esc(m.name[0]) : '?'}</div>` +
+      `<div class="ach-mon-name">${n ? esc(m.name) : '???'}</div>` +
+      `<div class="ach-mon-n">${n ? `×${n}` : m.boss ? 'บอส' : ''}</div></div>`
+    );
+  }).join('');
+
+  const skillChips = Object.entries(SKILL_LEVELS)
+    .map(([id, lv]) => {
+      const n = skills[id] || 0;
+      const unlocked = (p.unlockedSkills || []).includes(id);
+      return `<span class="ach-skill${unlocked ? '' : ' locked'}" title="${unlocked ? '' : `ปลดล็อกที่ Lv.${lv}`}">${esc(SKILL_NAMES[id] || id)}${unlocked ? ` · ${n}` : ` · Lv.${lv}`}</span>`;
+    })
+    .join('');
+
+  const row = (a) => {
+    const done = Boolean(a.unlockedAt);
+    const w = Math.round((Math.min(a.value, a.target) / Math.max(1, a.target)) * 100);
+    const when = done ? new Date(a.unlockedAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : '';
+    return (
+      `<div class="ach-row${done ? ' done' : ''}">` +
+      `<div class="ach-badge">${done ? '🏆' : a.secret ? '？' : '🔒'}</div>` +
+      `<div class="ach-body"><div class="ach-name">${esc(a.name)}</div><div class="ach-desc">${esc(a.desc)}</div>` +
+      `<div class="ach-bar"><i style="width:${w}%"></i></div></div>` +
+      `<div class="ach-side">${done ? `<span class="ach-when">${esc(when)}</span>` : `<span>${a.secret ? '' : `${a.value}/${a.target}`}</span>`}<b>+${a.reward}</b></div></div>`
+    );
+  };
+
+  const sections = (p.achievementCategories || [])
+    .map((c) => {
+      const items = list.filter((a) => a.category === c.id);
+      if (!items.length) return '';
+      const done = items.filter((a) => a.unlockedAt).length;
+      const ordered = [...items.filter((a) => !a.unlockedAt), ...items.filter((a) => a.unlockedAt)];
+      return `<div class="ach-sec"><div class="ach-sec-head"><span>${esc(c.name)}</span><span>${done}/${items.length}</span></div>${ordered.map(row).join('')}</div>`;
+    })
+    .join('');
+
+  root.innerHTML =
+    `<div class="ach-summary"><div class="ach-sum-top"><b>${got} / ${total}</b><span>ความสำเร็จที่ปลดล็อก</span><span class="ach-pct">${pct}%</span></div>` +
+    `<div class="ach-bar big"><i style="width:${pct}%"></i></div></div>` +
+    `<div class="ach-sec"><div class="ach-sec-head"><span>ตำรามอนสเตอร์</span><span>${MONSTER_INFO.filter((m) => monsters[m.id]).length}/${MONSTER_INFO.length}</span></div><div class="ach-bestiary">${bestiary}</div></div>` +
+    `<div class="ach-sec"><div class="ach-sec-head"><span>สกิลที่ใช้</span></div><div class="ach-skills">${skillChips}</div></div>` +
+    sections;
+}
+
+// ---------------------------------------------------------------------------
+// Playbook: plan -> mock-up -> implement -> verify, driven by buttons
+// ---------------------------------------------------------------------------
+let playbooks = {};
+
+const activePlaybook = () => playbooks[settings.active_session_id] || null;
+
+function savePlaybooks() {
+  api.saveSettings({ playbook: playbooks });
+  renderPlaybookUi();
+}
+
+function renderPlaybookUi() {
+  const pb = activePlaybook();
+  els.btnPlaybook.textContent = pb ? `Playbook · ${pb.phase}/6` : 'Playbook';
+  els.btnPlaybook.classList.toggle('on', Boolean(pb));
+  const bar = els.playbookBar;
+  bar.classList.toggle('hidden', !pb);
+  bar.innerHTML = '';
+  if (!pb) return;
+  for (const p of PHASES) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    const state = pb.done.includes(p.id) ? 'done' : p.id === pb.phase ? 'now' : '';
+    chip.className = `pb-step ${state}`.trim();
+    chip.title = `${p.title}: ${p.goal}`;
+    chip.textContent = `${p.id}. ${p.short}`;
+    chip.addEventListener('click', () => {
+      playbooks[settings.active_session_id] = goTo(pb, p.id);
+      savePlaybooks();
+    });
+    bar.appendChild(chip);
+  }
+}
+
+// Sends the instructions for the current step as a message to the CLI.
+async function runPlaybookPhase(extra = '') {
+  const pb = activePlaybook();
+  if (!pb) return;
+  if (!settings.project_path) {
+    showNotice('เลือกโฟลเดอร์โปรเจกต์ก่อน Playbook ถึงจะอ่านและอัปเดตเอกสารได้');
+    return;
+  }
+  if (isBusy) {
+    showNotice('รอ Mochi ตอบเสร็จก่อน แล้วลองอีกครั้ง');
+    return;
+  }
+  await submitPromptText(`${phasePrompt(pb.phase, { title: pb.title })}${extra ? `\n\n${extra}` : ''}`);
+}
+
+// What the interactive blocks in a reply can do.
+const widgetContext = {
+  send: (text) => {
+    if (isBusy) {
+      showNotice('รอ Mochi ตอบเสร็จก่อน แล้วค่อยกดอีกครั้ง');
+      return false;
+    }
+    queueEvent({ type: 'insight' });
+    submitPromptText(text);
+    return true;
+  },
+  // Approving a plan (step 2) or a mock-up (step 3) moves the Playbook on and asks for the next step in the same message.
+  sendApproved: (kind, text) => {
+    const pb = activePlaybook();
+    const want = kind === 'plan' ? 2 : 3;
+    if (!pb || pb.phase !== want) return widgetContext.send(text);
+    if (isBusy) return widgetContext.send(text);
+    playbooks[settings.active_session_id] = advance(pb);
+    savePlaybooks();
+    const next = playbooks[settings.active_session_id];
+    return widgetContext.send(`${text}\n\n${phasePrompt(next.phase, { title: next.title })}`);
+  }
+};
+
+async function renderPlaybookMenu() {
+  const m = els.playbookMenu;
+  const pb = activePlaybook();
+  m.innerHTML = '';
+  const add = (cls, html) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.innerHTML = html;
+    m.appendChild(d);
+    return d;
+  };
+  add('hd', 'PLAYBOOK · ถาม → แผน → mock-up → เอกสาร → implement → สรุป');
+  if (!pb) {
+    menuItem(m, {
+      label: 'เริ่ม Playbook ใหม่',
+      desc: 'ใช้ข้อความในช่องพิมพ์เป็นไอเดียของฟีเจอร์ แล้วให้ Mochi ถามจนเข้าใจ',
+      onPick: async () => {
+        const idea = els.chatInput.value.trim();
+        playbooks[settings.active_session_id] = startPlaybook(idea.slice(0, 120));
+        els.chatInput.value = '';
+        autoGrowInput();
+        savePlaybooks();
+        closePopups();
+        await runPlaybookPhase(idea ? `ไอเดียของฉัน: ${idea}` : '');
+      }
+    });
+  } else {
+    add('note', `ฟีเจอร์: ${esc(pb.title || '(ยังไม่ตั้งชื่อ)')}`);
+    for (const p of PHASES) {
+      menuItem(m, {
+        label: `${p.id}. ${p.title}`,
+        desc: p.goal,
+        selected: p.id === pb.phase,
+        right: pb.done.includes(p.id) ? 'เสร็จ' : '',
+        onPick: () => {
+          playbooks[settings.active_session_id] = goTo(pb, p.id);
+          savePlaybooks();
+          renderPlaybookMenu();
+        }
+      });
+    }
+    menuItem(m, {
+      label: `ทำขั้นที่ ${pb.phase} (ส่งคำสั่งให้ Mochi)`,
+      onPick: () => {
+        closePopups();
+        runPlaybookPhase();
+      }
+    });
+    if (pb.phase < 6) {
+      menuItem(m, {
+        label: `เสร็จขั้นนี้ ไปขั้นที่ ${pb.phase + 1}`,
+        onPick: () => {
+          playbooks[settings.active_session_id] = advance(pb);
+          savePlaybooks();
+          closePopups();
+          runPlaybookPhase();
+        }
+      });
+    }
+    menuItem(m, {
+      label: 'จบ Playbook นี้',
+      onPick: () => {
+        delete playbooks[settings.active_session_id];
+        savePlaybooks();
+        closePopups();
+      }
+    });
+  }
+  // Project documents the Playbook relies on.
+  if (settings.project_path) {
+    const st = await api.playbookDocsStatus(settings.project_path);
+    const have = (st.docs || []).filter((d) => d.exists).length;
+    const total = (st.docs || []).length;
+    add('hd', `เอกสารโปรเจกต์ · ${have}/${total}`);
+    menuItem(m, {
+      label: have === total ? 'เอกสารครบแล้ว' : 'สร้างไฟล์ที่ยังขาด',
+      desc: 'AGENTS.md, WORKFLOW.md, SECURITY.md, CODE_STYLE.md, ARCHITECTURE.md ... (ไม่เขียนทับไฟล์ที่มี)',
+      disabled: have === total,
+      onPick: async () => {
+        closePopups();
+        const res = await api.playbookScaffoldDocs(settings.project_path);
+        if (res?.error) showNotice(res.error);
+        else
+          showNotice(
+            `สร้างเอกสาร ${res.created.length} ไฟล์ (ข้ามที่มีอยู่แล้ว ${res.skipped.length}) — ขั้นที่ 4 จะให้ Mochi เติมเนื้อหา`
+          );
+      }
+    });
+  } else {
+    add('note', 'เลือกโฟลเดอร์โปรเจกต์เพื่อสร้างและอ่านเอกสาร');
+  }
+}
+
+els.btnPlaybook.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePopup(els.playbookMenu, els.btnPlaybook, renderPlaybookMenu);
+});
+
+// ---------------------------------------------------------------------------
+// Idle companion: Mochi speaks up with a suggestion (and buttons) in the bubble
+// ---------------------------------------------------------------------------
+const toastActions = document.createElement('div');
+toastActions.className = 'toast-actions hidden';
+els.speechToast.appendChild(toastActions);
+let companion = null;
+
+function endInsightToast() {
+  delete els.speechToast.dataset.kind;
+  toastActions.classList.add('hidden');
+  toastActions.innerHTML = '';
+}
+
+function runInsightAction(a) {
+  hideToast();
+  queueEvent({ type: 'insight' });
+  if (a.type === 'prompt') {
+    if (activeTab !== 'chat') switchTab('chat');
+    setChatOpen(true);
+    els.chatInput.value = a.value;
+    autoGrowInput();
+    els.chatInput.focus(); // the message is only drafted: the user decides to send it
+  } else if (a.type === 'tab') {
+    switchTab(a.value);
+    setChatOpen(true);
+  } else if (a.type === 'command') {
+    BUILTIN_COMMANDS.find((c) => c.name === a.value)?.run();
+  }
+}
+
+const MOOD_REACTION = {
+  happy: () => slime.setState('happy', { effect: 'sparkles' }),
+  excited: () => slime.setState('excited', { effect: 'exclaim' }),
+  confused: () => slime.setState('confused', { duration: 3.5 }),
+  idle: () => {
+    slime.triggerBounce(0.22, 1.2);
+    slime.emitParticles('exclaim', 1);
+  }
+};
+
+// quick: a short remark with no buttons (food, practice) that does not interrupt.
+function showInsight(insight, { quick = false } = {}) {
+  if (settings.chat_open && quick) return;
+  clearTimeout(toastTimer);
+  toastTarget = null;
+  toastBody.textContent = insight.text;
+  toastMore.classList.add('hidden');
+  toastBody.classList.remove('overflowing');
+  els.speechToast.dataset.kind = 'insight';
+  toastActions.innerHTML = '';
+  if (!quick) {
+    for (const a of insight.actions || []) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toast-btn primary';
+      b.textContent = a.label;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        soundEngine.playClick();
+        runInsightAction(a);
+      });
+      toastActions.appendChild(b);
+    }
+    const later = document.createElement('button');
+    later.type = 'button';
+    later.className = 'toast-btn';
+    later.textContent = 'ไว้ก่อน';
+    later.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideToast();
+    });
+    toastActions.appendChild(later);
+    if (insight.id) {
+      const never = document.createElement('button');
+      never.type = 'button';
+      never.className = 'toast-btn quiet';
+      never.textContent = 'ไม่ต้องบอกเรื่องนี้อีก';
+      never.addEventListener('click', (e) => {
+        e.stopPropagation();
+        companion?.mute(insight.id);
+        hideToast();
+      });
+      toastActions.appendChild(never);
+    }
+  }
+  toastActions.classList.toggle('hidden', quick);
+  els.speechToast.classList.remove('hidden');
+  updateWorkPill();
+  soundEngine.playTypePop();
+  if (!quick) (MOOD_REACTION[insight.mood] || MOOD_REACTION.idle)();
+  const ms = quick ? 3800 : Math.min(20000, 9000 + insight.text.length * 60);
+  toastTimer = setTimeout(hideToast, ms);
+}
+
+function companionState() {
+  const typing = document.activeElement === els.chatInput && els.chatInput.value.trim().length > 0;
+  const working = jobs.some((j) => j.status === 'running');
+  const toastUp = !els.speechToast.classList.contains('hidden');
+  return {
+    busy: Boolean(
+      settings.chat_open ||
+      typing ||
+      working ||
+      toastUp ||
+      slime.battle.active ||
+      slime.state !== 'idle' ||
+      slime.sleeping ||
+      slime.practice
+    ),
+    cursorStillSec: slime.cursorStill,
+    jobs,
+    progression
+  };
+}
+
+function startCompanion() {
+  companion = createCompanion({
+    prefs: settings.companion || COMPANION_DEFAULTS,
+    memory: settings.companion_memory || null,
+    getState: companionState,
+    snapshot: () => api.companionSnapshot(),
+    show: (insight) => showInsight(insight),
+    save: ({ prefs, memory }) => {
+      settings.companion = prefs;
+      settings.companion_memory = memory;
+      api.saveSettings({ companion: prefs, companion_memory: memory });
+    }
+  });
+  companion.start();
+}
+
+async function renderCompanionMenu() {
+  const m = els.toolsMenu;
+  const prefs = companion?.prefs || COMPANION_DEFAULTS;
+  m.innerHTML = '';
+  const add = (cls, html) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.innerHTML = html;
+    m.appendChild(d);
+    return d;
+  };
+  const switchRow = (label, on, onToggle, desc = '') => {
+    const row = add(
+      'mcp-row',
+      `<span class="nm">${esc(label)}</span>${desc ? `<span class="ds">${esc(desc)}</span>` : ''}`
+    );
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'sw';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(on));
+    sw.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onToggle(!on);
+      renderCompanionMenu();
+    });
+    row.appendChild(sw);
+  };
+  add('hd', 'COMPANION · Mochi ชวนคุยตอนว่าง');
+  switchRow('Mochi พูดแนะนำตอนว่าง', prefs.enabled, (v) => companion?.setPrefs({ enabled: v }));
+  const levels = [
+    ['quiet', 'เงียบ (เฉพาะเรื่องสำคัญ)'],
+    ['normal', 'ปกติ'],
+    ['chatty', 'ช่างคุย']
+  ];
+  for (const [id, label] of levels) {
+    menuItem(m, {
+      label,
+      selected: prefs.level === id,
+      onPick: () => {
+        companion?.setPrefs({ level: id });
+        renderCompanionMenu();
+      }
+    });
+  }
+  add('hd', 'เรื่องที่ให้พูด');
+  const cats = [
+    ['work', 'งานและโปรเจกต์', 'git ที่ค้างอยู่ งานที่ล้มเหลว'],
+    ['health', 'สุขภาพ', 'พักสายตา ดื่มน้ำ นอนดึก'],
+    ['quest', 'ภารกิจและสตรีค', 'ใกล้เลเวลอัป ภารกิจรายวัน'],
+    ['mood', 'ทักทาย', 'เช้า / กลับมาหลังพัก'],
+    ['tip', 'ทริคการใช้งาน', 'ฟีเจอร์ที่อาจยังไม่รู้']
+  ];
+  for (const [id, label, desc] of cats) {
+    switchRow(label, prefs.categories[id] !== false, (v) => companion?.setPrefs({ categories: { [id]: v } }), desc);
+  }
+  switchRow(
+    'ดูข้อความที่ก๊อปไว้ (error / โค้ด)',
+    prefs.clipboard,
+    (v) => companion?.setPrefs({ clipboard: v }),
+    'ปิดไว้เป็นค่าเริ่มต้น'
+  );
+  const row = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi';
+    b.innerHTML = `<span class="nm">${esc(label)}</span>`;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fn();
+    });
+    m.appendChild(b);
+  };
+  row('ลองให้ Mochi พูดตอนนี้เลย', async () => {
+    closePopups();
+    if (!(await companion?.preview())) showNotice('ตอนนี้ยังไม่มีอะไรจะแนะนำ');
+  });
+  row('เรียกคืนเรื่องที่ปิดไว้ ("ไม่ต้องบอกอีก")', () => {
+    companion?.unmuteAll();
+    showNotice('เรียกคืนเรื่องที่ปิดไว้แล้ว');
+  });
+  add('note', 'ข้อความที่ก๊อปจะถูกอ่านในเครื่องเท่านั้น ไม่ถูกบันทึกหรือส่งออกไปไหน ปุ่มที่แนะนำเพียงร่างข้อความไว้ให้ คุณเป็นคนกดส่งเอง');
+}
+
 els.speechToast.addEventListener('click', (e) => {
+  if (els.speechToast.dataset.kind === 'insight') return; // its own buttons handle clicks
   if (handleLinkClick(e)) return;
   const target = toastTarget;
   soundEngine.playClick();
@@ -1522,10 +2504,117 @@ function setCapture(capture) {
 
 function overSlimeBody(clientX, clientY) {
   const r = els.slimeZone.getBoundingClientRect();
-  const x = (clientX - (r.left + r.width / 2)) / (r.width * 0.42);
-  const y = (clientY - (r.top + r.height * 0.5)) / (r.height * 0.3);
+  const x = (clientX - (r.left + r.width / 2)) / (r.width * 0.36);
+  const y = (clientY - (r.top + r.height * 0.5)) / (r.height * 0.25);
   return x * x + y * y <= 1;
 }
+
+// ---------------------------------------------------------------------------
+// Hover-activated Quick Spotlight (appears above slime when chat is closed)
+// ---------------------------------------------------------------------------
+let spShowTimer = null;
+let spHideTimer = null;
+
+function syncSpotlightMeta() {
+  if (!els.spMeta) return;
+  const p = currentProvider();
+  const proj = settings.project_path ? folderName(settings.project_path) : 'No project';
+  const mod = modelLabel(p, settings.model);
+  els.spMeta.textContent = `${proj} · ${p?.name || '-'} · ${mod}`;
+}
+
+function autoGrowSpotlight() {
+  const box = els.spotlightInput;
+  if (!box) return;
+  box.style.height = 'auto';
+  box.style.height = `${Math.min(Math.max(box.scrollHeight, 22), 110)}px`;
+}
+
+function isSpotlightOpen() {
+  return Boolean(els.spotlight && !els.spotlight.classList.contains('hidden'));
+}
+
+function showSpotlight() {
+  clearTimeout(spHideTimer);
+  if (settings.chat_open || isDragging || isSpotlightOpen()) return;
+  syncSpotlightMeta();
+  els.spotlight.classList.remove('hidden');
+  autoGrowSpotlight();
+}
+
+function hideSpotlight(force = false) {
+  clearTimeout(spShowTimer);
+  clearTimeout(spHideTimer);
+  if (!isSpotlightOpen()) return;
+  if (!force) {
+    const focused = document.activeElement === els.spotlightInput;
+    const hasDraft = Boolean(els.spotlightInput?.value.trim());
+    if (focused || hasDraft) return;
+  }
+  els.spotlight.classList.add('hidden');
+}
+
+function scheduleSpotlightShow() {
+  clearTimeout(spHideTimer);
+  if (settings.chat_open || isDragging || isSpotlightOpen()) return;
+  if (!spShowTimer) {
+    spShowTimer = setTimeout(() => {
+      spShowTimer = null;
+      showSpotlight();
+    }, 120);
+  }
+}
+
+function scheduleSpotlightHide() {
+  clearTimeout(spShowTimer);
+  spShowTimer = null;
+  if (!isSpotlightOpen()) return;
+  clearTimeout(spHideTimer);
+  spHideTimer = setTimeout(() => {
+    spHideTimer = null;
+    hideSpotlight(false);
+  }, 340);
+}
+
+els.spMode?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMode(settings.mode === 'ask' ? 'edit' : 'ask');
+  soundEngine.playTypePop();
+});
+els.spMeta?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  soundEngine.playClick();
+  setChatOpen(true);
+});
+els.spOpenChat?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  soundEngine.playClick();
+  setChatOpen(true);
+});
+els.spotlightInput?.addEventListener('input', autoGrowSpotlight);
+els.spotlightInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    els.spotlight.requestSubmit();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    els.spotlightInput.blur();
+    hideSpotlight(true);
+  }
+});
+els.spotlightInput?.addEventListener('blur', () => {
+  if (!els.spotlightInput.value.trim()) scheduleSpotlightHide();
+});
+els.spotlight?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = els.spotlightInput.value.trim();
+  if (!text || isBusy) return;
+  els.spotlightInput.value = '';
+  autoGrowSpotlight();
+  els.spotlightInput.blur();
+  hideSpotlight(true);
+  await submitPromptText(text, { switchToChat: false });
+});
 
 window.addEventListener('mousemove', (e) => {
   if (isDragging || resizing || openDropdown) {
@@ -1534,12 +2623,22 @@ window.addEventListener('mousemove', (e) => {
   }
   const hit = document.elementFromPoint(e.clientX, e.clientY);
   const overPanel = !els.chatPanel.classList.contains('hidden') && Boolean(hit?.closest('#chat-panel'));
+  const overSpotlight = isSpotlightOpen() && Boolean(hit?.closest('#spotlight'));
   const overToast = Boolean(hit?.closest('#speech-toast, #work-pill, .jobcopy'));
-  setCapture(overPanel || overToast || overSlimeBody(e.clientX, e.clientY));
+  const overSlime = overSlimeBody(e.clientX, e.clientY);
+  setCapture(overPanel || overSpotlight || overToast || overSlime);
+
+  if (!settings.chat_open) {
+    if (overSlime || overSpotlight) scheduleSpotlightShow();
+    else scheduleSpotlightHide();
+  }
 });
 
 window.addEventListener('mouseleave', () => {
-  if (!isDragging && !openDropdown) setCapture(false);
+  if (!isDragging && !openDropdown) {
+    setCapture(false);
+    scheduleSpotlightHide();
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1547,8 +2646,8 @@ window.addEventListener('mouseleave', () => {
 // ---------------------------------------------------------------------------
 let pointerDown = false;
 let dragMoved = false;
-let start = { sx: 0, sy: 0, wx: 0, wy: 0 };
-let last = { sx: 0, sy: 0 };
+const start = { sx: 0, sy: 0, wx: 0, wy: 0 };
+const last = { sx: 0, sy: 0 };
 
 els.slimeZone.addEventListener('pointerdown', async (e) => {
   if (e.button !== 0 || !overSlimeBody(e.clientX, e.clientY)) return;
@@ -1571,6 +2670,7 @@ els.slimeZone.addEventListener('pointermove', (e) => {
   if (!dragMoved && Math.hypot(dx, dy) > 6) {
     dragMoved = true;
     isDragging = true;
+    hideSpotlight(true);
     els.slimeZone.classList.add('dragging');
     soundEngine.playDragStart();
     slime.setState('dragging');
@@ -1588,7 +2688,9 @@ els.slimeZone.addEventListener('pointermove', (e) => {
 els.slimeZone.addEventListener('pointerup', async (e) => {
   if (!pointerDown) return;
   pointerDown = false;
-  try { els.slimeZone.releasePointerCapture(e.pointerId); } catch {}
+  try {
+    els.slimeZone.releasePointerCapture(e.pointerId);
+  } catch {}
 
   if (dragMoved) {
     isDragging = false;
@@ -1642,47 +2744,43 @@ els.btnSound.addEventListener('click', () => {
   api.saveSettings({ sound_enabled: settings.sound_enabled });
 });
 
-els.btnRefreshCli.addEventListener('click', async () => {
-  soundEngine.playClick();
-  els.btnRefreshCli.disabled = true;
-  providers = await api.detectProviders();
-  renderProviderDropdown();
-  renderModelDropdown();
-  refreshTools();
-  els.btnRefreshCli.disabled = false;
-});
+els.btnRefreshCli.addEventListener('click', () => rescanProviders());
 
 els.btnBack.addEventListener('click', () => switchTab('chat'));
 els.btnTabHistory.addEventListener('click', () => switchTab('history'));
 els.jobsChip.addEventListener('click', () => switchTab('jobs'));
 
 // ---------------------------------------------------------------------------
-// Sending
+// Sending (shared by full Chat composer and hover Quick Spotlight)
 // ---------------------------------------------------------------------------
-els.chatForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function submitPromptText(rawText, { switchToChat = true } = {}) {
   if (isBusy) return;
-  const text = els.chatInput.value.trim();
+  const text = String(rawText || '').trim();
   if (!text) return;
 
   closeAllDropdowns();
   closePopups();
-  if (activeTab !== 'chat') switchTab('chat');
+  if (switchToChat && activeTab !== 'chat') switchTab('chat');
 
   const sentFiles = attached;
   attached = [];
   renderAttachments();
 
-  els.chatInput.value = '';
   isBusy = true;
   // The box stays editable while Mochi works, so the next task can be drafted;
   // only sending waits.
   els.btnSend.disabled = true;
+  if (els.spSend) els.spSend.disabled = true;
   autoGrowInput();
 
   appendUserBubble(sentFiles.length ? `${text}\n\nAttached: ${sentFiles.map((f) => f.name).join(', ')}` : text);
   soundEngine.playThinking(settings.effort);
   slime.setState('thinking', { effort: settings.effort });
+  slime.startBattle({
+    mode: settings.mode,
+    effort: settings.effort,
+    unlockedSkills: progression?.unlockedSkills || ['water_blade']
+  });
   setVisualStatus('thinking', settings.effort);
 
   const sentSessionId = settings.active_session_id;
@@ -1718,19 +2816,28 @@ els.chatForm.addEventListener('submit', async (e) => {
 
     if (res?.sessions) sessions = res.sessions;
     if (activeTab === 'history') renderSessions();
+    if (res?.progression) applyProgression(res.progression, res.rpgEvent);
 
     if (res?.assistantMsg) {
+      const ok = !res.error && !/No response came back from the CLI/i.test(res.assistantMsg.content || '');
+      if (ok && slime.battle.active) {
+        queueEvent({ type: 'monster', id: slime.monsterId });
+        flushEvents();
+      }
+      slime.finishBattle(ok);
       const { emotion, effect } = res.assistantMsg;
       soundEngine.playReply(emotion);
       slime.setState(emotion || 'happy', { effort: settings.effort, effect: effect || 'sparkles', duration: 5.5 });
       setVisualStatus(emotion || 'happy');
       if (stillHere()) await streamAssistantReply(res.assistantMsg);
       else showElsewhere(res.assistantMsg);
+      if (res.memoryAdded?.length && stillHere()) noteRemembered(res.memoryAdded);
       setTimeout(() => {
         if (!isBusy && !isDragging) setVisualStatus('idle');
       }, 2500);
     }
   } catch (err) {
+    slime.finishBattle(false);
     soundEngine.playReply('confused');
     slime.setState('error', { duration: 4 });
     setVisualStatus('error');
@@ -1740,8 +2847,18 @@ els.chatForm.addEventListener('submit', async (e) => {
   } finally {
     isBusy = false;
     els.btnSend.disabled = false;
+    if (els.spSend) els.spSend.disabled = false;
     if (settings.chat_open) els.chatInput.focus();
   }
+}
+
+els.chatForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (isBusy) return;
+  const text = els.chatInput.value.trim();
+  if (!text) return;
+  els.chatInput.value = '';
+  await submitPromptText(text, { switchToChat: true });
 });
 
 // Multi-line input: Enter sends, Shift+Enter adds a line, the box grows with
@@ -1774,6 +2891,7 @@ api.onTrayToggleChat(() => {
 });
 
 api.onTrayClearHistory(() => renderMessages([]));
+api.onPetVisibility?.((visible) => (visible ? slime.resume() : slime.pause()));
 api.onTrayOpenChat?.(() => {
   soundEngine.playClick();
   if (activeTab !== 'chat') switchTab('chat');
@@ -1851,11 +2969,14 @@ function syncMinis() {
     const failed = job && (job.status === 'error' || job.status === 'cancelled');
     // A finished copy hops back into the main slime; a failed one goes flat.
     m.el.classList.add(failed ? 'flat' : 'merge');
-    setTimeout(() => {
-      m.el.remove();
-      miniEls.delete(id);
-      layoutMinis();
-    }, failed ? 1800 : 650);
+    setTimeout(
+      () => {
+        m.el.remove();
+        miniEls.delete(id);
+        layoutMinis();
+      },
+      failed ? 1800 : 650
+    );
   }
   layoutMinis();
 }
@@ -1897,9 +3018,14 @@ const gripLeft = $('grip-left');
 const gripRight = $('grip-right');
 const btnSize = $('btn-size');
 let size = {
-  chatHeight: null, chatWidth: null,
-  minHeight: 260, maxHeight: 720, defaultHeight: 516,
-  minWidth: 428, maxWidth: 1000, defaultWidth: 428
+  chatHeight: null,
+  chatWidth: null,
+  minHeight: 260,
+  maxHeight: 720,
+  defaultHeight: 516,
+  minWidth: 428,
+  maxWidth: 1000,
+  defaultWidth: 428
 };
 const panelHeight = () => Math.round(els.chatPanel.getBoundingClientRect().height);
 const panelWidth = () => Math.round(els.chatPanel.getBoundingClientRect().width);
@@ -1972,7 +3098,12 @@ function makeResizable(el, axis, growSign) {
     setCapture(true);
     el.classList.add('active');
     const start = axis === 'y' ? panelHeight() : panelWidth();
-    drag = { from: axis === 'y' ? e.screenY : e.screenX, start, next: start, sign: axis === 'y' && flipped() ? -growSign : growSign };
+    drag = {
+      from: axis === 'y' ? e.screenY : e.screenX,
+      start,
+      next: start,
+      sign: axis === 'y' && flipped() ? -growSign : growSign
+    };
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag) return;
@@ -1996,7 +3127,9 @@ function makeResizable(el, axis, growSign) {
     if (!drag) return;
     const final = drag.next;
     drag = null;
-    try { el.releasePointerCapture(e.pointerId); } catch {}
+    try {
+      el.releasePointerCapture(e.pointerId);
+    } catch {}
     el.classList.remove('active');
     resizing = false;
     await setChatSize(axis === 'y' ? { chatHeight: final } : { chatWidth: final }, true);
@@ -2063,7 +3196,6 @@ async function init() {
   sessions = data.sessions || [];
   jobs = data.jobs || [];
   settings = { ...settings, ...(data.settings || {}) };
-  settingsOpen = Boolean(settings.settings_open);
   slime.setMode(settings.mode);
   renderModeButton();
   applyLayoutFlip(settings.layout_flipped);
@@ -2080,8 +3212,13 @@ async function init() {
   renderSessions();
   setChatOpen(settings.chat_open);
   setVisualStatus('idle');
+  if (data.progression) applyProgression(data.progression);
   refreshTools();
   refreshChatLimits();
+  playbooks = normalizePlaybookMap(settings.playbook);
+  renderPlaybookUi();
+  startCompanion();
+  flushEvents(); // settles achievements an older save already qualifies for
 
   setTimeout(() => {
     slime.triggerBounce(0.24, 1.8);

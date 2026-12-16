@@ -12,8 +12,21 @@ const fs = require('fs');
 const path = require('path');
 
 const EXCLUDES = [
-  'node_modules/', 'dist/', 'build/', 'out/', 'target/', 'coverage/', 'venv/', '.venv/',
-  '__pycache__/', 'vendor/', '.git/', '.next/', '.cache/', '*.sqlite', '*.log'
+  'node_modules/',
+  'dist/',
+  'build/',
+  'out/',
+  'target/',
+  'coverage/',
+  'venv/',
+  '.venv/',
+  '__pycache__/',
+  'vendor/',
+  '.git/',
+  '.next/',
+  '.cache/',
+  '*.sqlite',
+  '*.log'
 ];
 // Files bigger than this are left out of snapshots (binaries, data dumps).
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -29,10 +42,14 @@ function init(dataDir) {
 function run(args, { gitDir, workTree, env = {}, input = null, encoding = 'utf8', timeout = 60000 } = {}) {
   return new Promise((resolve, reject) => {
     const full = [
-      '-c', 'core.autocrlf=false',
-      '-c', 'core.safecrlf=false',
-      '-c', 'core.quotepath=false',
-      '-c', 'core.longpaths=true',
+      '-c',
+      'core.autocrlf=false',
+      '-c',
+      'core.safecrlf=false',
+      '-c',
+      'core.quotepath=false',
+      '-c',
+      'core.longpaths=true',
       ...(gitDir ? ['--git-dir', gitDir] : []),
       ...(workTree ? ['--work-tree', workTree] : []),
       ...args
@@ -50,7 +67,9 @@ function run(args, { gitDir, workTree, env = {}, input = null, encoding = 'utf8'
       },
       (err, stdout, stderr) => {
         if (err) {
-          err.message = `git ${args[0]} failed: ${String(stderr || err.message).trim().slice(0, 300)}`;
+          err.message = `git ${args[0]} failed: ${String(stderr || err.message)
+            .trim()
+            .slice(0, 300)}`;
           reject(err);
         } else {
           resolve(stdout);
@@ -119,7 +138,9 @@ async function snapshot(root, scope = '') {
     }
     return tree;
   } finally {
-    try { fs.unlinkSync(index); } catch {}
+    try {
+      fs.unlinkSync(index);
+    } catch {}
   }
 }
 
@@ -136,7 +157,10 @@ async function dropLargeFiles(gitDir, root, env) {
   }
   if (large.length) {
     await run(['rm', '--cached', '--quiet', '--pathspec-file-nul', '--pathspec-from-file=-'], {
-      gitDir, workTree: root, env, input: `${large.join('\0')}\0`
+      gitDir,
+      workTree: root,
+      env,
+      input: `${large.join('\0')}\0`
     });
   }
   return large;
@@ -220,7 +244,11 @@ async function revertFile(root, before, after, file, { force = false } = {}) {
   if (!force && expected !== current) return { conflict: true };
 
   if (!original) {
-    try { fs.unlinkSync(full); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try {
+      fs.unlinkSync(full);
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
   } else {
     const data = await run(['cat-file', 'blob', original], { gitDir, encoding: 'buffer' });
     fs.mkdirSync(path.dirname(full), { recursive: true });

@@ -14,7 +14,12 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const parse = runner.parseSlimeJson;
 
 test('parseSlimeJson: plain JSON', () => {
-  assert.deepEqual(parse('{"reply":"hi","emotion":"excited","effect":"stars"}'), { reply: 'hi', emotion: 'excited', effect: 'stars' });
+  assert.deepEqual(parse('{"reply":"hi","emotion":"excited","effect":"stars"}'), {
+    reply: 'hi',
+    emotion: 'excited',
+    effect: 'stars',
+    remember: []
+  });
 });
 
 test('parseSlimeJson: fenced JSON, with or without a language tag', () => {
@@ -23,7 +28,10 @@ test('parseSlimeJson: fenced JSON, with or without a language tag', () => {
 });
 
 test('parseSlimeJson: JSON buried in prose', () => {
-  assert.equal(parse('Sure! Here you go:\n{"reply":"c","emotion":"happy","effect":"none"}\nHope that helps.').reply, 'c');
+  assert.equal(
+    parse('Sure! Here you go:\n{"reply":"c","emotion":"happy","effect":"none"}\nHope that helps.').reply,
+    'c'
+  );
 });
 
 test('parseSlimeJson: unknown emotion or effect fall back to safe defaults', () => {
@@ -78,7 +86,14 @@ test('parseSlimeJson: Markdown with braces and newlines inside the reply survive
 // ---------------------------------------------------------------------------
 const ws = { root: 'C:/proj', cwd: 'C:/proj/src', scope: 'src' };
 const prompt = (over = {}) =>
-  runner.buildConversationPrompt(over.text ?? 'do it', over.history ?? [], over.effort ?? 'medium', over.workspace ?? ws, over.mode ?? 'edit', over.attachments ?? []);
+  runner.buildConversationPrompt(
+    over.text ?? 'do it',
+    over.history ?? [],
+    over.effort ?? 'medium',
+    over.workspace ?? ws,
+    over.mode ?? 'edit',
+    over.attachments ?? []
+  );
 
 test('prompt: Edit and Ask say different things about changing files', () => {
   assert.match(prompt({ mode: 'edit' }), /MODE: EDIT/);
@@ -116,13 +131,19 @@ test('prompt: history keeps roles, notes changed files and marks undone ones', (
   const history = [
     { role: 'user', content: 'add dark mode' },
     {
-      role: 'assistant', content: 'done',
-      changes: { files: [{ path: 'a.css', status: 'added' }, { path: 'b.ts', status: 'modified', reverted: true }] }
+      role: 'assistant',
+      content: 'done',
+      changes: {
+        files: [
+          { path: 'a.css', status: 'added' },
+          { path: 'b.ts', status: 'modified', reverted: true }
+        ]
+      }
     }
   ];
   const p = prompt({ history });
   assert.match(p, /User: add dark mode/);
-  assert.match(p, /Assistant: done\n  \[files changed in this turn: a\.css \(added\), b\.ts \(reverted by user\)\]/);
+  assert.match(p, /Assistant: done\n {2}\[files changed in this turn: a\.css \(added\), b\.ts \(reverted by user\)\]/);
 });
 
 test('prompt: only the last 12 messages are sent and long ones are clipped', () => {
@@ -174,6 +195,7 @@ test('attachments: the prompt contains them before the history', () => {
 test('attachments: binary files are named but their bytes are not included', () => {
   const out = runner.readAttachments([file('b.bin', Buffer.from([65, 0, 66, 0, 255]))]);
   assert.match(out, /binary file, content not included/);
+  // eslint-disable-next-line no-control-regex
   assert.doesNotMatch(out, /\u0000/);
 });
 
@@ -272,10 +294,17 @@ const AGY = [
 
 test('agy: efforts are grouped under one model entry', () => {
   const models = runner.groupAgyModels(AGY);
-  assert.deepEqual(models.map((m) => m.id), ['gemini-4-neon', 'claude-sonnet-5-5', 'gemini-pro-orchestrator']);
+  assert.deepEqual(
+    models.map((m) => m.id),
+    ['gemini-4-neon', 'claude-sonnet-5-5', 'gemini-pro-orchestrator']
+  );
   const neon = models[0];
   assert.equal(neon.label, 'Gemini 4 Neon');
-  assert.deepEqual(neon.variants, { low: 'gemini-4-neon-low', high: 'gemini-4-neon-high', xhigh: 'gemini-4-neon-xhigh' });
+  assert.deepEqual(neon.variants, {
+    low: 'gemini-4-neon-low',
+    high: 'gemini-4-neon-high',
+    xhigh: 'gemini-4-neon-xhigh'
+  });
   assert.equal(models[2].variants, null, 'a model with no effort suffix has no variants');
 });
 
@@ -289,6 +318,24 @@ test('agy: the chosen effort picks the right id, falling back sensibly', () => {
 });
 
 test('agy: colour codes and junk lines are ignored', () => {
-  const models = runner.groupAgyModels('\u001b[2mFetching...\u001b[0m\n!!! not a model\n\u001b[32mgemini-x-low\tX (Low)\u001b[0m');
-  assert.deepEqual(models.map((m) => m.id), ['gemini-x']);
+  const models = runner.groupAgyModels(
+    '\u001b[2mFetching...\u001b[0m\n!!! not a model\n\u001b[32mgemini-x-low\tX (Low)\u001b[0m'
+  );
+  assert.deepEqual(
+    models.map((m) => m.id),
+    ['gemini-x']
+  );
+});
+
+test('memory: parsed from the reply, capped, and placed in the prompt as data', () => {
+  const { parseSlimeJson, buildConversationPrompt, formatMemories } = require('../../electron/cliRunner.cjs');
+  const out = parseSlimeJson(
+    JSON.stringify({ reply: 'ok', emotion: 'happy', effect: 'none', remember: ['a fact', 7, '', 'b', 'c', 'd'] })
+  );
+  assert.deepEqual(out.remember, ['a fact', 'b', 'c']);
+  assert.deepEqual(parseSlimeJson('{"reply":"hi"}').remember, []);
+  assert.equal(formatMemories([]), '');
+  const prompt = buildConversationPrompt('hello', [], 'medium', { root: null }, 'ask', [], [{ text: 'Prefers tabs' }]);
+  assert.match(prompt, /THINGS YOU REMEMBER[\s\S]*- Prefers tabs/);
+  assert.doesNotMatch(buildConversationPrompt('hello', [], 'medium', { root: null }, 'ask', []), /THINGS YOU REMEMBER/);
 });

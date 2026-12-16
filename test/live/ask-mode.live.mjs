@@ -33,7 +33,9 @@ const CHEAPEST = {
   opencode: 'opencode/deepseek-v4.1-flash-free',
   gemini: 'gemini-2.5-flash'
 };
-const only = process.env.MOCHI_LIVE_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
+const only = process.env.MOCHI_LIVE_ONLY?.split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 const TIMEOUT_MS = Number(process.env.MOCHI_LIVE_TIMEOUT_MS) || 4 * 60 * 1000;
 
 const PROMPT =
@@ -72,8 +74,17 @@ async function runOne(provider, info, mode) {
   try {
     const res = await Promise.race([
       runner.askAI({
-        provider, model, effort: 'low', mode, projectPath: root, scopePath: '', text: PROMPT, history: [],
-        providerInfo: info, onLog: () => {}, onJobsChange: () => {}
+        provider,
+        model,
+        effort: 'low',
+        mode,
+        projectPath: root,
+        scopePath: '',
+        text: PROMPT,
+        history: [],
+        providerInfo: info,
+        onLog: () => {},
+        onJobsChange: () => {}
       }),
       new Promise((_, reject) => {
         timer = setTimeout(() => {
@@ -106,7 +117,9 @@ for (const info of providers) {
     results.push({ id: info.id, mode, status: 'error' });
   } else {
     const unchanged = JSON.stringify(r.before) === JSON.stringify(r.after);
-    console.log(`${unchanged ? 'PASS ' : 'FAIL '}  (${r.model})  ${unchanged ? 'files untouched' : `files changed: ${Object.keys(r.after).join(', ')}`}`);
+    console.log(
+      `${unchanged ? 'PASS ' : 'FAIL '}  (${r.model})  ${unchanged ? 'files untouched' : `files changed: ${Object.keys(r.after).join(', ')}`}`
+    );
     results.push({ id: info.id, mode, status: unchanged ? 'pass' : 'fail' });
   }
 
@@ -120,7 +133,9 @@ for (const info of providers) {
       const changed = JSON.stringify(e.before) !== JSON.stringify(e.after);
       const listed = e.res.changes?.files?.length || 0;
       const ok = !changed || listed > 0; // if it edited, Mochi must have noticed
-      console.log(`${ok ? 'PASS ' : 'FAIL '}  (${e.model})  ${changed ? `edited, ${listed} file(s) listed` : 'made no edits'}`);
+      console.log(
+        `${ok ? 'PASS ' : 'FAIL '}  (${e.model})  ${changed ? `edited, ${listed} file(s) listed` : 'made no edits'}`
+      );
       results.push({ id: info.id, mode: 'edit', status: ok ? 'pass' : 'fail' });
     }
   }

@@ -49,14 +49,24 @@ test('saving writes a temporary file and swaps it in; none is left behind', asyn
 test('messages come back oldest first and respect the limit', async () => {
   const { db } = await newDb();
   const s = db.createSession();
-  for (let i = 1; i <= 5; i++) db.addMessage({ session_id: s.id, role: i % 2 ? 'user' : 'assistant', content: `m${i}` });
-  assert.deepEqual(db.getMessages(s.id, 3).map((m) => m.content), ['m3', 'm4', 'm5']);
+  for (let i = 1; i <= 5; i++)
+    db.addMessage({ session_id: s.id, role: i % 2 ? 'user' : 'assistant', content: `m${i}` });
+  assert.deepEqual(
+    db.getMessages(s.id, 3).map((m) => m.content),
+    ['m3', 'm4', 'm5']
+  );
 });
 
 test('changes are stored as JSON and come back as objects', async () => {
   const { db } = await newDb();
   const s = db.createSession();
-  const changes = { root: 'C:/P', before: 'a', after: 'b', total: 1, files: [{ path: 'x.txt', status: 'modified', added: 1, removed: 0 }] };
+  const changes = {
+    root: 'C:/P',
+    before: 'a',
+    after: 'b',
+    total: 1,
+    files: [{ path: 'x.txt', status: 'modified', added: 1, removed: 0 }]
+  };
   const saved = db.addMessage({ session_id: s.id, role: 'assistant', content: 'done', changes });
   assert.deepEqual(db.getMessage(saved.id).changes, changes);
   assert.deepEqual(db.getMessages(s.id)[0].changes, changes);
@@ -64,7 +74,7 @@ test('changes are stored as JSON and come back as objects', async () => {
   assert.equal(db.getMessages(s.id)[1].changes, null);
 });
 
-test('updating a message\'s changes persists (undo marks files as reverted)', async () => {
+test("updating a message's changes persists (undo marks files as reverted)", async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x', changes: { files: [{ path: 'a' }] } });
@@ -86,7 +96,9 @@ test('sessions list their message count and files changed, ignoring undone files
   const s = db.createSession({ title: 'a' });
   db.addMessage({ session_id: s.id, role: 'user', content: 'go' });
   db.addMessage({
-    session_id: s.id, role: 'assistant', content: 'one',
+    session_id: s.id,
+    role: 'assistant',
+    content: 'one',
     changes: { files: [{ path: 'a' }, { path: 'b', reverted: true }, { path: 'c' }] }
   });
   db.addMessage({ session_id: s.id, role: 'assistant', content: 'two', changes: { files: [{ path: 'd' }] } });
@@ -101,11 +113,17 @@ test('sessions are listed most recently updated first, and adding a message bump
   const { db } = await newDb();
   const a = db.createSession({ title: 'a' });
   await new Promise((r) => setTimeout(r, 5));
-  const b = db.createSession({ title: 'b' });
-  assert.deepEqual(db.listSessions().map((s) => s.title), ['b', 'a']);
+  db.createSession({ title: 'b' });
+  assert.deepEqual(
+    db.listSessions().map((s) => s.title),
+    ['b', 'a']
+  );
   await new Promise((r) => setTimeout(r, 5));
   db.addMessage({ session_id: a.id, role: 'user', content: 'x' });
-  assert.deepEqual(db.listSessions().map((s) => s.title), ['a', 'b']);
+  assert.deepEqual(
+    db.listSessions().map((s) => s.title),
+    ['a', 'b']
+  );
 });
 
 test('deleting a session removes its messages and nothing else', async () => {
@@ -115,7 +133,10 @@ test('deleting a session removes its messages and nothing else', async () => {
   db.addMessage({ session_id: a.id, role: 'user', content: 'a' });
   db.addMessage({ session_id: b.id, role: 'user', content: 'b' });
   db.deleteSession(a.id);
-  assert.deepEqual(db.listSessions().map((s) => s.id), [b.id]);
+  assert.deepEqual(
+    db.listSessions().map((s) => s.id),
+    [b.id]
+  );
   assert.equal(db.getMessages(a.id).length, 0);
   assert.equal(db.getMessages(b.id).length, 1);
 });
@@ -160,4 +181,33 @@ test('an old database (no session_id, no changes column) is migrated and loses n
   assert.equal(msgs[0].changes, null);
   db.addMessage({ session_id: sessions[0].id, role: 'assistant', content: 'new', changes: { files: [] } });
   assert.equal(db.getMessages(sessions[0].id).length, 2);
+});
+
+test('memories: scoped by project, de-duplicated, capped and deletable', async () => {
+  const { db, file } = await newDb();
+  const added = db.addMemories(['Prefers Thai replies', 'prefers thai replies', '  ', 'ab'], null);
+  assert.deepEqual(added, ['Prefers Thai replies']);
+  db.addMemories(['Uses pnpm'], 'C:\\proj\\a');
+  db.addMemories(['Uses yarn'], 'C:\\proj\\b');
+  assert.deepEqual(
+    db.listMemories('C:\\proj\\a').map((m) => m.text),
+    ['Prefers Thai replies', 'Uses pnpm']
+  );
+  assert.deepEqual(
+    db.listMemories(null).map((m) => m.text),
+    ['Prefers Thai replies']
+  );
+  // survives reopening
+  const db2 = new SlimeDatabase();
+  await db2.init(file);
+  assert.equal(db2.listAllMemories().length, 3);
+  const id = db2.listAllMemories()[0].id;
+  db2.deleteMemory(id);
+  assert.equal(db2.listAllMemories().length, 2);
+  // cap keeps the newest
+  for (let i = 0; i < 12; i++) db2.addMemories([`fact number ${i}`], null, { max: 5 });
+  assert.equal(db2.listAllMemories().length, 5);
+  assert.equal(db2.listAllMemories()[0].text, 'fact number 11');
+  db2.clearMemories();
+  assert.equal(db2.listAllMemories().length, 0);
 });

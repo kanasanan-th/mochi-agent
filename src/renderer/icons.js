@@ -30,7 +30,9 @@ const ICONS = {
   expand: `<path d="M5 6l3-3 3 3M5 10l3 3 3-3"/>`,
   collapse: `<path d="M5 3l3 3 3-3M5 13l3-3 3 3"/>`,
   search: `<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>`,
-  file: `<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>`
+  file: `<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>`,
+  copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5H3a1.5 1.5 0 01-1.5-1.5V3A1.5 1.5 0 013 1.5h6A1.5 1.5 0 0110.5 3v.5"/>`,
+  retry: `<path d="M2.5 8a5.5 5.5 0 101.6-3.9L2.5 5.5M2.5 2.5v3h3"/>`
 };
 
 export function iconSvg(name, size = 16) {

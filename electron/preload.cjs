@@ -17,6 +17,21 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   selectSession: (sessionId) => ipcRenderer.invoke('sessions:select', sessionId),
   deleteSession: (sessionId) => ipcRenderer.invoke('sessions:delete', sessionId),
   clearHistory: (sessionId) => ipcRenderer.invoke('chat:clear-history', sessionId),
+  captureScreen: () => ipcRenderer.invoke('capture:screen'),
+  captureClipboard: () => ipcRenderer.invoke('capture:clipboard'),
+  saveImage: (bytes) => ipcRenderer.invoke('capture:save-image', bytes),
+  onCaptureAttached: (callback) => {
+    const handler = (_e, res) => callback(res);
+    ipcRenderer.on('capture:attached', handler);
+    return () => ipcRenderer.removeListener('capture:attached', handler);
+  },
+  playbookDocsStatus: (projectPath) => ipcRenderer.invoke('playbook:docs-status', projectPath),
+  playbookScaffoldDocs: (projectPath) => ipcRenderer.invoke('playbook:scaffold-docs', projectPath),
+  companionSnapshot: () => ipcRenderer.invoke('companion:snapshot'),
+  listMemories: () => ipcRenderer.invoke('memory:list'),
+  deleteMemory: (id) => ipcRenderer.invoke('memory:delete', id),
+  clearMemories: () => ipcRenderer.invoke('memory:clear'),
+  setMemoryEnabled: (on) => ipcRenderer.invoke('memory:set-enabled', on),
 
   // MCP servers, skills and custom commands
   listTools: (provider, projectPath) => ipcRenderer.invoke('tools:list', { provider, projectPath }),
@@ -58,6 +73,9 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   resetPosition: () => ipcRenderer.invoke('window:reset-position'),
   setChatSize: (size, commit = false) => ipcRenderer.invoke('window:set-chat-size', { ...size, commit }),
   getChatLimits: () => ipcRenderer.invoke('window:get-chat-limits'),
+  updateProgressionPrefs: (patch) => ipcRenderer.invoke('progression:update-prefs', patch),
+  claimHerb: () => ipcRenderer.invoke('progression:herb'),
+  progressionEvents: (events) => ipcRenderer.invoke('progression:events', events),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
 
   onCursorUpdate: (callback) => {
@@ -69,6 +87,11 @@ contextBridge.exposeInMainWorld('slimeAPI', {
     const handler = (_event, flipped) => callback(flipped);
     ipcRenderer.on('layout:flip', handler);
     return () => ipcRenderer.removeListener('layout:flip', handler);
+  },
+  onPetVisibility: (callback) => {
+    const handler = (_event, visible) => callback(Boolean(visible));
+    ipcRenderer.on('pet:visibility', handler);
+    return () => ipcRenderer.removeListener('pet:visibility', handler);
   },
   onTrayOpenChat: (callback) => {
     const handler = () => callback();

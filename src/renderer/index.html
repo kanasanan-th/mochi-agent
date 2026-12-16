@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
   <head>
     <meta charset="UTF-8" />
@@ -6,109 +6,109 @@
     <!-- Replies are model-written HTML: no remote content, no inline scripts. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title></title>
   </head>
   <body>
     <div id="app">
       <section id="chat-panel" class="panel hidden" data-tab="chat" aria-label="Mochi chat">
-        <div id="panel-grip" class="panel-grip" role="separator" aria-orientation="horizontal" aria-label="Resize chat height (drag, or use the up and down arrow keys)" tabindex="0" title="Drag to resize. Double-click for the default height."></div>
-        <div id="grip-left" class="panel-grip-x left" role="separator" aria-orientation="vertical" aria-label="Resize chat width (drag, or use the left and right arrow keys)" tabindex="0" title="Drag to make the chat wider or narrower. Double-click for the default width."></div>
-        <div id="grip-right" class="panel-grip-x right" role="separator" aria-orientation="vertical" aria-label="Resize chat width (drag, or use the left and right arrow keys)" tabindex="0" title="Drag to make the chat wider or narrower. Double-click for the default width."></div>
+        <div
+          id="panel-grip"
+          class="panel-grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize chat height (drag, or use the up and down arrow keys)"
+          tabindex="0"
+          title="Drag to resize. Double-click for the default height."
+        ></div>
+        <div
+          id="grip-left"
+          class="panel-grip-x left"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize chat width (drag, or use the left and right arrow keys)"
+          tabindex="0"
+          title="Drag to make the chat wider or narrower. Double-click for the default width."
+        ></div>
+        <div
+          id="grip-right"
+          class="panel-grip-x right"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize chat width (drag, or use the left and right arrow keys)"
+          tabindex="0"
+          title="Drag to make the chat wider or narrower. Double-click for the default width."
+        ></div>
         <header class="titlebar">
-          <button id="btn-back" class="icon-btn back hidden" type="button" title="Back to chat" aria-label="Back to chat">
+          <button
+            id="btn-back"
+            class="icon-btn back hidden"
+            type="button"
+            title="Back to chat"
+            aria-label="Back to chat"
+          >
             <span data-icon="back"></span><span id="chat-unread" class="count hidden" title="New replies">0</span>
           </button>
           <span id="avatar" class="avatar" aria-hidden="true"></span>
           <div class="tb-title">
-            <span id="view-title" class="tb-name">Mochi</span>
+            <div class="tb-name-row">
+              <span id="view-title" class="tb-name">Mochi</span>
+              <button id="btn-level" class="lv-pill" type="button" title="Slime RPG Profile & Quests">
+                <span id="lv-label">Lv.1</span>
+                <span class="lv-bar"><i id="lv-bar-fill"></i></span>
+              </button>
+            </div>
             <span class="tb-status"><span class="gem" id="status-dot"></span><span id="status-label">idle</span></span>
           </div>
+          <div id="profile-pop" class="pop profile-pop hidden" role="dialog" aria-label="Mochi RPG Profile"></div>
           <span class="grow"></span>
           <div class="tb-actions">
-            <button id="btn-tab-history" class="icon-btn" type="button" title="Chats" aria-label="Chats"><span data-icon="history"></span></button>
-            <button id="btn-new-session" class="icon-btn" type="button" title="New chat" aria-label="New chat"><span data-icon="plus"></span></button>
-            <button id="btn-refresh-cli" class="icon-btn" type="button" title="Rescan CLIs and models" aria-label="Rescan CLIs"><span data-icon="refresh"></span></button>
-            <button id="btn-sound" class="icon-btn" type="button" title="Sound on / off" aria-label="Sound"><span id="sound-icon" data-icon="sound"></span></button>
-            <button id="btn-size" class="icon-btn" type="button" title="Expand chat" aria-label="Expand chat"><span data-icon="expand"></span></button>
-            <button id="btn-close" class="icon-btn" type="button" title="Minimise" aria-label="Minimise"><span data-icon="minimise"></span></button>
+            <button id="btn-tab-history" class="icon-btn" type="button" title="Chats" aria-label="Chats">
+              <span data-icon="history"></span>
+            </button>
+            <button id="btn-new-session" class="icon-btn" type="button" title="New chat" aria-label="New chat">
+              <span data-icon="plus"></span>
+            </button>
+            <button
+              id="btn-refresh-cli"
+              class="icon-btn"
+              type="button"
+              title="Rescan CLIs and models"
+              aria-label="Rescan CLIs"
+            >
+              <span data-icon="refresh"></span>
+            </button>
+            <button id="btn-sound" class="icon-btn" type="button" title="Sound on / off" aria-label="Sound">
+              <span id="sound-icon" data-icon="sound"></span>
+            </button>
+            <button id="btn-size" class="icon-btn" type="button" title="Expand chat" aria-label="Expand chat">
+              <span data-icon="expand"></span>
+            </button>
+            <button id="btn-close" class="icon-btn" type="button" title="Minimise" aria-label="Minimise">
+              <span data-icon="minimise"></span>
+            </button>
           </div>
         </header>
 
         <div class="panel-body">
-          <!-- Context chips: where Mochi works and with what; click to edit -->
+          <!-- Running jobs pill (hidden when idle so chat gets full height) -->
           <div class="context-row">
-            <button id="settings-summary" class="chip summary" type="button" title="Show or hide project and model settings">
-              <span data-icon="folder" data-size="13"></span>
-              <span id="settings-summary-text" class="ss-text"></span>
-              <span id="settings-summary-chev" class="chev"></span>
-            </button>
             <button id="jobs-chip" class="chip jobs-chip hidden" type="button" title="Open jobs"></button>
-          </div>
-
-          <div id="settings-rows" class="settings-rows">
-            <!-- Workspace: the agent may only touch Project / Scope -->
-            <div class="field-row scope-row">
-              <div class="dropdown grow" id="dd-project">
-                <span class="dd-label">Project</span>
-                <button type="button" class="dd-trigger" id="dd-project-btn">
-                  <span class="dd-value" id="dd-project-val">No project</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-project-menu"></div>
-              </div>
-              <div class="dropdown scope" id="dd-scope">
-                <span class="dd-label">Scope</span>
-                <button type="button" class="dd-trigger" id="dd-scope-btn">
-                  <span class="dd-value" id="dd-scope-val">/ (all)</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-scope-menu"></div>
-              </div>
-              <button id="btn-pick-folder" class="btn browse" type="button" title="Choose a project folder">
-                <span data-icon="folder" data-size="14"></span>Open
-              </button>
-            </div>
-
-            <!-- CLI -> Model -> Effort -->
-            <div class="field-row model-row">
-              <div class="dropdown" id="dd-provider">
-                <span class="dd-label">CLI</span>
-                <button type="button" class="dd-trigger" id="dd-provider-btn">
-                  <span class="dd-value" id="dd-provider-val">...</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-provider-menu"></div>
-              </div>
-              <div class="dropdown model" id="dd-model">
-                <span class="dd-label">Model</span>
-                <button type="button" class="dd-trigger" id="dd-model-btn">
-                  <span class="dd-value" id="dd-model-val">default</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-model-menu"></div>
-              </div>
-              <div class="dropdown effort" id="dd-effort">
-                <span class="dd-label">Effort</span>
-                <button type="button" class="dd-trigger" id="dd-effort-btn">
-                  <span class="dd-value" id="dd-effort-val">Medium</span>
-                  <span class="meter" id="effort-meter"><i></i><i></i><i></i></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-effort-menu"></div>
-              </div>
-            </div>
           </div>
 
           <!-- Chat -->
           <div id="view-chat" class="view">
+            <div id="playbook-bar" class="playbook-bar hidden" aria-label="Playbook steps"></div>
             <div id="chat-messages" class="chat-messages"></div>
             <div id="live-ticker" class="live-ticker hidden">
               <div class="ticker-line">
                 <span class="ticker-dot"></span>
                 <span id="live-ticker-text" class="ticker-text">Starting</span>
                 <button id="btn-ticker-logs" class="btn mini" type="button">Log</button>
-                <button id="btn-ticker-stop" class="btn mini danger" type="button" title="Stop this job"><span data-icon="stop" data-size="12"></span>Stop</button>
+                <button id="btn-ticker-stop" class="btn mini danger" type="button" title="Stop this job">
+                  <span data-icon="stop" data-size="12"></span>Stop
+                </button>
               </div>
               <div class="bar"><div class="bar-fill"></div></div>
             </div>
@@ -117,7 +117,9 @@
           <!-- Jobs + activity log -->
           <div id="view-jobs" class="view hidden">
             <div class="section">
-              <div class="section-title"><span>Background jobs</span><span id="jobs-summary" class="muted">0 running</span></div>
+              <div class="section-title">
+                <span>Background jobs</span><span id="jobs-summary" class="muted">0 running</span>
+              </div>
               <div id="jobs-list" class="jobs-list"></div>
             </div>
             <div class="section grow">
@@ -133,7 +135,9 @@
           <div id="view-history" class="view hidden">
             <div class="section-title pad">
               <span>Past chats</span>
-              <button id="btn-history-new" class="btn mini primary" type="button"><span data-icon="plus" data-size="12"></span>New chat</button>
+              <button id="btn-history-new" class="btn mini primary" type="button">
+                <span data-icon="plus" data-size="12"></span>New chat
+              </button>
             </div>
             <label class="search" for="chat-search">
               <span data-icon="search" data-size="14"></span>
@@ -142,33 +146,159 @@
             <div id="sessions-list" class="sessions-list"></div>
           </div>
 
+          <div id="view-achievements" class="view hidden">
+            <div id="ach-root" class="ach-root"></div>
+          </div>
+
           <form id="chat-form" class="composer">
             <div id="slash-menu" class="pop menu wide hidden" role="listbox" aria-label="Commands"></div>
             <div id="tools-menu" class="pop menu wide hidden" role="menu" aria-label="Tools for Mochi"></div>
+            <div id="playbook-menu" class="pop menu wide hidden" role="menu" aria-label="Playbook"></div>
             <div id="attachments" class="attachments hidden" aria-label="Files given to Mochi"></div>
-            <textarea id="chat-input" class="composer-input" rows="1" placeholder="Give Mochi a task..." title="Enter to send, Shift+Enter for a new line, Esc to minimise" autocomplete="off" spellcheck="false"></textarea>
+            <textarea
+              id="chat-input"
+              class="composer-input"
+              rows="1"
+              placeholder="Give Mochi a task..."
+              title="Enter to send, Shift+Enter for a new line, Esc to minimise"
+              autocomplete="off"
+              spellcheck="false"
+            ></textarea>
             <div class="composer-bar">
               <div class="menu-anchor">
-                <button id="btn-plus" class="icon-btn plus" type="button" title="Add files, folder or change mode" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><span data-icon="plus"></span></button>
+                <button
+                  id="btn-plus"
+                  class="icon-btn plus"
+                  type="button"
+                  title="Add files, folder or change mode"
+                  aria-label="Add"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                >
+                  <span data-icon="plus"></span>
+                </button>
                 <div id="plus-menu" class="pop menu hidden" role="menu" aria-label="Add to message"></div>
               </div>
               <div class="menu-anchor">
-                <button id="btn-mode" class="chip mode" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+                <button
+                  id="btn-mode"
+                  class="chip mode"
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                ></button>
                 <div id="mode-menu" class="pop menu hidden" role="menu" aria-label="Permission mode"></div>
               </div>
-              <button id="btn-tools" class="chip tools hidden" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+              <div class="menu-anchor">
+                <button
+                  id="btn-playbook"
+                  class="chip playbook"
+                  type="button"
+                  title="Playbook: วางแผน → mock-up → implement → ตรวจ"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                >
+                  Playbook
+                </button>
+              </div>
+              <button
+                id="btn-tools"
+                class="chip tools hidden"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              ></button>
               <span class="grow"></span>
-              <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send"><span data-icon="send"></span></button>
+              <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send">
+                <span data-icon="send"></span>
+              </button>
             </div>
           </form>
+
+          <!-- Compact bottom context bar: Project / Scope (left) & CLI / Model / Effort (right) -->
+          <div class="bottom-bar" aria-label="Workspace and model settings">
+            <div class="bb-group">
+              <div class="dropdown compact up" id="dd-project">
+                <button type="button" class="dd-trigger" id="dd-project-btn">
+                  <span class="bb-ico" data-icon="folder" data-size="12"></span>
+                  <span class="dd-value" id="dd-project-val">No project</span>
+                  <span class="dd-arrow" data-icon="arrow" data-size="11"></span>
+                </button>
+                <div class="dd-menu hidden" id="dd-project-menu"></div>
+              </div>
+              <span class="bb-sep">/</span>
+              <div class="dropdown compact up" id="dd-scope">
+                <button type="button" class="dd-trigger" id="dd-scope-btn">
+                  <span class="dd-value" id="dd-scope-val">all</span>
+                  <span class="dd-arrow" data-icon="arrow" data-size="11"></span>
+                </button>
+                <div class="dd-menu hidden" id="dd-scope-menu"></div>
+              </div>
+            </div>
+
+            <div class="bb-group right">
+              <div class="dropdown compact up align-right" id="dd-provider">
+                <button type="button" class="dd-trigger" id="dd-provider-btn">
+                  <span class="dd-value" id="dd-provider-val">...</span>
+                  <span class="dd-arrow" data-icon="arrow" data-size="11"></span>
+                </button>
+                <div class="dd-menu hidden" id="dd-provider-menu"></div>
+              </div>
+              <span class="bb-sep">·</span>
+              <div class="dropdown compact up align-right" id="dd-model">
+                <button type="button" class="dd-trigger" id="dd-model-btn">
+                  <span class="dd-value" id="dd-model-val">Default</span>
+                  <span class="dd-arrow" data-icon="arrow" data-size="11"></span>
+                </button>
+                <div class="dd-menu hidden" id="dd-model-menu"></div>
+              </div>
+              <span class="bb-sep">·</span>
+              <div class="dropdown compact up align-right" id="dd-effort">
+                <button type="button" class="dd-trigger" id="dd-effort-btn">
+                  <span class="dd-value" id="dd-effort-val">Medium</span>
+                  <span class="meter" id="effort-meter"><i></i><i></i><i></i></span>
+                </button>
+                <div class="dd-menu hidden" id="dd-effort-menu"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <div id="slime-zone" class="slime-zone" title="Click to open chat, drag to move">
+      <div id="slime-zone" class="slime-zone" title="Hover to quick-ask, click to open chat, drag to move">
+        <form id="spotlight" class="spotlight hidden" aria-label="Quick ask Mochi">
+          <textarea
+            id="spotlight-input"
+            class="composer-input"
+            rows="1"
+            placeholder="Give Mochi a task..."
+            title="Enter to send, Shift+Enter for a new line, Esc to close"
+            autocomplete="off"
+            spellcheck="false"
+          ></textarea>
+          <div class="composer-bar">
+            <button id="sp-mode" class="chip mode" type="button" title="Toggle Ask / Edit mode"></button>
+            <button
+              id="sp-meta"
+              class="sp-meta"
+              type="button"
+              title="Open full chat to change project or model"
+            ></button>
+            <span class="grow"></span>
+            <button id="sp-open-chat" class="icon-btn" type="button" title="Open full chat" aria-label="Open full chat">
+              <span data-icon="expand" data-size="13"></span>
+            </button>
+            <button id="sp-send" class="send-btn" type="submit" title="Send" aria-label="Send">
+              <span data-icon="send"></span>
+            </button>
+          </div>
+        </form>
         <div id="speech-toast" class="bubble assistant toast hidden"></div>
         <div id="work-pill" class="work-pill hidden" role="status">
           <span class="wp-dot"></span><span id="wp-text">Working</span><span id="wp-jobs" class="wp-jobs"></span>
-          <button id="wp-stop" class="btn mini danger" type="button" title="Stop running jobs"><span data-icon="stop" data-size="12"></span>Stop</button>
+          <button id="wp-stop" class="btn mini danger" type="button" title="Stop running jobs">
+            <span data-icon="stop" data-size="12"></span>Stop
+          </button>
         </div>
         <div id="minis" class="minis" aria-label="Running jobs"></div>
         <span id="slime-badge" class="slime-badge hidden" title="New replies"></span>

@@ -61,6 +61,13 @@ class SlimeDatabase {
         effort TEXT,
         created_at INTEGER NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        text TEXT NOT NULL,
+        project_path TEXT,
+        created_at INTEGER NOT NULL
+      );
     `);
 
     // Safe migration for existing databases created before session_id existed
@@ -274,7 +281,18 @@ class SlimeDatabase {
     this.db.run(
       `INSERT INTO messages (session_id, role, content, emotion, effect, provider, model, effort, changes, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [session_id, role, content, emotion, effect, provider, model, effort, changes ? JSON.stringify(changes) : null, createdAt]
+      [
+        session_id,
+        role,
+        content,
+        emotion,
+        effect,
+        provider,
+        model,
+        effort,
+        changes ? JSON.stringify(changes) : null,
+        createdAt
+      ]
     );
     const idRes = this.db.exec('SELECT last_insert_rowid() as id');
     const id = idRes[0]?.values?.[0]?.[0] ?? null;
@@ -340,6 +358,70 @@ class SlimeDatabase {
     }
     stmt.free();
     return rows;
+  }
+
+  // Long-term memory: short facts Mochi keeps across chats. project_path NULL
+  // means "about the user" (every project); otherwise it belongs to that project.
+  listMemories(projectPath = null) {
+    if (!this.db) return [];
+    const stmt = this.db.prepare(
+      'SELECT id, text, project_path, created_at FROM memories WHERE project_path IS NULL OR project_path = ? ORDER BY id ASC'
+    );
+    stmt.bind([projectPath || '']);
+    const rows = [];
+    while (stmt.step()) rows.push(stmt.getAsObject());
+    stmt.free();
+    return rows;
+  }
+
+  listAllMemories() {
+    if (!this.db) return [];
+    const stmt = this.db.prepare('SELECT id, text, project_path, created_at FROM memories ORDER BY id DESC');
+    const rows = [];
+    while (stmt.step()) rows.push(stmt.getAsObject());
+    stmt.free();
+    return rows;
+  }
+
+  // Returns the memories that were actually new. Duplicates are ignored and the
+  // store is capped so it can never grow without bound.
+  addMemories(texts, projectPath = null, { max = 200 } = {}) {
+    if (!this.db) return [];
+    const have = new Set(this.listAllMemories().map((m) => `${m.project_path || ''}\n${m.text.toLowerCase()}`));
+    const added = [];
+    for (const raw of texts || []) {
+      const text = String(raw || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 240);
+      if (text.length < 3) continue;
+      const key = `${projectPath || ''}\n${text.toLowerCase()}`;
+      if (have.has(key)) continue;
+      have.add(key);
+      this.db.run('INSERT INTO memories (text, project_path, created_at) VALUES (?, ?, ?)', [
+        text,
+        projectPath || null,
+        Date.now()
+      ]);
+      added.push(text);
+    }
+    this.db.run(
+      `DELETE FROM memories WHERE id NOT IN (SELECT id FROM memories ORDER BY id DESC LIMIT ${Math.max(1, max | 0)})`
+    );
+    if (added.length) this.save();
+    return added;
+  }
+
+  deleteMemory(id) {
+    if (!this.db || !id) return;
+    this.db.run('DELETE FROM memories WHERE id = ?', [id]);
+    this.save();
+  }
+
+  clearMemories() {
+    if (!this.db) return;
+    this.db.run('DELETE FROM memories');
+    this.save();
   }
 
   clearMessages(sessionId = null) {

@@ -109,7 +109,16 @@ test('resizing the chat: the slime stays where it is while the window grows and 
   const start = resolveLayout({ ...base, x: 700, y, flipped: false, area });
   const slime = slimeTopFor(start.y, start.flipped, start.height, base.zone);
   for (const preferred of [500, 620, 740, 900, 1000]) {
-    const r = resolveLayout({ ...base, preferred, height: start.height, x: 700, y: start.y, flipped: false, area, lockFlip: true });
+    const r = resolveLayout({
+      ...base,
+      preferred,
+      height: start.height,
+      x: 700,
+      y: start.y,
+      flipped: false,
+      area,
+      lockFlip: true
+    });
     assert.equal(slimeTopFor(r.y, r.flipped, r.height, base.zone), slime, `slime moved for preferred=${preferred}`);
     assert.ok(r.y >= area.y && r.y + r.height <= area.y + area.height);
   }
@@ -127,7 +136,16 @@ test('resizing in the flipped layout grows downwards, and the slime still does n
   const start = resolveLayout({ ...base, x: 700, y: -250, flipped: false, area }); // flips: slime near the top
   assert.equal(start.flipped, true);
   const slime = slimeTopFor(start.y, true, start.height, base.zone);
-  const r = resolveLayout({ ...base, preferred: 600, height: start.height, x: 700, y: start.y, flipped: true, area, lockFlip: true });
+  const r = resolveLayout({
+    ...base,
+    preferred: 600,
+    height: start.height,
+    x: 700,
+    y: start.y,
+    flipped: true,
+    area,
+    lockFlip: true
+  });
   assert.equal(slimeTopFor(r.y, true, r.height, base.zone), slime);
   assert.equal(r.y, start.y, 'the top edge stays put when growing downwards');
 });
@@ -139,27 +157,75 @@ test('width: unchanged when nothing asks for a different one', () => {
 });
 
 test('width: growing keeps the window centred on the slime', () => {
-  const r = resolveLayout({ ...base, x: 700, y: 300, flipped: false, area, preferredWidth: 760, minWidth: 460, maxWidth: 1100 });
+  const r = resolveLayout({
+    ...base,
+    x: 700,
+    y: 300,
+    flipped: false,
+    area,
+    preferredWidth: 760,
+    minWidth: 460,
+    maxWidth: 1100
+  });
   assert.equal(r.width, 760);
   assert.equal(r.x + r.width / 2, 700 + 460 / 2, 'the centre did not move');
 });
 
 test('width: limited by the maximum, the minimum and the screen', () => {
-  const grow = (w, extra = {}) => resolveLayout({ ...base, x: 700, y: 300, flipped: false, area, preferredWidth: w, minWidth: 460, maxWidth: 1100, ...extra });
+  const grow = (w, extra = {}) =>
+    resolveLayout({
+      ...base,
+      x: 700,
+      y: 300,
+      flipped: false,
+      area,
+      preferredWidth: w,
+      minWidth: 460,
+      maxWidth: 1100,
+      ...extra
+    });
   assert.equal(grow(5000).width, 1100);
   assert.equal(grow(100).width, 460);
   assert.equal(grow(5000, { area: { x: 0, y: 0, width: 900, height: 1040 } }).width, 900);
 });
 
 test('width: near a screen edge the window slides to stay on screen', () => {
-  const r = resolveLayout({ ...base, x: 1800, y: 300, flipped: false, area, preferredWidth: 900, minWidth: 460, maxWidth: 1100 });
+  const r = resolveLayout({
+    ...base,
+    x: 1800,
+    y: 300,
+    flipped: false,
+    area,
+    preferredWidth: 900,
+    minWidth: 460,
+    maxWidth: 1100
+  });
   assert.equal(r.x + r.width, 1920);
-  const left = resolveLayout({ ...base, x: -50, y: 300, flipped: false, area, preferredWidth: 900, minWidth: 460, maxWidth: 1100 });
+  const left = resolveLayout({
+    ...base,
+    x: -50,
+    y: 300,
+    flipped: false,
+    area,
+    preferredWidth: 900,
+    minWidth: 460,
+    maxWidth: 1100
+  });
   assert.equal(left.x, 0);
 });
 
 test('width and height together are stable when resolved again', () => {
-  const input = { ...base, x: 400, y: 100, flipped: false, area, preferredWidth: 800, minWidth: 460, maxWidth: 1100, preferred: 900 };
+  const input = {
+    ...base,
+    x: 400,
+    y: 100,
+    flipped: false,
+    area,
+    preferredWidth: 800,
+    minWidth: 460,
+    maxWidth: 1100,
+    preferred: 900
+  };
   const r = resolveLayout(input);
   const again = resolveLayout({ ...input, x: r.x, y: r.y, width: r.width, height: r.height, flipped: r.flipped });
   assert.deepEqual(again, r);

@@ -7,7 +7,10 @@ import { parseDiff } from './diffParse.mjs';
 const STATUS_MARK = { added: 'A', modified: 'M', deleted: 'D' };
 
 const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
 
 function counts(f) {
   if (f.added == null && f.removed == null) return '<span class="ch-bin">binary</span>';
@@ -71,7 +74,8 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
     vBody.innerHTML = '';
     const { rows, hasText } = parseDiff(text);
     if (!hasText) {
-      vBody.innerHTML = '<div class="diff-line meta">No text differences to show (binary or whitespace-only file).</div>';
+      vBody.innerHTML =
+        '<div class="diff-line meta">No text differences to show (binary or whitespace-only file).</div>';
       return;
     }
     const frag = document.createDocumentFragment();
@@ -116,7 +120,10 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
     vPath.textContent = file.path;
     vPath.title = file.path;
     vSub.innerHTML =
-      `${esc(file.status)}` + (file.added == null && file.removed == null ? '' : ` · <span class="ch-add">+${file.added ?? 0}</span> <span class="ch-del">−${file.removed ?? 0}</span>`);
+      `${esc(file.status)}` +
+      (file.added == null && file.removed == null
+        ? ''
+        : ` · <span class="ch-add">+${file.added ?? 0}</span> <span class="ch-del">−${file.removed ?? 0}</span>`);
     const live = files.filter((f) => !f.reverted);
     const plus = live.reduce((n, f) => n + (f.added || 0), 0);
     const minus = live.reduce((n, f) => n + (f.removed || 0), 0);
@@ -145,7 +152,13 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
     const armed = armedOf(msg).has(file.path);
     btn.classList.toggle('armed', armed);
     btn.disabled = Boolean(file.reverted) || file.revertible === false;
-    btn.textContent = file.reverted ? 'Undone' : file.revertible === false ? 'Too large' : armed ? 'Overwrite?' : 'Undo';
+    btn.textContent = file.reverted
+      ? 'Undone'
+      : file.revertible === false
+        ? 'Too large'
+        : armed
+          ? 'Overwrite?'
+          : 'Undo';
     btn.title = armed ? 'Changed again after the job. Click again to overwrite with the earlier version.' : '';
   }
 
@@ -172,7 +185,9 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
     if (res.conflicts.length) {
       armed.add(key);
       for (const p of res.conflicts) armed.add(p);
-      onNotice?.(`Changed again after the job, not undone: ${res.conflicts.join(', ')}. Click Overwrite? to undo anyway.`);
+      onNotice?.(
+        `Changed again after the job, not undone: ${res.conflicts.join(', ')}. Click Overwrite? to undo anyway.`
+      );
     }
     for (const e of res.errors) onNotice?.(`Could not undo ${e.path}: ${e.message}`);
     refresh?.();

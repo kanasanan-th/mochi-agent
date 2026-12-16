@@ -23,40 +23,58 @@ const SECRET = 'sk-this-must-never-reach-the-page';
 const project = path.join(home, 'work', 'proj');
 fs.mkdirSync(project, { recursive: true });
 
-put('.claude.json', JSON.stringify({
-  mcpServers: {
-    alpha: { command: 'C:\\tools\\node.exe', args: ['server.js'], env: { TOKEN: SECRET } },
-    beta: { type: 'http', url: 'https://mcp.example.com/v1', headers: { Authorization: `Bearer ${SECRET}` } }
-  },
-  projects: { [project.replace(/\\/g, '/')]: { mcpServers: { gamma: { command: 'npx', args: ['-y', 'x'] } } } }
-}));
+put(
+  '.claude.json',
+  JSON.stringify({
+    mcpServers: {
+      alpha: { command: 'C:\\tools\\node.exe', args: ['server.js'], env: { TOKEN: SECRET } },
+      beta: { type: 'http', url: 'https://mcp.example.com/v1', headers: { Authorization: `Bearer ${SECRET}` } }
+    },
+    projects: { [project.replace(/\\/g, '/')]: { mcpServers: { gamma: { command: 'npx', args: ['-y', 'x'] } } } }
+  })
+);
 put('work/proj/.mcp.json', JSON.stringify({ mcpServers: { delta: { command: 'delta-bin' } } }));
 
-put('.codex/config.toml', [
-  'model = "x"',
-  '[mcp_servers.node_repl]',
-  'command = "C:\\\\x\\\\node_repl.exe"',
-  '[mcp_servers.node_repl.env]',
-  `TOKEN = "${SECRET}"`,
-  '[mcp_servers.remote]',
-  'url = "https://api.example.org/mcp"  # comment',
-  '[mcp_servers.remote.http_headers]',
-  `Authorization = "Bearer ${SECRET}"`,
-  '[mcp_servers.parked]',
-  'command = "parked"',
-  'enabled = false',
-  '[mcp_servers."dotted.name"]',
-  'command = "z"',
-  '[other_table]',
-  'command = "not a server"'
-].join('\n'));
+put(
+  '.codex/config.toml',
+  [
+    'model = "x"',
+    '[mcp_servers.node_repl]',
+    'command = "C:\\\\x\\\\node_repl.exe"',
+    '[mcp_servers.node_repl.env]',
+    `TOKEN = "${SECRET}"`,
+    '[mcp_servers.remote]',
+    'url = "https://api.example.org/mcp"  # comment',
+    '[mcp_servers.remote.http_headers]',
+    `Authorization = "Bearer ${SECRET}"`,
+    '[mcp_servers.parked]',
+    'command = "parked"',
+    'enabled = false',
+    '[mcp_servers."dotted.name"]',
+    'command = "z"',
+    '[other_table]',
+    'command = "not a server"'
+  ].join('\n')
+);
 
-put('.claude/skills/review-pr/SKILL.md', '---\nname: review-pr\ndescription: "Reviews a pull request for bugs"\nmetadata:\n  version: 1\n---\n\n# Review PR\nLook for real bugs only.\n');
-put('.agents/skills/folder-name/SKILL.md', '---\nname: named-differently\ndescription: Folded description\n---\nBody of the other skill.\n');
-put('.agents/skills/review-pr/SKILL.md', '---\nname: review-pr\ndescription: duplicate that must lose\n---\nSecond copy.\n');
+put(
+  '.claude/skills/review-pr/SKILL.md',
+  '---\nname: review-pr\ndescription: "Reviews a pull request for bugs"\nmetadata:\n  version: 1\n---\n\n# Review PR\nLook for real bugs only.\n'
+);
+put(
+  '.agents/skills/folder-name/SKILL.md',
+  '---\nname: named-differently\ndescription: Folded description\n---\nBody of the other skill.\n'
+);
+put(
+  '.agents/skills/review-pr/SKILL.md',
+  '---\nname: review-pr\ndescription: duplicate that must lose\n---\nSecond copy.\n'
+);
 put('.claude/skills/not-a-skill/README.md', 'no SKILL.md here');
 put('.claude/skills/bad name!/SKILL.md', '---\nname: bad name!\n---\nx');
-put('work/proj/.claude/skills/local-skill/SKILL.md', '---\nname: local-skill\ndescription: project only\n---\nLocal.\n');
+put(
+  'work/proj/.claude/skills/local-skill/SKILL.md',
+  '---\nname: local-skill\ndescription: project only\n---\nLocal.\n'
+);
 
 put('.claude/commands/fix.md', '---\ndescription: Fix an issue\n---\nPlease fix: $ARGUMENTS\nThen run the tests.\n');
 put('.claude/commands/summarise.md', '# Summarise the diff\nSummarise the staged changes.\n');
@@ -78,7 +96,13 @@ test('Claude MCP servers: user, project and .mcp.json, with the right status', (
 });
 
 test('Claude MCP servers outside any project only show the user ones', () => {
-  assert.deepEqual(tools.listTools('claude', null).mcp.map((m) => m.name).sort(), ['alpha', 'beta']);
+  assert.deepEqual(
+    tools
+      .listTools('claude', null)
+      .mcp.map((m) => m.name)
+      .sort(),
+    ['alpha', 'beta']
+  );
 });
 
 test('Codex MCP servers come from config.toml tables, honouring enabled = false', () => {
@@ -112,7 +136,10 @@ test('skills: first folder wins, bad names and folders without SKILL.md are skip
 test('project skills and commands are added when a project is given', () => {
   assert.ok(tools.listTools('claude', project).skills.some((s) => s.name === 'local-skill'));
   assert.ok(tools.listTools('claude', project).commands.some((c) => c.name === 'local'));
-  assert.equal(tools.listTools('claude', null).commands.some((c) => c.name === 'local'), false);
+  assert.equal(
+    tools.listTools('claude', null).commands.some((c) => c.name === 'local'),
+    false
+  );
 });
 
 test('commands: nested folders become "folder:name"; Codex prompts are included', () => {
@@ -133,7 +160,10 @@ test('expandSlash: a command fills $ARGUMENTS and drops its frontmatter', () => 
 });
 
 test('expandSlash: arguments are appended when the command has no placeholder', () => {
-  assert.equal(tools.expandSlash('/summarise only src/', null).text, '# Summarise the diff\nSummarise the staged changes.\n\nonly src/');
+  assert.equal(
+    tools.expandSlash('/summarise only src/', null).text,
+    '# Summarise the diff\nSummarise the staged changes.\n\nonly src/'
+  );
   assert.equal(tools.expandSlash('/summarise', null).text, '# Summarise the diff\nSummarise the staged changes.');
 });
 
@@ -175,7 +205,11 @@ test('claudeMcpArgs: only the enabled servers go into a private temp file, which
   const file = m.args[1];
   const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(Object.keys(cfg.mcpServers).sort(), ['beta', 'gamma']);
-  assert.equal(cfg.mcpServers.beta.headers.Authorization, `Bearer ${SECRET}`, 'the full definition is kept for the CLI');
+  assert.equal(
+    cfg.mcpServers.beta.headers.Authorization,
+    `Bearer ${SECRET}`,
+    'the full definition is kept for the CLI'
+  );
   m.cleanup();
   assert.equal(fs.existsSync(file), false);
   m.cleanup(); // twice is fine
@@ -189,8 +223,10 @@ test('claudeMcpArgs: switching a server off means it is simply not in the list',
 
 test('codexMcpArgs: every known server that is not enabled is switched off', () => {
   assert.deepEqual(tools.codexMcpArgs(['rea', 'node_repl', 'keep'], ['keep']), [
-    '-c', 'mcp_servers.rea.enabled=false',
-    '-c', 'mcp_servers.node_repl.enabled=false'
+    '-c',
+    'mcp_servers.rea.enabled=false',
+    '-c',
+    'mcp_servers.node_repl.enabled=false'
   ]);
   assert.deepEqual(tools.codexMcpArgs(['a', 'b'], ['a', 'b']), []);
   assert.deepEqual(tools.codexMcpArgs(['a'], []), ['-c', 'mcp_servers.a.enabled=false']);

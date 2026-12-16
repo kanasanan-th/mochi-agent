@@ -7,9 +7,34 @@ marked.setOptions({ gfm: true, breaks: true });
 // DOM. Images are dropped: they would fetch remote URLs from inside the app.
 const PURIFY = {
   ALLOWED_TAGS: [
-    'p', 'br', 'hr', 'strong', 'em', 'del', 's', 'code', 'pre', 'blockquote',
-    'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a',
-    'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input', 'span'
+    'p',
+    'br',
+    'hr',
+    'strong',
+    'em',
+    'del',
+    's',
+    'code',
+    'pre',
+    'blockquote',
+    'ul',
+    'ol',
+    'li',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'a',
+    'table',
+    'thead',
+    'tbody',
+    'tr',
+    'th',
+    'td',
+    'input',
+    'span'
   ],
   ALLOWED_ATTR: ['href', 'title', 'type', 'checked', 'disabled', 'class', 'start', 'align'],
   ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i
@@ -49,7 +74,9 @@ export function decorateCodeBlocks(root) {
       } catch {
         btn.textContent = 'Failed';
       }
-      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+      setTimeout(() => {
+        btn.textContent = 'Copy';
+      }, 1400);
     });
     pre.appendChild(btn);
   }

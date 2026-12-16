@@ -75,7 +75,13 @@ test('works inside a project that is itself a git repository, and leaves it alon
 });
 
 test('dependency folders and logs are not tracked', async () => {
-  const root = project({ 'src/a.txt': 'x\n', 'node_modules/x/i.js': '1', 'dist/o.js': '1', 'run.log': '1', 'data.sqlite': '1' });
+  const root = project({
+    'src/a.txt': 'x\n',
+    'node_modules/x/i.js': '1',
+    'dist/o.js': '1',
+    'run.log': '1',
+    'data.sqlite': '1'
+  });
   const before = await snapshots.snapshot(root, '');
   write(root, 'node_modules/x/i.js', '2');
   write(root, 'dist/o.js', '2');
@@ -83,7 +89,10 @@ test('dependency folders and logs are not tracked', async () => {
   write(root, 'data.sqlite', '2');
   write(root, 'src/a.txt', 'y\n');
   const after = await snapshots.snapshot(root, '');
-  assert.deepEqual((await snapshots.changedFiles(root, before, after)).map((f) => f.path), ['src/a.txt']);
+  assert.deepEqual(
+    (await snapshots.changedFiles(root, before, after)).map((f) => f.path),
+    ['src/a.txt']
+  );
 });
 
 test('a scoped snapshot only sees its sub-folder', async () => {
@@ -92,7 +101,10 @@ test('a scoped snapshot only sees its sub-folder', async () => {
   write(root, 'docs/d.txt', 'changed outside the scope\n');
   write(root, 'src/a.txt', 'changed inside\n');
   const after = await snapshots.snapshot(root, 'src');
-  assert.deepEqual((await snapshots.changedFiles(root, before, after)).map((f) => f.path), ['src/a.txt']);
+  assert.deepEqual(
+    (await snapshots.changedFiles(root, before, after)).map((f) => f.path),
+    ['src/a.txt']
+  );
 });
 
 test('diff shows the change', async () => {
@@ -194,7 +206,10 @@ test('file names with spaces and non-ASCII characters work', async () => {
   write(root, 'my docs/ไฟล์ ทดสอบ.txt', 'b\n');
   const after = await snapshots.snapshot(root, '');
   const files = await snapshots.changedFiles(root, before, after);
-  assert.deepEqual(files.map((f) => f.path), ['my docs/ไฟล์ ทดสอบ.txt']);
+  assert.deepEqual(
+    files.map((f) => f.path),
+    ['my docs/ไฟล์ ทดสอบ.txt']
+  );
   await snapshots.revertFile(root, before, after, 'my docs/ไฟล์ ทดสอบ.txt');
   assert.equal(read(root, 'my docs/ไฟล์ ทดสอบ.txt'), 'a\n');
 });

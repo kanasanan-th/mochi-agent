@@ -28,18 +28,25 @@ function slimeTopFor(y, flipped, height, zone) {
 //              change keeps the window's centre where it was
 //   preferredWidth, minWidth, maxWidth   the width wanted and its limits
 function resolveLayout({
-  x, y, flipped, height, preferred = height, minHeight = 0,
-  width, preferredWidth = width, minWidth = 0, maxWidth = Infinity,
-  zone, area, lockFlip = false
+  x,
+  y,
+  flipped,
+  height,
+  preferred = height,
+  minHeight = 0,
+  width,
+  preferredWidth = width,
+  minWidth = 0,
+  maxWidth = Infinity,
+  zone,
+  area,
+  lockFlip = false
 }) {
   const slimeTop = slimeTopFor(y, flipped, height, zone);
 
   // Keep the slime itself, with the window's small padding around it, fully on
   // this display; it is never moved otherwise.
-  const top = Math.min(
-    Math.max(slimeTop, area.y + ZONE_GAP_TOP),
-    area.y + area.height - zone - ZONE_GAP_BOTTOM
-  );
+  const top = Math.min(Math.max(slimeTop, area.y + ZONE_GAP_TOP), area.y + area.height - zone - ZONE_GAP_BOTTOM);
   const roomAbove = top - area.y;
   const roomBelow = area.y + area.height - (top + zone);
   const wantAbove = preferred - ZONE_GAP_BOTTOM - zone;

@@ -1,4 +1,18 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, globalShortcut, Notification } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  screen,
+  Tray,
+  Menu,
+  nativeImage,
+  dialog,
+  shell,
+  globalShortcut,
+  Notification,
+  desktopCapturer,
+  clipboard
+} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { SlimeDatabase } = require('./database.cjs');
@@ -9,12 +23,18 @@ const {
   getJobsSnapshot,
   resolveWorkspace,
   listScopes,
+  isImagePath,
   snapshots
 } = require('./cliRunner.cjs');
 const tools = require('./tools.cjs');
 const layout = require('./layout.cjs');
+const progression = require('./progression.cjs');
+const capture = require('./capture.cjs');
+const gitInsights = require('./gitInsights.cjs');
+const playbookScaffold = require('./playbook/scaffold.cjs');
 
-const WINDOW_WIDTH = 460;
+const WINDOW_WIDTH = 560;
+const MIN_WINDOW_WIDTH = 460;
 const PREFERRED_HEIGHT = 740;
 
 let mainWindow = null;
@@ -23,9 +43,24 @@ let cursorTimer = null;
 let lastProviders = [];
 const db = new SlimeDatabase();
 
-function windowHeight() {
-  const { height } = screen.getPrimaryDisplay().workArea;
-  return Math.min(PREFERRED_HEIGHT, height - 16);
+function currentWorkArea() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const b = mainWindow.getBounds();
+    return screen.getDisplayNearestPoint({
+      x: Math.round(b.x + b.width / 2),
+      y: Math.round(b.y + b.height / 2)
+    }).workArea;
+  }
+  return screen.getPrimaryDisplay().workArea;
+}
+
+function windowHeight(area = screen.getPrimaryDisplay().workArea) {
+  return Math.min(PREFERRED_HEIGHT, area.height - 16);
+}
+
+function repaintTransparentWindow() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.invalidate();
 }
 
 function createTrayIcon() {
@@ -52,12 +87,7 @@ function clampToDisplays(x, y) {
   const h = windowHeight();
   const visible = screen.getAllDisplays().some((d) => {
     const b = d.workArea;
-    return (
-      x + WINDOW_WIDTH > b.x + 60 &&
-      x < b.x + b.width - 60 &&
-      y + h > b.y + 60 &&
-      y < b.y + b.height - 60
-    );
+    return x + WINDOW_WIDTH > b.x + 60 && x < b.x + b.width - 60 && y + h > b.y + 60 && y < b.y + b.height - 60;
   });
   return visible ? { x: Math.round(x), y: Math.round(y) } : null;
 }
@@ -91,16 +121,17 @@ const exactBounds = (x, y, height = curHeight, width = curWidth) => ({
 // may be more than fits above the slime: the chat then covers the slime area.
 let userChatHeight = null;
 let userChatWidth = null;
-const maxChatHeight = () => Math.max(MIN_CHAT_HEIGHT, screen.getPrimaryDisplay().workArea.height - 2 * 16);
-const maxChatWidth = () => Math.max(WINDOW_WIDTH - CHAT_SIDE, Math.min(MAX_WINDOW_WIDTH, screen.getPrimaryDisplay().workArea.width) - CHAT_SIDE);
+const maxChatHeight = () => Math.max(MIN_CHAT_HEIGHT, currentWorkArea().height - 2 * 16);
+const maxChatWidth = () =>
+  Math.max(MIN_WINDOW_WIDTH - CHAT_SIDE, Math.min(MAX_WINDOW_WIDTH, currentWorkArea().width) - CHAT_SIDE);
 const clampNum = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const preferredHeight = () =>
   typeof userChatHeight === 'number'
     ? CHAT_EXTRA + clampNum(userChatHeight, MIN_CHAT_HEIGHT, maxChatHeight())
-    : windowHeight();
+    : windowHeight(currentWorkArea());
 const preferredWidth = () =>
   typeof userChatWidth === 'number'
-    ? CHAT_SIDE + clampNum(userChatWidth, WINDOW_WIDTH - CHAT_SIDE, maxChatWidth())
+    ? CHAT_SIDE + clampNum(userChatWidth, MIN_WINDOW_WIDTH - CHAT_SIDE, maxChatWidth())
     : WINDOW_WIDTH;
 
 // Picks the display the slime is on and lets layout.cjs decide where the
@@ -121,7 +152,7 @@ function resolveLayout(x, y, flipped, height = windowHeight(), lockFlip = false,
     minHeight: SLIME_ZONE + MIN_CHAT_HEIGHT,
     width,
     preferredWidth: preferredWidth(),
-    minWidth: WINDOW_WIDTH,
+    minWidth: MIN_WINDOW_WIDTH,
     maxWidth: MAX_WINDOW_WIDTH,
     zone: SLIME_ZONE,
     area
@@ -145,7 +176,7 @@ function settleWindow() {
   curWidth = next.width;
   mainWindow.setBounds(exactBounds(next.x, next.y, next.height, next.width), false);
   // Repaint: a window that changed display can keep a stale, unpainted strip.
-  mainWindow.webContents.invalidate();
+  repaintTransparentWindow();
   db.setSetting('window_x', next.x);
   db.setSetting('window_y', next.y);
   db.setSetting('window_h', next.height);
@@ -164,17 +195,18 @@ function resetWindowPosition() {
   db.setSetting('chat_height', null);
   db.setSetting('chat_width', null);
   mainWindow.setBounds(exactBounds(pos.x, pos.y, curHeight, curWidth));
+  repaintTransparentWindow();
   db.setSetting('window_x', pos.x);
   db.setSetting('window_y', pos.y);
-  db.setSetting('window_h', windowHeight());
+  db.setSetting('window_h', curHeight);
+  db.setSetting('window_w', curWidth);
   return pos;
 }
 
 function createWindow() {
   const savedX = db.getSetting('window_x', null);
   const savedY = db.getSetting('window_y', null);
-  const saved =
-    typeof savedX === 'number' && typeof savedY === 'number' ? clampToDisplays(savedX, savedY) : null;
+  const saved = typeof savedX === 'number' && typeof savedY === 'number' ? clampToDisplays(savedX, savedY) : null;
   let pos;
   let height = windowHeight();
   let width = WINDOW_WIDTH;
@@ -221,6 +253,7 @@ function createWindow() {
     skipTaskbar: db.getSetting('skip_taskbar', true) !== false,
     show: false,
     backgroundColor: '#00000000',
+    backgroundMaterial: 'none',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -247,6 +280,11 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     if (petVisible) mainWindow.showInactive();
   });
+
+  // On Windows 11, focus transitions on a transparent frameless window can
+  // leave a stale DWM non-client strip at the top; repaint cleanly.
+  mainWindow.on('blur', repaintTransparentWindow);
+  mainWindow.on('focus', repaintTransparentWindow);
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) {
@@ -288,6 +326,8 @@ function createWindow() {
 // ---------------------------------------------------------------------------
 let petVisible = true;
 const HOTKEY = 'CommandOrControl+Alt+M';
+const SHOT_HOTKEY = 'CommandOrControl+Alt+S';
+let captureForHotkey = async () => ({ error: 'not ready' });
 
 const loginOptions = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
 const startsWithWindows = () => {
@@ -304,8 +344,11 @@ function setPetVisible(visible, { openChat = false } = {}) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (visible) {
       mainWindow.showInactive();
+      mainWindow.webContents.send('pet:visibility', true);
       if (openChat) mainWindow.webContents.send('tray:open-chat');
     } else {
+      // Tell the renderer first so it stops its render loop while hidden.
+      mainWindow.webContents.send('pet:visibility', false);
       mainWindow.hide();
     }
   }
@@ -444,14 +487,58 @@ function registerIpc() {
         project_path: projectPath,
         scope_path: scopePath,
         active_session_id: activeSessionId,
-        layout_flipped: layoutFlipped
+        layout_flipped: layoutFlipped,
+        companion: settings.companion && typeof settings.companion === 'object' ? settings.companion : null,
+        playbook: settings.playbook && typeof settings.playbook === 'object' ? settings.playbook : null,
+        companion_memory:
+          settings.companion_memory && typeof settings.companion_memory === 'object' ? settings.companion_memory : null
       },
       recentProjects,
       scopes,
       sessions,
       messages: db.getMessages(activeSessionId, 80),
-      jobs: getJobsSnapshot()
+      jobs: getJobsSnapshot(),
+      progression: progression.snapshotForUI(settings.progression)
     };
+  });
+
+  // Playbook: which project documents exist, and creating the missing ones from templates.
+  ipcMain.handle('playbook:docs-status', (_event, projectPath) => {
+    if (!isUsableDir(projectPath)) return { error: 'Choose a project folder first', docs: [], pointers: [] };
+    return playbookScaffold.docsStatus(path.resolve(projectPath));
+  });
+
+  ipcMain.handle('playbook:scaffold-docs', (_event, projectPath) => {
+    if (!isUsableDir(projectPath)) return { error: 'Choose a project folder first' };
+    try {
+      return playbookScaffold.scaffoldDocs(path.resolve(projectPath), {
+        templatesDir: path.join(__dirname, 'playbook', 'templates'),
+        name: path.basename(path.resolve(projectPath))
+      });
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  // What the idle companion looks at: git state of the project and, only if the
+  // user opted in, the text currently on the clipboard (never stored here).
+  ipcMain.handle('companion:snapshot', async () => {
+    const prefs = db.getSetting('companion', null) || {};
+    const projectPath = db.getSetting('project_path', '');
+    const out = { git: { isRepo: false }, clipboardText: '' };
+    try {
+      if (isUsableDir(projectPath)) out.git = await gitInsights.gatherGitInsights(path.resolve(projectPath));
+    } catch {
+      /* leave as not-a-repo */
+    }
+    if (prefs.clipboard === true) {
+      try {
+        out.clipboardText = clipboard.readText().slice(0, 4000);
+      } catch {
+        /* clipboard busy */
+      }
+    }
+    return out;
   });
 
   ipcMain.handle('app:save-settings', (_event, partial) => {
@@ -540,7 +627,10 @@ function registerIpc() {
 
   ipcMain.handle(
     'ai:send-message',
-    async (_event, { text, provider, model, effort, mode, attachments, mcpOn, mcpAll, projectPath, scopePath, sessionId }) => {
+    async (
+      _event,
+      { text, provider, model, effort, mode, attachments, mcpOn, mcpAll, projectPath, scopePath, sessionId }
+    ) => {
       const cleanText = String(text || '').trim();
       if (!cleanText) return { error: 'Empty message' };
 
@@ -567,12 +657,20 @@ function registerIpc() {
       }
 
       const providerInfo = lastProviders.find((p) => p.id === provider) || null;
+      const memoryOn = db.getSetting('memory_enabled', true) !== false;
+      const memories = memoryOn ? db.listMemories(projectPath || null) : [];
 
       try {
         // "/name args" becomes the command's or skill's text; the chat keeps
         // what the user typed.
         const expanded = tools.expandSlash(cleanText, projectPath);
-        if (expanded.used) emitLogToRenderer({ jobId: 0, level: 'info', text: `${expanded.used.kind} /${expanded.used.name}`, time: Date.now() });
+        if (expanded.used)
+          emitLogToRenderer({
+            jobId: 0,
+            level: 'info',
+            text: `${expanded.used.kind} /${expanded.used.name}`,
+            time: Date.now()
+          });
         const aiRes = await askAI({
           provider,
           model,
@@ -588,6 +686,7 @@ function registerIpc() {
           providerInfo,
           mode: mode === 'ask' ? 'ask' : 'edit',
           attachments: files.map((f) => f.path),
+          memories,
           onLog: emitLogToRenderer,
           onJobsChange: emitJobsToRenderer
         });
@@ -603,8 +702,47 @@ function registerIpc() {
           effort,
           changes: aiRes.changes
         });
+        // Only the user's own words may create memories: not when files or tools
+        // fed the model outside text, which could smuggle instructions in.
+        let memoryAdded = [];
+        if (memoryOn && !files.length && !expanded.used && !names(mcpOn).length) {
+          const own = [];
+          const scoped = [];
+          for (const t of aiRes.remember || []) {
+            const m = /^project:\s*/i.exec(t);
+            if (m && projectPath) scoped.push(t.slice(m[0].length));
+            else own.push(t.replace(/^project:\s*/i, ''));
+          }
+          memoryAdded = [...db.addMemories(own, null), ...db.addMemories(scoped, projectPath)];
+        }
+        const emptyReply = /No response came back from the CLI/i.test(aiRes.reply || '');
+        const progRes = progression.recordTaskResult(db.getSetting('progression', null), {
+          mode: mode === 'ask' ? 'ask' : 'edit',
+          effort,
+          filesChanged: aiRes.changes?.files?.length || 0,
+          attachmentsCount: files.length,
+          usedTools: Boolean(expanded.used) || names(mcpOn).length > 0,
+          success: !emptyReply
+        });
+        db.setSetting('progression', progRes.state);
         notifyIfHidden('Mochi finished', aiRes.reply);
-        return { userMsg, assistantMsg, sessions: db.listSessions(40) };
+        return {
+          userMsg,
+          assistantMsg,
+          memoryAdded,
+          sessions: db.listSessions(40),
+          progression: progRes.ui,
+          rpgEvent: {
+            xpGain: progRes.xpGain,
+            leveledUp: progRes.leveledUp,
+            evolved: progRes.evolved,
+            rank: progRes.rank || progRes.ui.rank,
+            completedQuests: progRes.completedQuests,
+            chestBonus: progRes.chestBonus,
+            revenge: progRes.revenge,
+            achievements: progRes.achievements || []
+          }
+        };
       } catch (err) {
         const assistantMsg = db.addMessage({
           session_id: sessionId,
@@ -617,11 +755,35 @@ function registerIpc() {
           effort,
           changes: err.changes || null
         });
+        const progFail = progression.recordTaskResult(db.getSetting('progression', null), {
+          mode: mode === 'ask' ? 'ask' : 'edit',
+          effort,
+          success: false
+        });
+        db.setSetting('progression', progFail.state);
         notifyIfHidden('Mochi could not finish', err.message || String(err));
-        return { userMsg, assistantMsg, sessions: db.listSessions(40), error: err.message };
+        return { userMsg, assistantMsg, sessions: db.listSessions(40), progression: progFail.ui, error: err.message };
       }
     }
   );
+
+  // Long-term memory ------------------------------------------------------
+  ipcMain.handle('memory:list', () => ({
+    enabled: db.getSetting('memory_enabled', true) !== false,
+    items: db.listAllMemories()
+  }));
+  ipcMain.handle('memory:delete', (_e, id) => {
+    db.deleteMemory(Number(id));
+    return db.listAllMemories();
+  });
+  ipcMain.handle('memory:clear', () => {
+    db.clearMemories();
+    return [];
+  });
+  ipcMain.handle('memory:set-enabled', (_e, on) => {
+    db.setSetting('memory_enabled', Boolean(on));
+    return Boolean(on);
+  });
 
   ipcMain.handle('shell:open-external', async (_event, url) => {
     let parsed;
@@ -651,7 +813,13 @@ function registerIpc() {
       .map((p) => {
         try {
           const st = fs.statSync(p);
-          return st.isFile() ? { path: path.resolve(p), name: path.basename(p), size: st.size } : null;
+          if (!st.isFile()) return null;
+          const d = { path: path.resolve(p), name: path.basename(p), size: st.size };
+          if (isImagePath(p) && st.size <= capture.MAX_IMAGE_BYTES) {
+            const img = nativeImage.createFromPath(d.path);
+            if (!img.isEmpty()) d.thumb = img.resize({ height: 44 }).toDataURL();
+          }
+          return d;
         } catch {
           return null;
         }
@@ -659,10 +827,78 @@ function registerIpc() {
       .filter(Boolean);
 
   ipcMain.handle('files:pick', async () => {
-    const res = await dialog.showOpenDialog(mainWindow, { title: 'Add files', properties: ['openFile', 'multiSelections'] });
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Add files',
+      properties: ['openFile', 'multiSelections']
+    });
     return res.canceled ? [] : describeFiles(res.filePaths);
   });
   ipcMain.handle('files:describe', (_event, paths) => describeFiles(paths));
+
+  // Screenshots and pasted pictures --------------------------------------------
+  const shotsDir = () => path.join(app.getPath('temp'), 'mochi-shots');
+  capture.pruneOldImages(shotsDir());
+
+  // The display Mochi is on, captured without Mochi in the picture.
+  const captureScreen = async () => {
+    const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    const display = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+    const wasShown = Boolean(win?.isVisible());
+    if (wasShown) {
+      win.setOpacity(0);
+      await new Promise((r) => setTimeout(r, 180));
+    }
+    try {
+      const size = {
+        width: Math.round(display.size.width * display.scaleFactor),
+        height: Math.round(display.size.height * display.scaleFactor)
+      };
+      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+      const src = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+      if (!src || src.thumbnail.isEmpty()) throw new Error('Could not capture the screen');
+      let img = src.thumbnail;
+      const { width } = img.getSize();
+      if (width > 2200) img = img.resize({ width: 2200 }); // keep it light for the model
+      return capture.saveImage(shotsDir(), img.toPNG(), { prefix: 'screen' });
+    } finally {
+      if (wasShown) win.setOpacity(1);
+    }
+  };
+
+  captureForHotkey = async () => {
+    try {
+      return { files: describeFiles([(await captureScreen()).path]) };
+    } catch (err) {
+      return { error: err.message || String(err) };
+    }
+  };
+
+  ipcMain.handle('capture:screen', async () => {
+    try {
+      return { files: describeFiles([(await captureScreen()).path]) };
+    } catch (err) {
+      return { error: err.message || String(err) };
+    }
+  });
+
+  ipcMain.handle('capture:clipboard', () => {
+    const img = clipboard.readImage();
+    if (img.isEmpty()) return { error: 'No image on the clipboard' };
+    try {
+      return { files: describeFiles([capture.saveImage(shotsDir(), img.toPNG(), { prefix: 'clip' }).path]) };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  // An image pasted into the chat box arrives as bytes.
+  ipcMain.handle('capture:save-image', (_event, bytes) => {
+    try {
+      return { files: describeFiles([capture.saveImage(shotsDir(), Buffer.from(bytes), { prefix: 'paste' }).path]) };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
 
   // Changed files: diff and undo -------------------------------------------
   const changesOf = (messageId) => {
@@ -688,7 +924,10 @@ function registerIpc() {
     try {
       const msg = changesOf(messageId);
       const { changes } = msg;
-      const wanted = files === 'all' ? changes.files.filter((f) => !f.reverted && f.revertible !== false) : changes.files.filter((f) => files.includes(f.path));
+      const wanted =
+        files === 'all'
+          ? changes.files.filter((f) => !f.reverted && f.revertible !== false)
+          : changes.files.filter((f) => files.includes(f.path));
       const result = { reverted: [], conflicts: [], errors: [] };
       for (const f of wanted) {
         try {
@@ -703,7 +942,12 @@ function registerIpc() {
         }
       }
       db.updateMessageChanges(msg.id, changes);
-      emitLogToRenderer({ jobId: 0, level: 'warn', text: `reverted ${result.reverted.length} file(s)`, time: Date.now() });
+      emitLogToRenderer({
+        jobId: 0,
+        level: 'warn',
+        text: `reverted ${result.reverted.length} file(s)`,
+        time: Date.now()
+      });
       return { ...result, changes };
     } catch (err) {
       return { error: err.message };
@@ -753,9 +997,9 @@ function registerIpc() {
     flipped: next ? next.flipped : layoutFlipped,
     minHeight: MIN_CHAT_HEIGHT,
     maxHeight: maxChatHeight(),
-    minWidth: WINDOW_WIDTH - CHAT_SIDE,
+    minWidth: MIN_WINDOW_WIDTH - CHAT_SIDE,
     maxWidth: maxChatWidth(),
-    defaultHeight: windowHeight() - CHAT_EXTRA,
+    defaultHeight: windowHeight(currentWorkArea()) - CHAT_EXTRA,
     defaultWidth: WINDOW_WIDTH - CHAT_SIDE
   });
 
@@ -769,6 +1013,7 @@ function registerIpc() {
     curHeight = next.height;
     curWidth = next.width;
     mainWindow.setBounds(exactBounds(next.x, next.y, next.height, next.width), false);
+    repaintTransparentWindow();
     if (commit) {
       setLayoutFlipped(next.flipped);
       db.setSetting('chat_height', userChatHeight);
@@ -782,6 +1027,41 @@ function registerIpc() {
   });
 
   ipcMain.handle('window:get-chat-limits', () => sizeInfo(null));
+
+  // RPG Progression & preferences -----------------------------------------
+  ipcMain.handle('progression:update-prefs', (_event, patch) => {
+    const res = progression.updatePrefs(db.getSetting('progression', null), patch || {});
+    db.setSetting('progression', res.state);
+    return res.ui;
+  });
+
+  ipcMain.handle('progression:herb', () => {
+    const res = progression.recordHerbGather(db.getSetting('progression', null));
+    if (!res.cooledDown) db.setSetting('progression', res.state);
+    return {
+      progression: res.ui,
+      xpGain: res.xpGain,
+      leveledUp: res.leveledUp,
+      evolved: res.evolved,
+      rank: res.rank || res.ui.rank,
+      cooledDown: res.cooledDown,
+      achievements: res.achievements || []
+    };
+  });
+
+  // Monsters beaten, skills cast, treats eaten...: the renderer batches them.
+  ipcMain.handle('progression:events', (_event, events) => {
+    const res = progression.recordEvents(db.getSetting('progression', null), events);
+    db.setSetting('progression', res.state);
+    return {
+      progression: res.ui,
+      xpGain: res.xpGain,
+      leveledUp: res.leveledUp,
+      evolved: res.evolved,
+      rank: res.rank,
+      achievements: res.achievements
+    };
+  });
 }
 
 // Only one Mochi at a time: two copies would overwrite each other's database.
@@ -811,6 +1091,15 @@ async function startApp() {
   // shortcut, the tray still works.
   try {
     globalShortcut.register(HOTKEY, () => setPetVisible(!petVisible, { openChat: !petVisible }));
+  } catch {}
+  // Ctrl+Alt+S: attach a screenshot of this screen to the next message.
+  try {
+    globalShortcut.register(SHOT_HOTKEY, async () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const res = await captureForHotkey();
+      if (!petVisible) setPetVisible(true);
+      mainWindow.webContents.send('capture:attached', res);
+    });
   } catch {}
 
   // Monitors added, removed or rescaled: pull the pet back on screen.

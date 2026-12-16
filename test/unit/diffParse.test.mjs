@@ -24,13 +24,16 @@ test('skips git header lines and numbers both sides', () => {
   const { rows, hasText } = parseDiff(SAMPLE);
   assert.equal(hasText, true);
   assert.deepEqual(rows[0], { type: 'hunk', text: '@@ -12,4 +12,5 @@ function x() {' });
-  assert.deepEqual(rows.slice(1, 6).map((r) => [r.type, r.oldNo, r.newNo, r.text]), [
-    ['ctx', 12, 12, 'keep one'],
-    ['del', 13, '', 'removed'],
-    ['add', '', 13, 'added one'],
-    ['add', '', 14, 'added two'],
-    ['ctx', 14, 15, 'keep two']
-  ]);
+  assert.deepEqual(
+    rows.slice(1, 6).map((r) => [r.type, r.oldNo, r.newNo, r.text]),
+    [
+      ['ctx', 12, 12, 'keep one'],
+      ['del', 13, '', 'removed'],
+      ['add', '', 13, 'added one'],
+      ['add', '', 14, 'added two'],
+      ['ctx', 14, 15, 'keep two']
+    ]
+  );
 });
 
 test('numbering restarts at every hunk header', () => {
@@ -38,13 +41,23 @@ test('numbering restarts at every hunk header', () => {
   const second = rows.findIndex((r) => r.type === 'hunk' && r.text.startsWith('@@ -40'));
   assert.deepEqual(
     rows.slice(second + 1).map((r) => [r.type, r.oldNo, r.newNo]),
-    [['ctx', 40, 41], ['del', 41, ''], ['add', '', 42]]
+    [
+      ['ctx', 40, 41],
+      ['del', 41, ''],
+      ['add', '', 42]
+    ]
   );
 });
 
 test('a hunk header without counts still parses', () => {
   const { rows } = parseDiff('@@ -1 +1 @@\n-a\n+b\n');
-  assert.deepEqual(rows.slice(1).map((r) => [r.type, r.oldNo, r.newNo]), [['del', 1, ''], ['add', '', 1]]);
+  assert.deepEqual(
+    rows.slice(1).map((r) => [r.type, r.oldNo, r.newNo]),
+    [
+      ['del', 1, ''],
+      ['add', '', 1]
+    ]
+  );
 });
 
 test('drops the "no newline" marker and the trailing empty element', () => {
@@ -55,7 +68,13 @@ test('drops the "no newline" marker and the trailing empty element', () => {
 
 test('an empty context line (a lone space) is kept as a numbered row', () => {
   const { rows } = parseDiff('@@ -5,3 +5,3 @@\n a\n \n-b\n+c\n');
-  assert.deepEqual(rows.slice(1, 3).map((r) => [r.oldNo, r.newNo, r.text]), [[5, 5, 'a'], [6, 6, '']]);
+  assert.deepEqual(
+    rows.slice(1, 3).map((r) => [r.oldNo, r.newNo, r.text]),
+    [
+      [5, 5, 'a'],
+      [6, 6, '']
+    ]
+  );
 });
 
 test('binary or empty diffs have no text', () => {
