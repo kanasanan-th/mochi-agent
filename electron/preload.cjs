@@ -70,6 +70,11 @@ contextBridge.exposeInMainWorld('slimeAPI', {
     ipcRenderer.on('layout:flip', handler);
     return () => ipcRenderer.removeListener('layout:flip', handler);
   },
+  onTrayOpenChat: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('tray:open-chat', handler);
+    return () => ipcRenderer.removeListener('tray:open-chat', handler);
+  },
   onTrayToggleChat: (callback) => {
     const handler = () => callback();
     ipcRenderer.on('tray:toggle-chat', handler);

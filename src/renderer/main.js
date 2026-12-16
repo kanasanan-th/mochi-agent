@@ -1774,6 +1774,11 @@ api.onTrayToggleChat(() => {
 });
 
 api.onTrayClearHistory(() => renderMessages([]));
+api.onTrayOpenChat?.(() => {
+  soundEngine.playClick();
+  if (activeTab !== 'chat') switchTab('chat');
+  setChatOpen(true);
+});
 
 // Near the top of the screen the main process flips the layout so the chat and
 // speech bubble open below the slime instead of off-screen above it.

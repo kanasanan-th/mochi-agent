@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, globalShortcut, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { SlimeDatabase } = require('./database.cjs');
@@ -218,7 +218,7 @@ function createWindow() {
     fullscreenable: false,
     focusable: true,
     alwaysOnTop: true,
-    skipTaskbar: false,
+    skipTaskbar: db.getSetting('skip_taskbar', true) !== false,
     show: false,
     backgroundColor: '#00000000',
     webPreferences: {
@@ -243,7 +243,10 @@ function createWindow() {
   });
 
   // Only show once the first frame is painted, so no empty frame flashes up.
-  mainWindow.once('ready-to-show', () => mainWindow.showInactive());
+  // Start hidden when it was left hidden: Mochi keeps working in the background.
+  mainWindow.once('ready-to-show', () => {
+    if (petVisible) mainWindow.showInactive();
+  });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) {
@@ -279,35 +282,97 @@ function createWindow() {
   }, 33);
 }
 
-function createTray() {
-  tray = new Tray(createTrayIcon());
-  tray.setToolTip('Mochi');
+// ---------------------------------------------------------------------------
+// Background mode: Mochi can be hidden completely (jobs keep running) and
+// brought back from the tray, a hotkey, or a notification.
+// ---------------------------------------------------------------------------
+let petVisible = true;
+const HOTKEY = 'CommandOrControl+Alt+M';
 
+const loginOptions = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
+const startsWithWindows = () => {
+  try {
+    return app.getLoginItemSettings(loginOptions()).openAtLogin;
+  } catch {
+    return false;
+  }
+};
+
+function setPetVisible(visible, { openChat = false } = {}) {
+  petVisible = visible;
+  db.setSetting('pet_visible', visible);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (visible) {
+      mainWindow.showInactive();
+      if (openChat) mainWindow.webContents.send('tray:open-chat');
+    } else {
+      mainWindow.hide();
+    }
+  }
+  rebuildTrayMenu();
+}
+
+function rebuildTrayMenu() {
+  if (!tray) return;
   const menu = Menu.buildFromTemplate([
     {
-      label: 'Show / hide chat',
+      label: 'Show Mochi',
+      type: 'checkbox',
+      checked: petVisible,
+      accelerator: HOTKEY,
+      registerAccelerator: false,
+      click: () => setPetVisible(!petVisible, { openChat: !petVisible })
+    },
+    {
+      label: 'Open chat',
       click: () => {
-        if (mainWindow) {
-          mainWindow.show();
-          mainWindow.webContents.send('tray:toggle-chat');
-        }
+        if (!petVisible) setPetVisible(true, { openChat: true });
+        else mainWindow?.webContents.send('tray:open-chat');
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Start with Windows',
+      type: 'checkbox',
+      checked: startsWithWindows(),
+      click: (item) => {
+        app.setLoginItemSettings({ openAtLogin: item.checked, ...loginOptions() });
+        rebuildTrayMenu();
       }
     },
     {
-      label: 'Reset position',
-      click: () => resetWindowPosition()
+      label: 'Show in taskbar',
+      type: 'checkbox',
+      checked: db.getSetting('skip_taskbar', true) === false,
+      click: (item) => {
+        db.setSetting('skip_taskbar', !item.checked);
+        mainWindow?.setSkipTaskbar(!item.checked);
+      }
     },
+    { label: 'Reset position', click: () => resetWindowPosition() },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]);
-
   tray.setContextMenu(menu);
+}
+
+function createTray() {
+  tray = new Tray(createTrayIcon());
+  tray.setToolTip(`Mochi (${HOTKEY.replace('CommandOrControl', 'Ctrl')} to show or hide)`);
+  rebuildTrayMenu();
+  // A click brings Mochi back, or opens / closes the chat when it is showing.
   tray.on('click', () => {
-    if (mainWindow) {
-      mainWindow.show();
-      mainWindow.webContents.send('tray:toggle-chat');
-    }
+    if (!petVisible) setPetVisible(true, { openChat: true });
+    else mainWindow?.webContents.send('tray:toggle-chat');
   });
+}
+
+// A finished job while Mochi is hidden: say so, and show Mochi on click.
+function notifyIfHidden(title, body) {
+  if (petVisible || !Notification.isSupported()) return;
+  const n = new Notification({ title, body: String(body || '').slice(0, 160), silent: false });
+  n.on('click', () => setPetVisible(true, { openChat: true }));
+  n.show();
 }
 
 function emitLogToRenderer(entry) {
@@ -538,6 +603,7 @@ function registerIpc() {
           effort,
           changes: aiRes.changes
         });
+        notifyIfHidden('Mochi finished', aiRes.reply);
         return { userMsg, assistantMsg, sessions: db.listSessions(40) };
       } catch (err) {
         const assistantMsg = db.addMessage({
@@ -551,6 +617,7 @@ function registerIpc() {
           effort,
           changes: err.changes || null
         });
+        notifyIfHidden('Mochi could not finish', err.message || String(err));
         return { userMsg, assistantMsg, sessions: db.listSessions(40), error: err.message };
       }
     }
@@ -724,8 +791,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.show();
-    mainWindow.webContents.send('tray:toggle-chat');
+    setPetVisible(true, { openChat: true });
   });
   app.whenReady().then(startApp);
 }
@@ -737,9 +803,15 @@ async function startApp() {
   if (typeof savedChatH === 'number') userChatHeight = savedChatH;
   if (typeof savedChatW === 'number') userChatWidth = savedChatW;
   snapshots.init(app.getPath('userData'));
+  petVisible = db.getSetting('pet_visible', true) !== false;
   registerIpc();
   createWindow();
   createTray();
+  // Show or hide Mochi from anywhere. If another app already owns the
+  // shortcut, the tray still works.
+  try {
+    globalShortcut.register(HOTKEY, () => setPetVisible(!petVisible, { openChat: !petVisible }));
+  } catch {}
 
   // Monitors added, removed or rescaled: pull the pet back on screen.
   let resettleTimer = null;
@@ -751,6 +823,8 @@ async function startApp() {
   screen.on('display-removed', resettle);
   screen.on('display-metrics-changed', resettle);
 }
+
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
