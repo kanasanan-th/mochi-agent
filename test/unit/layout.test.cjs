@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveLayout, slimeTopFor } = require('../../electron/layout.cjs');
+const { resolveLayout, slimeTopFor } = require('../../src/main/services/layout.service.ts');
 
 const base = { height: 740, preferred: 740, minHeight: 500, width: 460, zone: 200 };
 const area = { x: 0, y: 0, width: 1920, height: 1040 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDiff } from '../../src/renderer/diffParse.mjs';
+import { parseDiff } from '../../src/renderer/logic/diffParse.ts';
 
 const SAMPLE = [
   'diff --git a/src/a.txt b/src/a.txt',

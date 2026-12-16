@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-home-'));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
-const tools = require('../../electron/tools.cjs');
+const tools = require('../../src/main/services/tools.service.ts');
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const put = (rel, content) => {

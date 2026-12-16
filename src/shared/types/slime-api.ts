@@ -1,0 +1,547 @@
+/*
+ * Contract between the main process (IPC handlers) and the renderer
+ * (`window.slimeAPI`, exposed by the preload script).
+ */
+
+export type Effort = 'low' | 'medium' | 'high';
+export type ChatMode = 'ask' | 'edit';
+export type Unsubscribe = () => void;
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  variants?: Record<string, string> | null;
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  cmd: string;
+  available: boolean;
+  path: string | null;
+  models: ModelOption[];
+}
+
+/* ---- chat data ---- */
+
+export type ChangeStatus = 'added' | 'modified' | 'deleted';
+
+export interface FileChange {
+  path: string;
+  status: ChangeStatus;
+  revertible?: boolean;
+  reverted?: boolean;
+  added?: number | null;
+  removed?: number | null;
+}
+
+export interface MessageChanges {
+  files: FileChange[];
+  root?: string;
+  scope?: string;
+  before?: string;
+  after?: string;
+  total?: number;
+}
+
+/* Ids of stored messages are numbers; the change viewer also accepts strings. */
+export type MessageId = number | string;
+
+export interface ChatMessage {
+  id?: number;
+  session_id?: number | null;
+  role: string;
+  content: string;
+  emotion?: string | null;
+  effect?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  effort?: string | null;
+  changes?: MessageChanges | null;
+  created_at?: number;
+  /* Page-only: files whose next Undo click forces an overwrite (kept by the change viewer). */
+  _armed?: Set<string>;
+}
+
+export interface Session {
+  id: number;
+  title: string;
+  project_path: string | null;
+  provider: string | null;
+  model: string | null;
+  created_at: number;
+  updated_at: number;
+  message_count: number;
+  files_changed?: number;
+}
+
+export interface NewSessionOptions {
+  title?: string;
+  project_path?: string | null;
+  provider?: string | null;
+  model?: string | null;
+}
+
+export interface Memory {
+  id: number;
+  text: string;
+  project_path: string | null;
+  created_at: number;
+}
+
+export interface MemoryList {
+  enabled: boolean;
+  items: Memory[];
+}
+
+/* ---- jobs and logs ---- */
+
+export type JobStatus = 'running' | 'done' | 'error' | 'cancelled';
+
+export interface Job {
+  id: number;
+  title: string;
+  provider: string;
+  model: string;
+  effort: string;
+  projectPath: string | null;
+  scope: string;
+  mode: ChatMode;
+  sessionId: number | null;
+  filesChanged: number;
+  status: JobStatus;
+  startedAt: number;
+  endedAt: number | null;
+  pid: number | null;
+  lastLog: string;
+}
+
+export interface AgentLogEntry {
+  jobId: number;
+  level: string;
+  text: string;
+  time: number;
+}
+
+/* ---- settings ---- */
+
+export interface CompanionPrefs {
+  enabled: boolean;
+  level: string;
+  clipboard: boolean;
+  categories: Record<string, boolean>;
+}
+
+export interface PlaybookState {
+  phase: number;
+  title: string;
+  startedAt: number;
+  done: number[];
+  finished?: boolean;
+}
+
+/* Companion memory is owned by the companion rules; the page only stores it. */
+export interface CompanionMemory {
+  lastAt: number;
+  shown: Record<string, number>;
+  hours: number[];
+  muted: Record<string, boolean>;
+  tipIndex: number;
+}
+
+export interface AppSettings {
+  provider: string;
+  model: string;
+  effort: Effort;
+  mode: ChatMode;
+  sound_enabled: boolean;
+  chat_open: boolean;
+  settings_open?: boolean;
+  mcp_on: Record<string, Record<string, boolean>>;
+  project_path: string;
+  scope_path: string;
+  active_session_id: number | null;
+  layout_flipped?: boolean;
+  companion?: CompanionPrefs | null;
+  playbook?: Record<string, PlaybookState> | null;
+  companion_memory?: CompanionMemory | null;
+}
+
+export type SettingsPatch = Partial<AppSettings>;
+
+/* ---- progression ---- */
+
+export interface Rank {
+  minLevel: number;
+  id: string;
+  name: string;
+  titleTh: string;
+}
+
+export interface DailyQuest {
+  id: string;
+  title: string;
+  target: number;
+  progress: number;
+  reward: number;
+  claimed: boolean;
+  date: string;
+}
+
+export interface CosmeticFlags {
+  darkAura: boolean;
+  magicRing: boolean;
+  halo: boolean;
+  crown: boolean;
+  prism: boolean;
+}
+
+export interface ProgressionPrefs {
+  meadow: boolean;
+  battle: boolean;
+  cosmetics: CosmeticFlags;
+}
+
+export interface AchievementView {
+  id: string;
+  category: string;
+  name: string;
+  desc: string;
+  reward: number;
+  value: number;
+  target: number;
+  unlockedAt: number;
+  secret?: boolean;
+}
+
+export interface AchievementCategory {
+  id: string;
+  name: string;
+}
+
+/* Achievements as announced right after they unlock. */
+export interface AchievementUnlock {
+  id: string;
+  name: string;
+  desc: string;
+  category: string;
+  reward: number;
+}
+
+export interface Bestiary {
+  monsters: Record<string, number>;
+  skills: Record<string, number>;
+  foods: Record<string, number>;
+}
+
+export interface ProgressionSnapshot {
+  level: number;
+  xp: number;
+  totalXp: number;
+  streak: number;
+  lastActiveDay: string;
+  stats: { int: number; dex: number; wis: number };
+  counters: Record<string, number>;
+  maxStreak: number;
+  achievements: Record<string, number>;
+  bestiary: Bestiary;
+  lastFailed: boolean;
+  lastHerbAt: number;
+  daily: { date: string; quests: DailyQuest[]; chestClaimed: boolean };
+  prefs: ProgressionPrefs;
+  xpNeeded: number;
+  rank: Rank;
+  streakMultiplier: number;
+  unlockedCosmetics: CosmeticFlags;
+  activeCosmetics: CosmeticFlags;
+  unlockedSkills: string[];
+  achievementList: AchievementView[];
+  achievementCategories: AchievementCategory[];
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+}
+
+export type AchievementsView = Pick<
+  ProgressionSnapshot,
+  | 'achievementList'
+  | 'achievementCategories'
+  | 'achievementsUnlocked'
+  | 'achievementsTotal'
+  | 'bestiary'
+  | 'unlockedSkills'
+>;
+
+export interface ProgressionPrefsPatch {
+  meadow?: boolean;
+  battle?: boolean;
+  cosmetics?: Partial<CosmeticFlags>;
+}
+
+export interface RpgEvent {
+  xpGain?: number;
+  leveledUp?: boolean;
+  evolved?: boolean;
+  rank?: Rank | null;
+  completedQuests?: { id: string; title: string; reward: number }[];
+  chestBonus?: boolean;
+  revenge?: boolean;
+  cooledDown?: boolean;
+  achievements?: AchievementUnlock[];
+}
+
+export interface ProgressionResult extends RpgEvent {
+  progression: ProgressionSnapshot;
+}
+
+export interface ProgressionEvent {
+  type: string;
+  id?: string;
+  kind?: string;
+}
+
+/* ---- tools ---- */
+
+export interface McpEntry {
+  name: string;
+  detail: string;
+  source: string;
+  switchable: boolean;
+  configuredOff: boolean;
+}
+
+export interface ToolEntry {
+  name: string;
+  description: string;
+  source: string;
+}
+
+export interface ToolsListing {
+  mcp: McpEntry[];
+  skills: ToolEntry[];
+  commands: ToolEntry[];
+  error?: string;
+}
+
+/* ---- files, capture ---- */
+
+export interface AttachedFile {
+  path: string;
+  name: string;
+  size: number;
+  thumb?: string;
+}
+
+export interface CaptureResult {
+  files?: AttachedFile[];
+  error?: string;
+}
+
+/* ---- project ---- */
+
+export interface ProjectResult {
+  projectPath: string;
+  recentProjects: string[];
+  scopes: string[];
+}
+
+export type PickProjectResult = { canceled: true } | ({ canceled: false } & ProjectResult);
+export type SetProjectResult = ProjectResult | { error: string };
+
+export interface ScopeResult {
+  scopePath: string;
+}
+
+/* ---- companion and playbook ---- */
+
+export type GitInsights =
+  | { isRepo: false }
+  | {
+      isRepo: true;
+      branch: string;
+      ahead: number;
+      behind: number;
+      changed: number;
+      untracked: number;
+      lastCommitAgeMin: number;
+    };
+
+export interface CompanionSnapshot {
+  git: GitInsights;
+  clipboardText: string;
+}
+
+export interface DocStatusEntry {
+  file: string;
+  exists: boolean;
+}
+
+export interface PlaybookDocsStatus {
+  error?: string;
+  docs: DocStatusEntry[];
+  pointers: DocStatusEntry[];
+}
+
+export type PlaybookScaffoldResult = { error: string } | { error?: undefined; created: string[]; skipped: string[] };
+
+/* ---- chat send ---- */
+
+export interface SendMessagePayload {
+  text: string;
+  provider: string;
+  model: string;
+  effort: string;
+  mode: ChatMode;
+  attachments: string[];
+  mcpOn: string[];
+  mcpAll: string[];
+  projectPath: string;
+  scopePath: string;
+  sessionId: number | null;
+}
+
+export interface SendMessageResult {
+  userMsg?: ChatMessage | null;
+  assistantMsg?: ChatMessage | null;
+  memoryAdded?: string[];
+  sessions?: Session[];
+  progression?: ProgressionSnapshot;
+  rpgEvent?: RpgEvent;
+  error?: string;
+}
+
+/* ---- sessions ---- */
+
+export interface CreateSessionResult {
+  session: Session;
+  sessions: Session[];
+}
+
+export interface SelectSessionResult {
+  sessionId: number | null;
+  messages: ChatMessage[];
+}
+
+export interface DeleteSessionResult {
+  sessions: Session[];
+  activeSessionId: number;
+  messages: ChatMessage[];
+}
+
+/* ---- change review ---- */
+
+export type DiffResult = { error: string } | { error?: undefined; diff: string };
+
+export type RevertResult =
+  | { error: string }
+  | {
+      error?: undefined;
+      reverted: string[];
+      conflicts: string[];
+      errors: { path: string; message: string }[];
+      changes: MessageChanges;
+    };
+
+/* ---- window ---- */
+
+export interface WindowPosition {
+  x: number;
+  y: number;
+}
+
+export interface ChatSizeInfo {
+  chatHeight: number | null;
+  chatWidth: number | null;
+  windowHeight: number;
+  windowWidth: number;
+  flipped: boolean;
+  minHeight: number;
+  maxHeight: number;
+  minWidth: number;
+  maxWidth: number;
+  defaultHeight: number;
+  defaultWidth: number;
+}
+
+export interface ChatSizePart {
+  chatHeight?: number | null;
+  chatWidth?: number | null;
+}
+
+export interface CursorUpdate {
+  cursorX: number;
+  cursorY: number;
+  winX: number;
+  winY: number;
+}
+
+export interface InitialState {
+  providers: Provider[];
+  settings: AppSettings;
+  recentProjects: string[];
+  scopes: string[];
+  sessions: Session[];
+  messages: ChatMessage[];
+  jobs: Job[];
+  progression: ProgressionSnapshot;
+}
+
+export interface SlimeAPI {
+  getInitialState(): Promise<InitialState>;
+  saveSettings(partial: SettingsPatch & Record<string, unknown>): Promise<boolean>;
+  detectProviders(): Promise<Provider[]>;
+  sendMessage(payload: SendMessagePayload): Promise<SendMessageResult>;
+
+  pickProjectFolder(): Promise<PickProjectResult>;
+  setProjectFolder(folderPath: string): Promise<SetProjectResult>;
+  setProjectScope(payload: { projectPath: string; scopePath: string }): Promise<ScopeResult>;
+
+  listSessions(): Promise<Session[]>;
+  createSession(opts?: NewSessionOptions): Promise<CreateSessionResult>;
+  selectSession(sessionId: number | null): Promise<SelectSessionResult>;
+  deleteSession(sessionId: number): Promise<DeleteSessionResult>;
+  clearHistory(sessionId: number): Promise<boolean>;
+  captureScreen(): Promise<CaptureResult>;
+  captureClipboard(): Promise<CaptureResult>;
+  saveImage(bytes: Uint8Array): Promise<CaptureResult>;
+  onCaptureAttached(callback: (res: CaptureResult) => void): Unsubscribe;
+  playbookDocsStatus(projectPath: string): Promise<PlaybookDocsStatus>;
+  playbookScaffoldDocs(projectPath: string): Promise<PlaybookScaffoldResult>;
+  companionSnapshot(): Promise<CompanionSnapshot>;
+  listMemories(): Promise<MemoryList>;
+  deleteMemory(id: number): Promise<Memory[]>;
+  clearMemories(): Promise<Memory[]>;
+  setMemoryEnabled(on: boolean): Promise<boolean>;
+
+  listTools(provider: string, projectPath: string): Promise<ToolsListing>;
+
+  pickFiles(): Promise<AttachedFile[]>;
+  describeFiles(paths: string[]): Promise<AttachedFile[]>;
+  pathForFile(file: File): string;
+
+  diffFile(messageId: MessageId, file: string): Promise<DiffResult>;
+  revertChanges(messageId: MessageId, files: string[] | 'all', force?: boolean): Promise<RevertResult>;
+
+  listJobs(): Promise<Job[]>;
+  cancelJob(jobId: number): Promise<unknown>;
+  onAgentLog(callback: (entry: AgentLogEntry) => void): Unsubscribe;
+  onAgentJobs(callback: (jobs: Job[]) => void): Unsubscribe;
+
+  setIgnoreMouseEvents(ignore: boolean): void;
+  getWindowPosition(): Promise<WindowPosition>;
+  setWindowPosition(x: number, y: number): void;
+  saveWindowPosition(x: number, y: number): Promise<unknown>;
+  resetPosition(): Promise<unknown>;
+  setChatSize(size: ChatSizePart, commit?: boolean): Promise<ChatSizeInfo | null>;
+  getChatLimits(): Promise<ChatSizeInfo>;
+  updateProgressionPrefs(patch: ProgressionPrefsPatch): Promise<ProgressionSnapshot>;
+  claimHerb(): Promise<ProgressionResult>;
+  progressionEvents(events: ProgressionEvent[]): Promise<ProgressionResult>;
+  openExternal(url: string): Promise<boolean>;
+
+  onCursorUpdate(callback: (data: CursorUpdate) => void): Unsubscribe;
+  onLayoutFlip(callback: (flipped: boolean) => void): Unsubscribe;
+  onPetVisibility(callback: (visible: boolean) => void): Unsubscribe;
+  onTrayOpenChat(callback: () => void): Unsubscribe;
+  onTrayToggleChat(callback: () => void): Unsubscribe;
+  onTrayClearHistory(callback: () => void): Unsubscribe;
+}

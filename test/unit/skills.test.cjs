@@ -239,14 +239,14 @@ test('[error] test-matrix: verify checks tags and exit codes', async () => {
 test('[error] [notfound] test-matrix: plan CLI on a real file, and clear errors', () => {
   const ok = run('test-matrix/scripts/test_matrix.mjs', [
     'plan',
-    'electron/capture.cjs',
+    'src/main/services/capture.service.ts',
     '--root',
     ROOT,
     '--format',
     'json'
   ]);
   assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(JSON.parse(ok.stdout)[0].file, 'electron/capture.cjs');
+  assert.equal(JSON.parse(ok.stdout)[0].file, 'src/main/services/capture.service.ts');
   assert.equal(run('test-matrix/scripts/test_matrix.mjs', ['plan', '--root', ROOT]).status, 3);
   assert.equal(
     run('test-matrix/scripts/test_matrix.mjs', ['plan', 'test/unit/skills.test.cjs', '--root', ROOT]).status,

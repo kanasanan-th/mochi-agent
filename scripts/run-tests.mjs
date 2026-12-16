@@ -26,6 +26,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     process.stderr.write('No test files matched.\n');
     process.exit(2);
   }
-  const r = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit', cwd: root });
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...files], { stdio: 'inherit', cwd: root });
   process.exit(r.status ?? 1);
 }

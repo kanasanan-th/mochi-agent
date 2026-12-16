@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const initSqlJs = require('sql.js');
-const { SlimeDatabase } = require('../../electron/database.cjs');
+const { SlimeDatabase } = require('../../src/main/repositories/database.repository.ts');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-db-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

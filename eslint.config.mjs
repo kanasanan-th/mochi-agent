@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
 
 // Flat config. Three kinds of source live here:
 //   renderer (browser, ES modules)   src/renderer/**
@@ -10,6 +11,7 @@ export default [
   {
     ignores: [
       'dist/**',
+      'dist-electron/**',
       'release/**',
       'node_modules/**',
       '.claude/**',
@@ -18,6 +20,7 @@ export default [
     ]
   },
   js.configs.recommended,
+  ...tseslint.configs.recommended.map((c) => ({ ...c, files: ['src/**/*.ts'] })),
   {
     rules: {
       'no-unused-vars': [
@@ -40,6 +43,32 @@ export default [
       'no-throw-literal': 'error',
       'no-empty': ['error', { allowEmptyCatch: true }]
     }
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          args: 'after-used',
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrors: 'none',
+          ignoreRestSiblings: true
+        }
+      ],
+      'no-unused-vars': 'off',
+      'no-undef': 'off'
+    }
+  },
+  {
+    files: ['src/renderer/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser } }
+  },
+  {
+    files: ['src/main/**/*.ts', 'src/shared/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } }
   },
   {
     files: ['src/renderer/**/*.{js,mjs}'],

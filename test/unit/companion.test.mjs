@@ -8,7 +8,7 @@ import {
   normalizePrefs,
   candidates,
   DEFAULT_PREFS
-} from '../../src/renderer/companion.mjs';
+} from '../../src/renderer/logic/companion.ts';
 
 const NOW = new Date('2026-03-10T14:00:00').getTime();
 const base = (over = {}) => ({ now: NOW, hour: 14, random: () => 0, activeMin: 0, ...over });
@@ -171,7 +171,7 @@ test('[happy] recordShown prunes old entries', () => {
 });
 
 test('[happy] muted insights are never offered and tips advance tipIndex', async () => {
-  const { muteInsight, previewInsight, unmuteAll } = await import('../../src/renderer/companion.mjs');
+  const { muteInsight, previewInsight, unmuteAll } = await import('../../src/renderer/logic/companion.ts');
   const ctx = base({ git: git({ changed: 9 }) });
   const mem = muteInsight(emptyMemory(), 'git-dirty');
   assert.notEqual(pickInsight(ctx, mem)?.id, 'git-dirty');

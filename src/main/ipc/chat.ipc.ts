@@ -1,0 +1,184 @@
+import { ipcMain } from 'electron';
+import type { IpcDeps } from './types';
+import { detectProviders, askAI, cancelJob, getJobsSnapshot } from '../services/cli-runner.service';
+import * as tools from '../services/tools.service';
+import * as progression from '../services/progression.service';
+import { getLastProviders, setLastProviders } from '../libs/provider-cache';
+import { describeFiles } from '../utils/attachments';
+import { emitJobsToRenderer, emitLogToRenderer, notifyIfHidden } from '../services/window.service';
+import { asId, asNames, asRecord, asString, errorMessage } from '../validation/ipc-input';
+import type { MessageChanges } from '../types/database.types';
+import type { HistoryMessage } from '../types/chat.types';
+
+/* Changes an agent run attached to its error (so the work done before failing can still be reviewed). */
+function changesOfError(err: unknown): MessageChanges | null {
+  if (err instanceof Error && 'changes' in err) {
+    const changes = (err as Error & { changes?: unknown }).changes;
+    return changes ? (changes as MessageChanges) : null;
+  }
+  return null;
+}
+
+/* Providers, background jobs and sending a message to the agent. */
+export function registerChatIpc({ db }: IpcDeps): void {
+  ipcMain.handle('ai:detect-providers', async () => {
+    const providers = await detectProviders();
+    setLastProviders(providers);
+    return providers;
+  });
+
+  ipcMain.handle('jobs:list', () => getJobsSnapshot());
+  ipcMain.handle('jobs:cancel', (_event, jobId: unknown) =>
+    cancelJob(asId(jobId) ?? Number.NaN, emitLogToRenderer, emitJobsToRenderer)
+  );
+
+  ipcMain.handle('ai:send-message', async (_event, payload: unknown) => {
+    const input = asRecord(payload);
+    const text = input.text;
+    const provider = asString(input.provider);
+    const model = asString(input.model);
+    const effort = asString(input.effort);
+    const mode = input.mode === 'ask' ? 'ask' : 'edit';
+    const attachments = input.attachments;
+    const mcpOn = input.mcpOn;
+    const mcpAll = input.mcpAll;
+    const projectPath = asString(input.projectPath);
+    const scopePath = asString(input.scopePath);
+    const sessionId = asId(input.sessionId);
+
+    const cleanText = String(text || '').trim();
+    if (!cleanText) return { error: 'Empty message' };
+
+    const historyBefore = db.getMessages(sessionId, 12);
+    const isFirstMessage = historyBefore.length === 0;
+
+    const files = describeFiles(attachments);
+    const userMsg = db.addMessage({
+      session_id: sessionId,
+      role: 'user',
+      content: files.length ? `${cleanText}\n\nAttached: ${files.map((f) => f.name).join(', ')}` : cleanText,
+      provider,
+      model,
+      effort
+    });
+
+    if (isFirstMessage && sessionId) {
+      db.updateSession(sessionId, {
+        title: cleanText.length > 30 ? `${cleanText.slice(0, 30)}…` : cleanText,
+        project_path: projectPath,
+        provider,
+        model
+      });
+    }
+
+    const providerInfo = getLastProviders().find((p) => p.id === provider) || null;
+    const memoryOn = db.getSetting<boolean>('memory_enabled', true) !== false;
+    const memories = memoryOn ? db.listMemories(projectPath || null) : [];
+
+    try {
+      // "/name args" becomes the command's or skill's text; the chat keeps
+      // what the user typed.
+      const expanded = tools.expandSlash(cleanText, projectPath);
+      if (expanded.used)
+        emitLogToRenderer({
+          jobId: 0,
+          level: 'info',
+          text: `${expanded.used.kind} /${expanded.used.name}`,
+          time: Date.now()
+        });
+      const aiRes = await askAI({
+        provider,
+        model,
+        effort,
+        projectPath,
+        scopePath,
+        text: expanded.text,
+        sessionId,
+        title: cleanText,
+        mcpOn: asNames(mcpOn),
+        mcpAll: asNames(mcpAll),
+        history: historyBefore as HistoryMessage[],
+        providerInfo,
+        mode,
+        attachments: files.map((f) => f.path),
+        memories,
+        onLog: emitLogToRenderer,
+        onJobsChange: emitJobsToRenderer
+      });
+
+      const assistantMsg = db.addMessage({
+        session_id: sessionId,
+        role: 'assistant',
+        content: aiRes.reply,
+        emotion: aiRes.emotion,
+        effect: aiRes.effect,
+        provider,
+        model,
+        effort,
+        changes: aiRes.changes as MessageChanges | null | undefined
+      });
+      // Only the user's own words may create memories: not when files or tools
+      // fed the model outside text, which could smuggle instructions in.
+      let memoryAdded: string[] = [];
+      if (memoryOn && !files.length && !expanded.used && !asNames(mcpOn).length) {
+        const own: string[] = [];
+        const scoped: string[] = [];
+        for (const t of aiRes.remember || []) {
+          const m = /^project:\s*/i.exec(t);
+          if (m && projectPath) scoped.push(t.slice(m[0].length));
+          else own.push(t.replace(/^project:\s*/i, ''));
+        }
+        memoryAdded = [...db.addMemories(own, null), ...db.addMemories(scoped, projectPath)];
+      }
+      const emptyReply = /No response came back from the CLI/i.test(aiRes.reply || '');
+      const progRes = progression.recordTaskResult(db.getSetting('progression', null), {
+        mode,
+        effort,
+        filesChanged: aiRes.changes?.files?.length || 0,
+        attachmentsCount: files.length,
+        usedTools: Boolean(expanded.used) || asNames(mcpOn).length > 0,
+        success: !emptyReply
+      });
+      db.setSetting('progression', progRes.state);
+      notifyIfHidden('Mochi finished', aiRes.reply);
+      return {
+        userMsg,
+        assistantMsg,
+        memoryAdded,
+        sessions: db.listSessions(40),
+        progression: progRes.ui,
+        rpgEvent: {
+          xpGain: progRes.xpGain,
+          leveledUp: progRes.leveledUp,
+          evolved: progRes.evolved,
+          rank: progRes.rank || progRes.ui.rank,
+          completedQuests: progRes.completedQuests,
+          chestBonus: progRes.chestBonus,
+          revenge: progRes.revenge,
+          achievements: progRes.achievements || []
+        }
+      };
+    } catch (err) {
+      const message = errorMessage(err);
+      const assistantMsg = db.addMessage({
+        session_id: sessionId,
+        role: 'assistant',
+        content: `${provider} failed: ${message}`,
+        emotion: 'confused',
+        effect: 'question',
+        provider,
+        model,
+        effort,
+        changes: changesOfError(err)
+      });
+      const progFail = progression.recordTaskResult(db.getSetting('progression', null), {
+        mode,
+        effort,
+        success: false
+      });
+      db.setSetting('progression', progFail.state);
+      notifyIfHidden('Mochi could not finish', message);
+      return { userMsg, assistantMsg, sessions: db.listSessions(40), progression: progFail.ui, error: message };
+    }
+  });
+}

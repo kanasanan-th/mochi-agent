@@ -18,7 +18,7 @@ import {
   advance,
   goTo,
   normalizePlaybookMap
-} from '../../src/renderer/playbook.mjs';
+} from '../../src/renderer/logic/playbook.ts';
 
 const ask = (over = {}) => ({
   questions: [

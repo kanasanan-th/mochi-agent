@@ -1,14 +1,14 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=e44d7f6 dirty=true files=123 generated=2026-12-16T15:08:26.904Z -->
+<!-- project-map: head=c4045dd dirty=true files=239 generated=2026-12-16T16:06:50.222Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: JavaScript (54), Markdown (46), HTML (4), CSS (1)
-- Frameworks/tools: Electron, Vite, three.js, ESLint, Prettier
+- Languages: TypeScript (137), Markdown (46), JavaScript (28), HTML (4), CSS (1)
+- Frameworks/tools: Electron, Vite, three.js, TypeScript, ESLint, Prettier
 
 ## Commands
 - `dev`: `vite`
-- `build`: `vite build`
+- `build`: `vite build && npm run build:main`
 - `start`: `npm run build && electron .`
 - `test`: `node scripts/run-tests.mjs`
 - `test:live`: `node test/live/ask-mode.live.mjs`
@@ -19,7 +19,7 @@
 - `format`: `prettier --write .`
 
 ## Entry points
-- electron/main.cjs
+- dist-electron/main.cjs
 
 ## Tests
 - 18 test file(s) in test
@@ -28,37 +28,55 @@
 ## Code style (from config)
 - .prettierrc.json: semi=true, singleQuote=true, printWidth=120, trailingComma=none
 - ESLint: eslint.config.mjs
+- tsconfig.json
 
 ## Layout (files per folder)
+src/ (157, ts/md/glb)
+  renderer/ (94, ts/glb/html)
+    scene/ (31, ts/tmp)
+    components/ (15, ts)
+    pages/ (11, ts)
+    types/ (8, ts)
+    models/ (7, glb/md)
+    logic/ (5, ts)
+    libs/ (4, ts)
+    store/ (4, ts)
+    context/ (2, ts)
+    utils/ (2, ts)
+  main/ (62, ts/md)
+    services/ (27, ts/md)
+    ipc/ (13, ts)
+    types/ (9, ts)
+    repositories/ (6, ts)
+    libs/ (3, ts)
+    utils/ (1, ts)
+    validation/ (1, ts)
+    preload/ (1, ts)
+  shared/ (1, ts)
+    types/ (1, ts)
 .agents/ (29, md/txt/mjs)
   skills/ (29, md/txt/mjs)
     doc-workflow/ (10, md/txt/html)
     plan-build-verify/ (7, md/txt/html)
     test-matrix/ (7, md/txt/mjs)
     project-map/ (5, md/txt/mjs)
-src/ (25, js/glb/mjs)
-  renderer/ (25, js/glb/mjs)
-    models/ (7, glb/md)
-electron/ (21, cjs/md)
-  playbook/ (10, md/cjs)
-    templates/ (9, md)
 test/ (18, cjs/mjs)
   unit/ (17, cjs/mjs)
   live/ (1, mjs)
+scripts/ (4, mjs)
 docs/ (4, md)
-scripts/ (3, mjs)
 .github/ (2, md/yml)
   workflows/ (1, yml)
 .cursor/ (1, mdc)
   rules/ (1, mdc)
-Root files: .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, skills-lock.json, .gitignore, README.md, package-lock.json, package.json, vite.config.mjs
+Root files: skills-lock.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, package-lock.json, package.json, vite.config.mjs
 
 ## Recently changed (45 days)
-- electron/main.cjs (12)
-- src/renderer/main.js (11)
-- README.md (10)
-- src/renderer/index.html (9)
-- src/renderer/styles.css (9)
-- electron/cliRunner.cjs (8)
-- electron/preload.cjs (7)
-- src/renderer/icons.js (4)
+- electron/main.cjs (13)
+- src/renderer/main.js (12)
+- README.md (11)
+- src/renderer/index.html (10)
+- src/renderer/styles.css (10)
+- electron/cliRunner.cjs (9)
+- electron/preload.cjs (8)
+- package.json (5)

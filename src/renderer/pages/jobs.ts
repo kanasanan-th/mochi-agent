@@ -1,0 +1,162 @@
+import { iconSvg } from '../libs/icons';
+import { soundEngine } from '../libs/sound';
+import { state } from '../store/state';
+import { syncMinis, updateWorkPill } from '../components/work-pill';
+import { els } from '../store/elements';
+import { esc, fmtTime, folderName } from '../utils/format';
+import { api } from '../libs/api';
+import { openSession, renderSessions } from './sessions';
+import { LOG_TAGS } from '../store/constants';
+import { switchTab } from './shell';
+import { slime } from '../store/slime';
+import { query } from '../utils/dom';
+import type { AgentLogEntry, Job } from '../../shared/types/slime-api';
+
+// ---------------------------------------------------------------------------
+// Jobs + activity log
+// ---------------------------------------------------------------------------
+export function renderJobs() {
+  const running = state.jobs.filter((j) => j.status === 'running');
+  syncMinis();
+  updateWorkPill();
+  els.jobsSummary.textContent = `${running.length} running · ${state.jobs.length} total`;
+
+  if (running.length > 0) {
+    els.jobsChip.textContent = `${running.length} job${running.length === 1 ? '' : 's'} running`;
+    els.jobsChip.classList.toggle('hidden', state.activeTab === 'jobs');
+    els.liveTicker.classList.remove('hidden');
+    els.liveTickerText.textContent = running[0].lastLog || `Running ${running[0].provider}`;
+  } else {
+    els.jobsChip.classList.add('hidden');
+    els.liveTicker.classList.add('hidden');
+  }
+
+  els.jobsList.innerHTML = '';
+  if (state.jobs.length === 0) {
+    els.jobsList.innerHTML =
+      '<div class="muted" style="padding:6px 4px">No jobs yet. They appear here while an agent is working.</div>';
+    return;
+  }
+
+  const mmss = (ms: number) => {
+    const t = Math.max(0, Math.round(ms / 1000));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  };
+  const modeTag = (j: Job) =>
+    j.mode
+      ? `<span class="mode-tag ${j.mode === 'ask' ? 'ask' : 'edit'}">${j.mode === 'ask' ? 'Ask' : 'Edit'}</span>`
+      : '';
+
+  const finished = state.jobs.filter((j) => j.status !== 'running');
+
+  for (const j of running) {
+    const where = j.projectPath ? `${folderName(j.projectPath)}${j.scope ? ' / ' + j.scope : ''}` : 'no project';
+    const card = document.createElement('div');
+    card.className = 'job-card running';
+    card.innerHTML = `
+      <div class="job-top">
+        <div class="job-info">
+          <div class="job-title">${esc(j.title)}</div>
+          <div class="job-sub">${esc(j.provider)} · ${esc(j.model)} · ${esc(j.effort)} ${modeTag(j)} · ${esc(where)}</div>
+        </div>
+      </div>
+      <div class="bar"><div class="bar-fill"></div></div>
+      <div class="job-step"><span class="mono">${esc(j.lastLog || '')}</span><span>${mmss(Date.now() - j.startedAt)}</span></div>
+    `;
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'btn mini danger';
+    stop.title = 'Stop this job';
+    stop.innerHTML = `${iconSvg('stop', 12)}Stop`;
+    stop.addEventListener('click', () => api.cancelJob(j.id));
+    query(card, '.job-top', HTMLElement).appendChild(stop);
+    els.jobsList.appendChild(card);
+  }
+
+  if (finished.length && running.length) {
+    const h = document.createElement('div');
+    h.className = 'list-label';
+    h.textContent = 'Earlier';
+    els.jobsList.appendChild(h);
+  }
+
+  for (const j of finished) {
+    const row = document.createElement('div');
+    row.className = `job-row ${j.status}`;
+    const secs = j.endedAt ? Math.round((j.endedAt - j.startedAt) / 1000) : 0;
+    const dur = secs >= 60 ? mmss(secs * 1000) : `${secs}s`;
+    const meta =
+      j.status === 'error'
+        ? `failed · ${dur}`
+        : j.status === 'cancelled'
+          ? `stopped · ${dur}`
+          : `${dur}${j.filesChanged ? ` · ${j.filesChanged} file${j.filesChanged === 1 ? '' : 's'}` : ''}`;
+    row.innerHTML = `<span class="job-dot ${j.status}"></span><span class="job-title">${esc(j.title)}</span><span class="job-meta">${esc(meta)}</span>`;
+    const target = j.sessionId && state.sessions.find((s) => s.id === j.sessionId);
+    if (target) {
+      row.classList.add('link');
+      row.title = 'Open this chat';
+      row.addEventListener('click', async () => {
+        soundEngine.playTypePop();
+        await openSession(j.sessionId);
+      });
+    }
+    els.jobsList.appendChild(row);
+  }
+  if (state.activeTab === 'history') renderSessions();
+}
+export function logRow(entry: AgentLogEntry) {
+  const row = document.createElement('div');
+  row.className = `log-line ${entry.level || 'info'}`;
+  row.innerHTML = `<span class="log-time">${fmtTime(entry.time)}</span><span class="log-tag">${
+    LOG_TAGS[entry.level] || 'info'
+  }</span><span class="log-text">${esc(entry.text)}</span>`;
+  return row;
+}
+export function renderLiveLogs() {
+  els.liveLogList.innerHTML = '';
+  if (state.liveLogs.length === 0) {
+    els.liveLogList.innerHTML =
+      '<div class="log-line diag"><span class="log-text">Waiting for a task. Agent activity streams here.</span></div>';
+    return;
+  }
+  for (const entry of state.liveLogs) els.liveLogList.appendChild(logRow(entry));
+  els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+}
+let lastCrystalAt = 0;
+export function bindJobs(): void {
+  els.btnClearLogs.addEventListener('click', () => {
+    state.liveLogs = [];
+    renderLiveLogs();
+  });
+  els.btnTickerLogs.addEventListener('click', () => switchTab('jobs'));
+  els.btnTickerStop.addEventListener('click', () => {
+    const running = state.jobs.find((j) => j.status === 'running');
+    if (running) api.cancelJob(running.id);
+  });
+  api.onAgentLog((entry) => {
+    state.liveLogs.push(entry);
+    if (state.liveLogs.length > 200) state.liveLogs.shift();
+    els.liveTickerText.textContent = entry.text;
+    if (state.activeTab === 'jobs') {
+      if (state.liveLogs.length === 1) els.liveLogList.innerHTML = '';
+      els.liveLogList.appendChild(logRow(entry));
+      els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+    }
+  });
+  api.onAgentJobs((updated) => {
+    const before = new Map(state.jobs.map((j) => [j.id, j.status]));
+    state.jobs = updated || [];
+    renderJobs();
+    // A finished job leaves a data crystal on the grass (at most one every 10 minutes).
+    const finished = state.jobs.some((j) => j.status === 'done' && before.get(j.id) === 'running');
+    if (finished && Date.now() - lastCrystalAt > 10 * 60_000) {
+      lastCrystalAt = Date.now();
+      slime.dropFood('crystal');
+    }
+  });
+  setInterval(() => {
+    if (state.activeTab === 'jobs' && state.jobs.some((j) => j.status === 'running')) renderJobs();
+    updateWorkPill();
+  }, 1000);
+}

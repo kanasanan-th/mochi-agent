@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Changed
+- ย้ายโค้ดทั้งหมดเป็น TypeScript (strict, ไม่มี `any`): `electron/*.cjs` → `src/main/**` (แตก `main.cjs` เป็น `ipc/` + `services/`, `cliRunner` เป็น `services/chat/`, `database` เป็น `repositories/`), หน้าเว็บ → `src/renderer/{pages,components,logic,scene,store,...}`, สัญญา `window.slimeAPI` ใน `src/shared/types/slime-api.ts`
+- ฝั่ง main build ด้วย esbuild เป็น `dist-electron/` (`npm run build:main`); เพิ่ม gate `npm run typecheck` ใน `check` และ CI
+- แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
+
 ### Added
 - Playbook: ปุ่มใน Mochi พร้อมแถบขั้นตอน 6 ขั้น, บล็อก `mochi-ask` / `mochi-plan` / `mochi-canvas` ที่แสดงเป็นคำถาม แผน และ mock-up ให้ผู้ใช้เลือกด้วยปุ่ม
 - สร้างเอกสารโปรเจกต์จากแม่แบบ (AGENTS, WORKFLOW, SECURITY, CODE_STYLE, ARCHITECTURE, DESIGN, FEATURE, ROADMAP, CHANGELOG) และไฟล์ที่ Agent อื่นโหลด (CLAUDE.md, GEMINI.md, Copilot, Cursor) ซึ่งชี้ไปที่ AGENTS.md โดยไม่เขียนทับของเดิม

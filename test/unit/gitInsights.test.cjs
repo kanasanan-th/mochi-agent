@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseStatus, gatherGitInsights } = require('../../electron/gitInsights.cjs');
+const { parseStatus, gatherGitInsights } = require('../../src/main/services/git-insights.service.ts');
 
 test('[happy] parseStatus reads branch, tracking and counts', () => {
   const s = parseStatus('## main...origin/main [ahead 2, behind 1]\n M a.js\nA  b.js\n?? c.txt\n?? d.txt\n');

@@ -1,0 +1,166 @@
+import type { ChildProcess } from 'child_process';
+import type { ChangedFile } from './snapshots.types';
+
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
+export type ChatMode = 'ask' | 'edit';
+export type Emotion = 'idle' | 'happy' | 'excited' | 'confused';
+export type SlimeEffect = 'sparkles' | 'stars' | 'bubbles' | 'lightning' | 'question' | 'exclaim' | 'runes' | 'none';
+export type JobStatus = 'running' | 'done' | 'error' | 'cancelled';
+
+/** One selectable model. `variants` maps an effort level to a concrete model id (agy only). */
+export interface ModelOption {
+  id: string;
+  label: string;
+  variants?: Record<string, string> | null;
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  cmd: string;
+  available: boolean;
+  path: string | null;
+  models: ModelOption[];
+}
+
+export interface Workspace {
+  root: string | null;
+  cwd: string;
+  scope: string;
+}
+
+/** A CLI located on PATH, plus how to start it without a shell where possible. */
+export interface ResolvedBinary {
+  name: string;
+  path: string;
+  command: string;
+  shell: boolean;
+  prefixArgs?: string[];
+  env?: Record<string, string> | null;
+}
+
+export interface NodeRuntime {
+  command: string;
+  env: Record<string, string> | null;
+}
+
+export interface JobLog {
+  jobId: number;
+  level: string;
+  text: string;
+  time: number;
+}
+
+export type LogHandler = (entry: JobLog) => void;
+
+export interface Job {
+  id: number;
+  title: string;
+  provider: string;
+  model: string;
+  effort: Effort;
+  projectPath: string | null;
+  scope: string;
+  mode: ChatMode;
+  sessionId: string | number | null;
+  filesChanged: number;
+  status: JobStatus;
+  startedAt: number;
+  endedAt: number | null;
+  pid: number | null;
+  lastLog: string;
+}
+
+export type JobSnapshot = Job;
+export type JobsChangeHandler = (jobs: JobSnapshot[]) => void;
+
+export interface ChangedFileRef {
+  path: string;
+  status?: string;
+  reverted?: boolean;
+  [key: string]: unknown;
+}
+
+export interface ChangeSet {
+  root: string;
+  scope: string;
+  before: string;
+  after: string;
+  files: ChangedFile[];
+  total: number;
+}
+
+export interface HistoryMessage {
+  role: string;
+  content: string;
+  changes?: { files?: ChangedFileRef[] } | null;
+}
+
+export type Attachment = string;
+export type Memory = string | { text?: unknown };
+
+export interface SlimePayload {
+  reply: string;
+  emotion: string;
+  effect: string;
+  remember?: string[];
+  changes?: ChangeSet | null;
+}
+
+export interface AskParams {
+  provider: string;
+  model?: string;
+  effort?: Effort;
+  projectPath?: string | null;
+  scopePath?: string;
+  text: string;
+  history?: HistoryMessage[];
+  providerInfo?: Provider | null;
+  mode?: ChatMode;
+  attachments?: Attachment[];
+  memories?: Memory[];
+  mcpOn?: string[];
+  mcpAll?: string[];
+  sessionId?: string | number | null;
+  title?: string | null;
+  onLog?: LogHandler;
+  onJobsChange?: JobsChangeHandler;
+}
+
+/** Everything a provider adapter needs to run one request. */
+export interface RunContext {
+  prompt: string;
+  text: string;
+  history: HistoryMessage[];
+  memories: Memory[];
+  attachments: Attachment[];
+  model: string | undefined;
+  effort: Effort;
+  workspace: Workspace;
+  mode: ChatMode;
+  mcpOn: string[];
+  mcpAll: string[];
+  cwd: string;
+  providerInfo: Provider | null;
+  jobId: number;
+  onLog: LogHandler;
+}
+
+export interface RunProcessOptions {
+  bin: ResolvedBinary;
+  args: string[];
+  stdinText?: string;
+  cwd: string;
+  jobId: number;
+  onLog?: LogHandler;
+  label?: string;
+  timeoutMs?: number;
+}
+
+export interface RunResult {
+  stdout: string;
+  stderr: string;
+  code: number | null;
+}
+
+export type ActiveProcess = ChildProcess;

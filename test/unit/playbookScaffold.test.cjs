@@ -10,9 +10,9 @@ const {
   fill,
   DOC_FILES,
   POINTER_FILES
-} = require('../../electron/playbook/scaffold.cjs');
+} = require('../../src/main/services/playbook/scaffold.service.ts');
 
-const TEMPLATES = path.resolve(__dirname, '../../electron/playbook/templates');
+const TEMPLATES = path.resolve(__dirname, '../../src/main/services/playbook/templates');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-'));
 
 test('[happy] every template exists and the set matches the documented list', () => {

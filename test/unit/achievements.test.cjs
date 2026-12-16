@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const prog = require('../../electron/progression.cjs');
-const ach = require('../../electron/achievements.cjs');
+const prog = require('../../src/main/services/progression.service.ts');
+const ach = require('../../src/main/services/achievements.service.ts');
 
 const DAY = 86_400_000;
 const T0 = new Date('2026-03-10T14:00:00').getTime();

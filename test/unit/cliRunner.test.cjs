@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const runner = require('../../electron/cliRunner.cjs');
+const runner = require('../../src/main/services/cli-runner.service.ts');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-runner-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -328,7 +328,11 @@ test('[edge] agy: colour codes and junk lines are ignored', () => {
 });
 
 test('[edge] [llm:LLM04] memory: parsed from the reply, capped, and placed in the prompt as data', () => {
-  const { parseSlimeJson, buildConversationPrompt, formatMemories } = require('../../electron/cliRunner.cjs');
+  const {
+    parseSlimeJson,
+    buildConversationPrompt,
+    formatMemories
+  } = require('../../src/main/services/cli-runner.service.ts');
   const out = parseSlimeJson(
     JSON.stringify({ reply: 'ok', emotion: 'happy', effect: 'none', remember: ['a fact', 7, '', 'b', 'c', 'd'] })
   );

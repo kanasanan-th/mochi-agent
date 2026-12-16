@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCompanion } from '../../src/renderer/companionRuntime.mjs';
+import { createCompanion } from '../../src/renderer/logic/companionRuntime.ts';
 
 const T0 = new Date('2026-03-10T14:00:00').getTime();
 const MIN = 60_000;

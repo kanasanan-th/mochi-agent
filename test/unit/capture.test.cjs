@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const capture = require('../../electron/capture.cjs');
-const runner = require('../../electron/cliRunner.cjs');
+const capture = require('../../src/main/services/capture.service.ts');
+const runner = require('../../src/main/services/cli-runner.service.ts');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-cap-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

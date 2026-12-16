@@ -116,7 +116,8 @@ test('[sec:A03][llm:LLM01] SECURITY.md covers every OWASP Top 10:2025 and LLM To
 });
 
 test('[happy] the shared documents stay in sync with the templates new projects receive', () => {
-  const tpl = (f) => fs.readFileSync(path.join(ROOT, 'electron/playbook/templates', f), 'utf8').replace(/\r\n/g, '\n');
+  const tpl = (f) =>
+    fs.readFileSync(path.join(ROOT, 'src/main/services/playbook/templates', f), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(read('WORKFLOW.md'), tpl('WORKFLOW.md'));
   assert.equal(read('CODE_STYLE.md'), tpl('CODE_STYLE.md'));
   assert.ok(read('SECURITY.md').startsWith(tpl('SECURITY.md')), 'SECURITY.md = template + Mochi-specific section');

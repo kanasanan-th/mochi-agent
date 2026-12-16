@@ -1,9 +1,9 @@
 # การไหลของข้อมูล: ส่งข้อความหาโมเดล
 
-**ผู้เริ่ม:** ผู้ใช้กดส่งในแชท (`submitPromptText` ใน `src/renderer/main.js`)
+**ผู้เริ่ม:** ผู้ใช้กดส่งในแชท (`submitPromptText` ใน `src/renderer/pages/chat.ts`)
 
 1. **หน้าเว็บ** เก็บข้อความ ไฟล์แนบ (พาธ) โหมด (Ask/Edit) effort โมเดล โปรเจกต์ และ scope แล้วเรียก `api.sendMessage` (IPC `ai:send-message`)
-2. **main** (`electron/main.cjs`)
+2. **main** (`src/main/ipc/chat.ipc.ts`)
    1. ตรวจว่าโฟลเดอร์โปรเจกต์ใช้ได้ (`isUsableDir`) และ resolve พาธ
    2. โหมด Edit: สร้าง snapshot ก่อนเริ่ม (`snapshots`)
    3. ดึง memory ที่เปิดไว้ (`database.listMemories`) ถ้าเปิดใช้

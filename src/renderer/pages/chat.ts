@@ -1,0 +1,261 @@
+import { renderMarkdown } from '../libs/markdown';
+import { stripBlocks } from '../logic/playbook';
+import { soundEngine } from '../libs/sound';
+import { state } from '../store/state';
+import { els } from '../store/elements';
+import {
+  bubbleNode,
+  changesUI,
+  fillBody,
+  hasChanges,
+  makeCollapsible,
+  markTails,
+  metaNode
+} from '../components/bubble';
+import { setUnread, setVisualStatus, switchTab } from './shell';
+import { finishToast, showToast, updateToast } from '../components/toast';
+import { slime } from '../store/slime';
+import { closeAllDropdowns } from '../components/dropdown';
+import { closePopups } from '../components/popup-menu';
+import { renderAttachments } from '../components/attachments';
+import { autoGrowInput } from '../components/composer';
+import { showNotice } from '../components/notice';
+import { openSession, renderSessions } from './sessions';
+import { api } from '../libs/api';
+import { enabledMcpNames, noteRemembered } from './tools';
+import { applyProgression, flushEvents, queueEvent } from './progression';
+import { errorMessage } from '../utils/format';
+import type { ChatMessage } from '../../shared/types/slime-api';
+import type { Timer } from '../types/ui';
+
+export function renderMessages(messages: ChatMessage[] | null | undefined) {
+  els.chatMessages.innerHTML = '';
+  if (!messages || messages.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = state.settings.project_path
+      ? '<b>Ready</b>Mochi will only work inside the project and scope selected below. Give it a task.'
+      : '<b>No project selected</b>Choose a project folder from the bar below. Until then Mochi answers questions without touching any files.';
+    els.chatMessages.appendChild(empty);
+    return;
+  }
+  for (const m of messages) els.chatMessages.appendChild(bubbleNode(m));
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+export function appendUserBubble(text: string) {
+  els.chatMessages.querySelector('.empty-state')?.remove();
+  els.chatMessages.appendChild(bubbleNode({ role: 'user', content: text }));
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+// Replies are rendered gradually, both in the chat and in the floating bubble.
+export function streamAssistantReply(msg: ChatMessage): Promise<void> {
+  if (state.cancelTypewriter) state.cancelTypewriter();
+  els.chatMessages.querySelector('.empty-state')?.remove();
+
+  const content = msg.content || '';
+  const div = document.createElement('div');
+  div.className = 'bubble assistant typing';
+  if (msg.id) div.dataset.msgId = String(msg.id);
+  const body = document.createElement('div');
+  body.className = 'bubble-body md';
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  const meta = metaNode(msg);
+  meta.style.opacity = '0';
+  div.append(body, meta);
+  makeCollapsible(div, body, false);
+  els.chatMessages.appendChild(div);
+  markTails();
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+
+  const units = Intl.Segmenter
+    ? Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(content), (s) => s.segment)
+    : Array.from(content);
+  const step = units.length > 180 ? 10 : units.length > 80 ? 16 : 24;
+  // Long replies are paced by the clock so they always finish in ~4.5 s,
+  // however slow re-rendering the Markdown gets.
+  const LONG_MS = 4500;
+  const timed = units.length * step > LONG_MS;
+  const startedAt = performance.now();
+
+  // Reply arrived where the user cannot see it: count it on the Chat tab.
+  if (!state.settings.chat_open || state.activeTab !== 'chat') setUnread(state.unreadCount + 1);
+
+  const toastOnly = !state.settings.chat_open;
+  if (toastOnly) showToast('', { typing: true, targetBubble: div });
+
+  // The typed part is re-rendered as Markdown so formatting appears live.
+  const paint = (partial: string) => {
+    body.innerHTML = renderMarkdown(partial);
+    const last = body.lastElementChild;
+    (last && /^(P|LI|H[1-6])$/.test(last.tagName) ? last : body).appendChild(caret);
+    if (!state.settings.chat_open) updateToast(stripBlocks(partial));
+  };
+
+  // Clicking the bubble while it types shows the whole reply at once.
+  const skip = () => state.cancelTypewriter?.();
+  div.addEventListener('click', skip, { once: true });
+
+  slime.setSpeaking(true);
+  let i = 0;
+  let timer: Timer | null = null;
+  let cancelled = false;
+
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer ?? undefined);
+      div.removeEventListener('click', skip);
+      div.classList.remove('typing');
+      fillBody(body, 'assistant', content);
+      if (hasChanges(msg)) div.insertBefore(changesUI.card(msg), meta);
+      meta.style.opacity = '1';
+      slime.setSpeaking(false);
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      if (!state.settings.chat_open) finishToast(content);
+      state.cancelTypewriter = null;
+      resolve();
+    };
+
+    state.cancelTypewriter = () => {
+      cancelled = true;
+      finish();
+    };
+
+    let typed = '';
+    const tick = () => {
+      if (cancelled) return;
+      if (i >= units.length) {
+        finish();
+        return;
+      }
+      const target = timed
+        ? Math.max(i + 1, Math.ceil((units.length * (performance.now() - startedAt)) / LONG_MS))
+        : i + 1;
+      const before = i;
+      let ch = '';
+      while (i < target && i < units.length) {
+        ch = units[i++];
+        typed += ch;
+      }
+      paint(typed);
+      if (Math.floor(i / 5) !== Math.floor(before / 5) && ch.trim()) soundEngine.playTypePop();
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      // Punctuation pauses only for short replies; long ones keep a steady pace.
+      const pause = timed ? 16 : /[.!?…\n]/.test(ch) ? step * 4 : /[,;:]/.test(ch) ? step * 2 : step;
+      timer = setTimeout(tick, pause);
+    };
+    tick();
+  });
+}
+// ---------------------------------------------------------------------------
+// Sending (shared by full Chat composer and hover Quick Spotlight)
+// ---------------------------------------------------------------------------
+export async function submitPromptText(rawText: string, { switchToChat = true }: { switchToChat?: boolean } = {}) {
+  if (state.isBusy) return;
+  const text = String(rawText || '').trim();
+  if (!text) return;
+
+  closeAllDropdowns();
+  closePopups();
+  if (switchToChat && state.activeTab !== 'chat') switchTab('chat');
+
+  const sentFiles = state.attached;
+  state.attached = [];
+  renderAttachments();
+
+  state.isBusy = true;
+  // The box stays editable while Mochi works, so the next task can be drafted;
+  // only sending waits.
+  els.btnSend.disabled = true;
+  if (els.spSend) els.spSend.disabled = true;
+  autoGrowInput();
+
+  appendUserBubble(sentFiles.length ? `${text}\n\nAttached: ${sentFiles.map((f) => f.name).join(', ')}` : text);
+  soundEngine.playThinking(state.settings.effort);
+  slime.setState('thinking', { effort: state.settings.effort });
+  slime.startBattle({
+    mode: state.settings.mode,
+    effort: state.settings.effort,
+    unlockedSkills: state.progression?.unlockedSkills || ['water_blade']
+  });
+  setVisualStatus('thinking', state.settings.effort);
+
+  const sentSessionId = state.settings.active_session_id;
+  const sentTitle = state.sessions.find((s) => s.id === sentSessionId)?.title || 'previous chat';
+  // The user may open another chat while waiting: the reply is saved to the
+  // chat it belongs to and must not be drawn into the one on screen.
+  const stillHere = () => state.settings.active_session_id === sentSessionId;
+  const showElsewhere = (msg: ChatMessage) => {
+    showNotice(`Reply for "${sentTitle}" arrived. Click to open it.`, async () => {
+      await openSession(sentSessionId);
+    });
+    if (!state.settings.chat_open) {
+      showToast(msg.content || '');
+      finishToast(msg.content || '');
+    }
+    if (!state.settings.chat_open || state.activeTab !== 'chat') setUnread(state.unreadCount + 1);
+  };
+
+  try {
+    const res = await api.sendMessage({
+      text,
+      provider: state.settings.provider,
+      model: state.settings.model,
+      effort: state.settings.effort,
+      mode: state.settings.mode,
+      attachments: sentFiles.map((f) => f.path),
+      mcpOn: enabledMcpNames(),
+      mcpAll: state.toolsData.mcp.map((m) => m.name),
+      projectPath: state.settings.project_path,
+      scopePath: state.settings.scope_path,
+      sessionId: sentSessionId
+    });
+
+    if (res?.sessions) state.sessions = res.sessions;
+    if (state.activeTab === 'history') renderSessions();
+    if (res?.progression) applyProgression(res.progression, res.rpgEvent);
+
+    if (res?.assistantMsg) {
+      const ok = !res.error && !/No response came back from the CLI/i.test(res.assistantMsg.content || '');
+      if (ok && slime.battle.active) {
+        queueEvent({ type: 'monster', id: slime.monsterId });
+        flushEvents();
+      }
+      slime.finishBattle(ok);
+      const { emotion, effect } = res.assistantMsg;
+      soundEngine.playReply(emotion ?? undefined);
+      slime.setState(emotion || 'happy', {
+        effort: state.settings.effort,
+        effect: effect || 'sparkles',
+        duration: 5.5
+      });
+      setVisualStatus(emotion || 'happy');
+      if (stillHere()) await streamAssistantReply(res.assistantMsg);
+      else showElsewhere(res.assistantMsg);
+      if (res.memoryAdded?.length && stillHere()) noteRemembered(res.memoryAdded);
+      setTimeout(() => {
+        if (!state.isBusy && !state.isDragging) setVisualStatus('idle');
+      }, 2500);
+    }
+  } catch (err) {
+    slime.finishBattle(false);
+    soundEngine.playReply('confused');
+    slime.setState('error', { duration: 4 });
+    setVisualStatus('error');
+    const msg: ChatMessage = {
+      role: 'assistant',
+      content: `Error: ${errorMessage(err)}`,
+      emotion: 'confused',
+      effect: 'question'
+    };
+    if (stillHere()) await streamAssistantReply(msg);
+    else showElsewhere(msg);
+  } finally {
+    state.isBusy = false;
+    els.btnSend.disabled = false;
+    if (els.spSend) els.spSend.disabled = false;
+    if (state.settings.chat_open) els.chatInput.focus();
+  }
+}

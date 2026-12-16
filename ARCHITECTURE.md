@@ -7,7 +7,7 @@
 แอปมี 2 โพรเซสของ Electron ที่คุยกันผ่าน IPC แคบๆ หน้าเว็บ (renderer) แสดงผลและรับคำสั่ง ส่วน main ทำทุกอย่างที่แตะเครื่อง (ไฟล์, โพรเซส CLI, ฐานข้อมูล)
 
 ```
- หน้าเว็บ (src/renderer)             preload.cjs           main (electron/)
+ หน้าเว็บ (src/renderer)             preload/index.ts           main (electron/)
  ┌──────────────────────┐   window.slimeAPI   ┌──────────────────────────────┐
  │ main.js  UI/แชท      │ ──────────────────▶ │ main.cjs  IPC handlers       │
  │ slime3d  ฉาก 3D      │   (contextBridge)   │  ├ cliRunner  → CLI / Ollama │
@@ -19,23 +19,25 @@
                                               └──────────────────────────────┘
 ```
 
-หลักการ: logic ที่เป็นกฎล้วนอยู่ในไฟล์ที่ไม่แตะ DOM/Electron (`companion.mjs`, `playbook.mjs`, `progression.cjs`, `achievements.cjs`) เพื่อให้เทสได้โดยตรง ส่วนไฟล์ที่ต่อกับโลกภายนอกเป็นชั้นบางที่เรียกกฎเหล่านั้น
+หลักการ: logic ที่เป็นกฎล้วนอยู่ในไฟล์ที่ไม่แตะ DOM/Electron (`logic/companion.ts`, `logic/playbook.ts`, `progression.service.ts`, `achievements.service.ts`) เพื่อให้เทสได้โดยตรง ส่วนไฟล์ที่ต่อกับโลกภายนอกเป็นชั้นบางที่เรียกกฎเหล่านั้น
 
 ## โมดูลหลัก
 
 | โมดูล | หน้าที่ | พึ่งพา |
 | --- | --- | --- |
-| `electron/main.cjs` | หน้าต่าง, hotkey, tray, IPC ทุกตัว | ทุกโมดูลใน electron/ |
-| `electron/cliRunner.cjs` | สร้าง prompt (ประวัติ, memory, ไฟล์แนบ), เรียก CLI/Ollama, parse JSON ของคำตอบ | child_process |
-| `electron/database.cjs` | sessions, messages, settings, memories (SQLite) | sql.js |
-| `electron/snapshots.cjs` | จดสถานะก่อน/หลังงานของ Agent, ดู diff, undo | git (object store แยก) |
-| `electron/progression.cjs` / `achievements.cjs` | XP, เลเวล, ภารกิจ, สตรีค, ความสำเร็จ, ตำรามอนสเตอร์ | ไม่มี (บริสุทธิ์) |
-| `electron/gitInsights.cjs` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
-| `electron/playbook/scaffold.cjs` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
-| `src/renderer/main.js` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | slime3d, playbook*, companion* |
-| `src/renderer/slime3d.js` + `monsters3d.js` + `vfx.js` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
-| `src/renderer/companion.mjs` + `companionRuntime.mjs` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.mjs |
-| `src/renderer/playbook.mjs` + `playbookUi.js` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
+| `src/main/index.ts` + `ipc/*.ipc.ts` | จุดเริ่ม และ IPC handler แยกตามเรื่อง (ตรวจ input ทุกตัวก่อนเรียก service) | services, repositories |
+| `src/main/services/window.service.ts` | หน้าต่าง, layout, tray, hotkey, การแจ้งเตือน | electron, layout.service |
+| `src/main/services/chat/*` + `cli-runner.service.ts` | สร้าง prompt (ประวัติ, memory, ไฟล์แนบ), เรียก CLI/Ollama, parse JSON ของคำตอบ, งานเบื้องหลัง | child_process, libs/process |
+| `src/main/repositories/*` + `database.repository.ts` | sessions, messages, settings, memories, recent projects (SQLite) | libs/sqlite-store, sql.js |
+| `src/main/services/snapshots.service.ts` | จดสถานะก่อน/หลังงานของ Agent, ดู diff, undo | git (object store แยก) |
+| `src/main/services/progression.service.ts` / `achievements.service.ts` | XP, เลเวล, ภารกิจ, สตรีค, ความสำเร็จ, ตำรามอนสเตอร์ | ไม่มี (บริสุทธิ์) |
+| `src/main/services/git-insights.service.ts` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
+| `src/main/services/playbook/scaffold.service.ts` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
+| `src/shared/types/slime-api.ts` | สัญญา `window.slimeAPI` (type เดียวที่ main และ renderer ใช้ร่วมกัน) | ไม่มี |
+| `src/renderer/main.ts` + `pages/` + `components/` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | store, logic, scene |
+| `src/renderer/scene/slime3d.ts` + `monsters3d.ts` + `slime/` + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
+| `src/renderer/logic/companion.ts` + `companionRuntime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
+| `src/renderer/logic/playbook.ts` + `components/playbookUi.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
 
 ## การไหลของข้อมูลทางธุรกิจ
 
