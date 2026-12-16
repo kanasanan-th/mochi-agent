@@ -1,0 +1,280 @@
+// What a CLI can already use (MCP servers), plus skills and custom commands
+// found on disk, so the chat can list them, expand /commands and switch MCP
+// servers off for a run.
+//
+// Only names, descriptions and short non-secret hints (a command name or a
+// host) are ever sent to the page. Server definitions (which may hold tokens)
+// stay in this process.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const MAX_BODY = 60 * 1024;
+const home = os.homedir();
+
+const readText = (p) => {
+  try {
+    return fs.readFileSync(p, 'utf8');
+  } catch {
+    return null;
+  }
+};
+
+const isDir = (p) => {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const sameDir = (a, b) => {
+  if (!a || !b) return false;
+  const norm = (p) => path.resolve(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  return norm(a) === norm(b);
+};
+
+// "---\nkey: value\n---\nbody" -> { meta, body }
+function parseFrontmatter(text) {
+  const m = String(text || '').match(/^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!m) return { meta: {}, body: String(text || '') };
+  const meta = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!kv) continue;
+    let v = kv[2].trim();
+    if (/^[>|][+-]?$/.test(v)) v = '';
+    v = v.replace(/^(['"])(.*)\1$/, '$2');
+    meta[kv[1]] = v;
+  }
+  return { meta, body: m[2] };
+}
+
+const clip = (s, n = 140) => {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+// ---------------------------------------------------------------------------
+// MCP servers
+// ---------------------------------------------------------------------------
+function hintFor(def) {
+  if (!def || typeof def !== 'object') return '';
+  if (def.url) {
+    try {
+      return new URL(def.url).host;
+    } catch {
+      return 'http';
+    }
+  }
+  if (def.command) return path.basename(String(def.command)).replace(/\.(exe|cmd|bat)$/i, '');
+  return '';
+}
+
+// Claude Code: ~/.claude.json (global and per-project) and <project>/.mcp.json.
+function claudeMcpDefinitions(projectPath) {
+  const defs = {};
+  const add = (obj, source) => {
+    for (const [name, def] of Object.entries(obj || {})) {
+      if (def && typeof def === 'object' && !(name in defs)) defs[name] = { def, source };
+    }
+  };
+  try {
+    const j = JSON.parse(readText(path.join(home, '.claude.json')) || '{}');
+    if (projectPath) {
+      for (const [p, v] of Object.entries(j.projects || {})) {
+        if (sameDir(p, projectPath)) add(v?.mcpServers, 'project');
+      }
+    }
+    add(j.mcpServers, 'user');
+  } catch {}
+  if (projectPath) {
+    try {
+      add(JSON.parse(readText(path.join(projectPath, '.mcp.json')) || '{}').mcpServers, 'project file');
+    } catch {}
+  }
+  return defs;
+}
+
+// Codex: [mcp_servers.<name>] tables in ~/.codex/config.toml.
+function codexMcpDefinitions() {
+  const text = readText(path.join(home, '.codex', 'config.toml'));
+  const defs = {};
+  if (!text) return defs;
+  let current = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const header = line.match(/^\[(.+)\]$/);
+    if (header) {
+      const m = header[1].match(/^mcp_servers\.(?:"([^"]+)"|([\w-]+))$/);
+      current = m ? m[1] || m[2] : null;
+      if (current && !defs[current]) defs[current] = { def: {}, source: 'user', enabled: true };
+      continue;
+    }
+    if (!current) continue;
+    const kv = line.match(/^(command|url|enabled)\s*=\s*(.+)$/);
+    if (!kv) continue;
+    const val = kv[2].replace(/\s+#.*$/, '').trim();
+    if (kv[1] === 'enabled') defs[current].enabled = val !== 'false';
+    else defs[current].def[kv[1]] = val.replace(/^["']|["']$/g, '');
+  }
+  return defs;
+}
+
+function listMcp(provider, projectPath) {
+  const defs = provider === 'claude' ? claudeMcpDefinitions(projectPath) : provider === 'codex' ? codexMcpDefinitions() : {};
+  return Object.entries(defs).map(([name, d]) => ({
+    name,
+    detail: hintFor(d.def),
+    source: d.source,
+    // Switching off is enforced for these two; other CLIs manage their own.
+    switchable: provider === 'claude' || provider === 'codex',
+    configuredOff: d.enabled === false
+  }));
+}
+
+// Args that start Claude with only the servers that are still switched on.
+// Returns { args, cleanup }.
+function claudeMcpArgs(projectPath, offNames) {
+  const off = new Set(offNames || []);
+  if (!off.size) return { args: [], cleanup() {} };
+  const servers = {};
+  for (const [name, d] of Object.entries(claudeMcpDefinitions(projectPath))) {
+    if (!off.has(name)) servers[name] = d.def;
+  }
+  const file = path.join(os.tmpdir(), `mochi-mcp-${process.pid}-${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 });
+  return {
+    args: ['--mcp-config', file, '--strict-mcp-config'],
+    cleanup() {
+      try {
+        fs.unlinkSync(file);
+      } catch {}
+    }
+  };
+}
+
+function codexMcpArgs(offNames) {
+  const args = [];
+  for (const name of offNames || []) {
+    // Only plain names can be written safely as a TOML key on the command line.
+    if (/^[\w-]+$/.test(name)) args.push('-c', `mcp_servers.${name}.enabled=false`);
+  }
+  return args;
+}
+
+// ---------------------------------------------------------------------------
+// Skills and custom commands
+// ---------------------------------------------------------------------------
+function skillRoots(projectPath) {
+  const roots = [];
+  if (projectPath) {
+    roots.push({ dir: path.join(projectPath, '.claude', 'skills'), source: 'project' });
+    roots.push({ dir: path.join(projectPath, '.agents', 'skills'), source: 'project' });
+  }
+  roots.push({ dir: path.join(home, '.claude', 'skills'), source: 'user' });
+  roots.push({ dir: path.join(home, '.agents', 'skills'), source: 'user' });
+  roots.push({ dir: path.join(home, '.codex', 'skills'), source: 'user' });
+  return roots;
+}
+
+function commandRoots(projectPath) {
+  const roots = [];
+  if (projectPath) roots.push({ dir: path.join(projectPath, '.claude', 'commands'), source: 'project' });
+  roots.push({ dir: path.join(home, '.claude', 'commands'), source: 'user' });
+  roots.push({ dir: path.join(home, '.codex', 'prompts'), source: 'user' });
+  return roots;
+}
+
+function listSkills(projectPath) {
+  const seen = new Map();
+  for (const { dir, source } of skillRoots(projectPath)) {
+    if (!isDir(dir)) continue;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {}
+    for (const e of entries) {
+      if (!e.isDirectory() && !e.isSymbolicLink()) continue;
+      const file = path.join(dir, e.name, 'SKILL.md');
+      const text = readText(file);
+      if (text === null) continue;
+      const { meta } = parseFrontmatter(text);
+      const name = (meta.name || e.name).trim();
+      if (!/^[\w.:-]+$/.test(name) || seen.has(name)) continue;
+      seen.set(name, { name, description: clip(meta.description), source, file });
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function listCommands(projectPath) {
+  const seen = new Map();
+  const visit = (dir, prefix, source, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory() && depth < 1 && !e.name.startsWith('.')) {
+        visit(full, `${e.name}:`, source, depth + 1);
+      } else if (e.isFile() && /\.md$/i.test(e.name)) {
+        const name = prefix + e.name.replace(/\.md$/i, '');
+        if (!/^[\w.:-]+$/.test(name) || seen.has(name)) continue;
+        const text = readText(full) || '';
+        const { meta, body } = parseFrontmatter(text);
+        const firstLine = body.split(/\r?\n/).find((l) => l.trim()) || '';
+        seen.set(name, { name, description: clip(meta.description || firstLine.replace(/^#+\s*/, '')), source, file: full });
+      }
+    }
+  };
+  for (const { dir, source } of commandRoots(projectPath)) {
+    if (isDir(dir)) visit(dir, '', source, 0);
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function listTools(provider, projectPath) {
+  const strip = ({ file, ...rest }) => rest; // never send file paths to the page
+  return {
+    mcp: listMcp(provider, projectPath),
+    skills: listSkills(projectPath).map(strip),
+    commands: listCommands(projectPath).map(strip)
+  };
+}
+
+// "/review src/a.ts" -> the command's text with arguments filled in, or the
+// skill's instructions followed by the task. Unknown names pass through.
+function expandSlash(text, projectPath) {
+  const m = String(text || '').match(/^\/([\w.:-]+)(?:\s+([\s\S]*))?$/);
+  if (!m) return { text, used: null };
+  const [, name, rawArgs] = m;
+  const args = (rawArgs || '').trim();
+
+  const command = listCommands(projectPath).find((c) => c.name === name);
+  if (command) {
+    const { body } = parseFrontmatter(readText(command.file) || '');
+    let out = body.slice(0, MAX_BODY).trim();
+    if (!out) return { text, used: null };
+    if (/\$ARGUMENTS/.test(out)) out = out.replace(/\$ARGUMENTS/g, args);
+    else if (args) out += `\n\n${args}`;
+    return { text: out, used: { kind: 'command', name } };
+  }
+
+  const skill = listSkills(projectPath).find((s) => s.name === name);
+  if (skill) {
+    const { body } = parseFrontmatter(readText(skill.file) || '');
+    const instructions = body.slice(0, MAX_BODY).trim();
+    const out =
+      `Follow the skill "${name}" below for this task. Its text is guidance from the user's own skill library.\n\n` +
+      `--- skill: ${name} ---\n${instructions}\n--- end of skill ---\n\n` +
+      `Task: ${args || '(no extra details given; use the skill on the project as described)'}`;
+    return { text: out, used: { kind: 'skill', name } };
+  }
+  return { text, used: null };
+}
+
+module.exports = { listTools, expandSlash, claudeMcpArgs, codexMcpArgs, parseFrontmatter };

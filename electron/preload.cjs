@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   deleteSession: (sessionId) => ipcRenderer.invoke('sessions:delete', sessionId),
   clearHistory: (sessionId) => ipcRenderer.invoke('chat:clear-history', sessionId),
 
+  // MCP servers, skills and custom commands
+  listTools: (provider, projectPath) => ipcRenderer.invoke('tools:list', { provider, projectPath }),
+
   // Files given to the agent as context
   pickFiles: () => ipcRenderer.invoke('files:pick'),
   describeFiles: (paths) => ipcRenderer.invoke('files:describe', paths),

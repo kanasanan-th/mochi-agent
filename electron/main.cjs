@@ -11,6 +11,7 @@ const {
   listScopes,
   snapshots
 } = require('./cliRunner.cjs');
+const tools = require('./tools.cjs');
 
 const WINDOW_WIDTH = 460;
 const PREFERRED_HEIGHT = 740;
@@ -316,6 +317,7 @@ function registerIpc() {
         sound_enabled: settings.sound_enabled !== false,
         chat_open: Boolean(settings.chat_open),
         settings_open: Boolean(settings.settings_open),
+        mcp_off: settings.mcp_off && typeof settings.mcp_off === 'object' ? settings.mcp_off : {},
         project_path: projectPath,
         scope_path: scopePath,
         active_session_id: activeSessionId,
@@ -413,7 +415,7 @@ function registerIpc() {
   // Chat ------------------------------------------------------------------
   ipcMain.handle(
     'ai:send-message',
-    async (_event, { text, provider, model, effort, mode, attachments, projectPath, scopePath, sessionId }) => {
+    async (_event, { text, provider, model, effort, mode, attachments, mcpOff, projectPath, scopePath, sessionId }) => {
       const cleanText = String(text || '').trim();
       if (!cleanText) return { error: 'Empty message' };
 
@@ -442,13 +444,18 @@ function registerIpc() {
       const providerInfo = lastProviders.find((p) => p.id === provider) || null;
 
       try {
+        // "/name args" becomes the command's or skill's text; the chat keeps
+        // what the user typed.
+        const expanded = tools.expandSlash(cleanText, projectPath);
+        if (expanded.used) emitLogToRenderer({ jobId: 0, level: 'info', text: `${expanded.used.kind} /${expanded.used.name}`, time: Date.now() });
         const aiRes = await askAI({
           provider,
           model,
           effort,
           projectPath,
           scopePath,
-          text: cleanText,
+          text: expanded.text,
+          mcpOff: Array.isArray(mcpOff) ? mcpOff.filter((n) => typeof n === 'string').slice(0, 50) : [],
           history: historyBefore,
           providerInfo,
           mode: mode === 'ask' ? 'ask' : 'edit',
@@ -496,6 +503,15 @@ function registerIpc() {
     if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) return false;
     await shell.openExternal(parsed.toString());
     return true;
+  });
+
+  // MCP servers, skills and custom commands -------------------------------------
+  ipcMain.handle('tools:list', (_event, { provider, projectPath } = {}) => {
+    try {
+      return tools.listTools(provider, isUsableDir(projectPath) ? projectPath : null);
+    } catch (err) {
+      return { mcp: [], skills: [], commands: [], error: err.message };
+    }
   });
 
   // Files given to the agent as context --------------------------------------

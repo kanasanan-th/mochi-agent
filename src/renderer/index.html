@@ -135,6 +135,8 @@
           </div>
 
           <form id="chat-form" class="composer">
+            <div id="slash-menu" class="pop menu wide hidden" role="listbox" aria-label="Commands"></div>
+            <div id="tools-menu" class="pop menu wide hidden" role="menu" aria-label="Tools for Mochi"></div>
             <div id="attachments" class="attachments hidden" aria-label="Files given to Mochi"></div>
             <textarea id="chat-input" class="composer-input" rows="1" placeholder="Give Mochi a task..." title="Enter to send, Shift+Enter for a new line, Esc to minimise" autocomplete="off" spellcheck="false"></textarea>
             <div class="composer-bar">
@@ -146,6 +148,7 @@
                 <button id="btn-mode" class="chip mode" type="button" aria-haspopup="menu" aria-expanded="false"></button>
                 <div id="mode-menu" class="pop menu hidden" role="menu" aria-label="Permission mode"></div>
               </div>
+              <button id="btn-tools" class="chip tools hidden" type="button" aria-haspopup="menu" aria-expanded="false"></button>
               <span class="grow"></span>
               <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send"><span data-icon="send"></span></button>
             </div>

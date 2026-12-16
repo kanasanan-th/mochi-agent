@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const snapshots = require('./snapshots.cjs');
+const tools = require('./tools.cjs');
 
 const VALID_EMOTIONS = new Set(['idle', 'happy', 'excited', 'confused']);
 const VALID_EFFECTS = new Set([
@@ -861,9 +862,17 @@ async function runClaude(ctx) {
   else args.push('--permission-mode', 'acceptEdits');
   if (model && model !== 'default') args.push('--model', model);
   if (effort) args.push('--effort', effort);
+  // MCP servers the user switched off: start Claude with only the others.
+  const mcp = tools.claudeMcpArgs(ctx.workspace.root, ctx.mcpOff);
+  args.push(...mcp.args);
   if (ctx.mode === 'ask') args.push('--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit');
 
-  const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'claude' });
+  let run;
+  try {
+    run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'claude' });
+  } finally {
+    mcp.cleanup();
+  }
 
   let parsed = null;
   try {
@@ -892,6 +901,7 @@ async function runCodex(ctx) {
   ];
   if (model && model !== 'default') args.push('-m', model);
   if (effort) args.push('-c', `model_reasoning_effort=${effort}`);
+  args.push(...tools.codexMcpArgs(ctx.mcpOff));
   args.push('-');
 
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'codex' });
@@ -1006,6 +1016,7 @@ async function askAI({
   providerInfo = null,
   mode = 'edit',
   attachments = [],
+  mcpOff = [],
   onLog,
   onJobsChange
 }) {
@@ -1081,6 +1092,7 @@ async function askAI({
     effort,
     workspace,
     mode,
+    mcpOff,
     cwd: workspace.cwd,
     providerInfo,
     jobId,

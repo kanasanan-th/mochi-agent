@@ -37,6 +37,9 @@ const els = {
   btnMode: $('btn-mode'),
   modeMenu: $('mode-menu'),
   attachments: $('attachments'),
+  btnTools: $('btn-tools'),
+  toolsMenu: $('tools-menu'),
+  slashMenu: $('slash-menu'),
 
   viewChat: $('view-chat'),
   viewJobs: $('view-jobs'),
@@ -107,6 +110,7 @@ let jobs = [];
 let liveLogs = [];
 let activeTab = 'chat';
 let settings = {
+  mcp_off: {},
   mode: 'edit',
   provider: 'demo',
   model: 'slime-mini',
@@ -312,6 +316,7 @@ function applyProject(res) {
   scopes = res.scopes || [''];
   renderProjectDropdown();
   renderScopeDropdown();
+  refreshTools();
   soundEngine.playTypePop();
   slime.emitParticles('sparkles', 4);
 }
@@ -370,6 +375,7 @@ function renderProviderDropdown() {
         renderProviderDropdown();
         renderModelDropdown();
         api.saveSettings({ provider: settings.provider, model: settings.model });
+        refreshTools();
         soundEngine.playTypePop();
       }
     });
@@ -610,6 +616,7 @@ async function openSession(sessionId) {
     renderProviderDropdown();
     renderModelDropdown();
     api.saveSettings({ provider: settings.provider, model: settings.model });
+    refreshTools();
   } else if (provider && provider.models?.some((m) => m.id === s.model) && s.model !== settings.model) {
     settings.model = s.model;
     renderModelDropdown();
@@ -771,13 +778,23 @@ function renderModeButton() {
     : 'Edit mode: Mochi may change files in the project; every change can be reviewed and undone.';
 }
 
+function setMode(mode) {
+  settings.mode = mode;
+  renderModeButton();
+  queueSettingsSummary();
+  api.saveSettings({ mode });
+  soundEngine.playTypePop();
+}
+
 function closePopups() {
-  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode]]) {
+  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode], [els.toolsMenu, els.btnTools]]) {
     menu.classList.add('hidden');
     btn.setAttribute('aria-expanded', 'false');
   }
+  closeSlash();
 }
-const popupOpen = () => !els.plusMenu.classList.contains('hidden') || !els.modeMenu.classList.contains('hidden');
+const popupOpen = () =>
+  [els.plusMenu, els.modeMenu, els.toolsMenu, els.slashMenu].some((m) => !m.classList.contains('hidden'));
 
 function togglePopup(menu, btn, render) {
   const wasHidden = menu.classList.contains('hidden');
@@ -815,6 +832,13 @@ function renderPlusMenu() {
   m.innerHTML = '';
   menuItem(m, { icon: 'clip', label: 'Add files', right: 'Ctrl+U', onPick: addFilesFromDialog });
   menuItem(m, { icon: 'folder', label: 'Add folder', right: 'Project', onPick: () => els.btnPickFolder.click() });
+  menuItem(m, { icon: 'slash', label: 'Slash commands', right: '/', onPick: () => setTimeout(startSlash, 0) });
+  menuItem(m, {
+    icon: 'tools',
+    label: 'Tools',
+    right: `${enabledMcpCount()} on ›`,
+    onPick: () => setTimeout(() => togglePopup(els.toolsMenu, els.btnTools, renderToolsMenu), 0)
+  });
   const sep = document.createElement('div');
   sep.className = 'sep';
   m.appendChild(sep);
@@ -836,13 +860,7 @@ function renderModeMenu() {
   hd.className = 'hd';
   hd.textContent = `WHAT MOCHI MAY DO IN ${scope.toUpperCase()}`;
   m.appendChild(hd);
-  const pick = (mode) => () => {
-    settings.mode = mode;
-    renderModeButton();
-    queueSettingsSummary();
-    api.saveSettings({ mode });
-    soundEngine.playTypePop();
-  };
+  const pick = (mode) => () => setMode(mode);
   menuItem(m, { icon: 'eye', label: 'Ask', desc: 'Reads and answers. Never changes files.', selected: settings.mode === 'ask', onPick: pick('ask') });
   menuItem(m, {
     icon: 'edit',
@@ -863,7 +881,251 @@ els.btnMode.addEventListener('click', (e) => {
   togglePopup(els.modeMenu, els.btnMode, renderModeMenu);
 });
 document.addEventListener('click', (e) => {
-  if (popupOpen() && !e.target.closest?.('.menu-anchor')) closePopups();
+  if (popupOpen() && !e.target.closest?.('.menu-anchor, .menu')) closePopups();
+});
+
+// ---------------------------------------------------------------------------
+// Tools (MCP servers, skills) and slash commands
+// ---------------------------------------------------------------------------
+let toolsData = { mcp: [], skills: [], commands: [] };
+
+const mcpOffSet = () => new Set(settings.mcp_off?.[settings.provider] || []);
+const mcpIsOn = (m, off = mcpOffSet()) => !off.has(m.name) && !m.configuredOff;
+function enabledMcpCount() {
+  const off = mcpOffSet();
+  return toolsData.mcp.filter((m) => mcpIsOn(m, off)).length;
+}
+
+function renderToolsChip() {
+  const hasAny = toolsData.mcp.length > 0 || toolsData.skills.length > 0;
+  els.btnTools.classList.toggle('hidden', !hasAny);
+  if (!hasAny) return;
+  const n = enabledMcpCount();
+  els.btnTools.innerHTML = `${iconSvg('tools', 13)}${toolsData.mcp.length ? `${n} tool${n === 1 ? '' : 's'}` : 'Skills'}`;
+  els.btnTools.title = 'MCP servers and skills available to Mochi';
+}
+
+async function refreshTools() {
+  try {
+    const res = await api.listTools(settings.provider, settings.project_path);
+    toolsData = { mcp: res?.mcp || [], skills: res?.skills || [], commands: res?.commands || [] };
+  } catch {
+    toolsData = { mcp: [], skills: [], commands: [] };
+  }
+  renderToolsChip();
+}
+
+function setMcpOn(name, on) {
+  const all = { ...(settings.mcp_off || {}) };
+  const set = new Set(all[settings.provider] || []);
+  if (on) set.delete(name);
+  else set.add(name);
+  all[settings.provider] = [...set];
+  settings.mcp_off = all;
+  api.saveSettings({ mcp_off: all });
+  renderToolsChip();
+  soundEngine.playTypePop();
+}
+
+function renderToolsMenu() {
+  const m = els.toolsMenu;
+  m.innerHTML = '';
+  const provider = currentProvider();
+  const add = (cls, html) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.innerHTML = html;
+    m.appendChild(d);
+    return d;
+  };
+
+  add('hd', `MCP SERVERS · ${esc((provider?.name || '').toUpperCase())}`);
+  if (!toolsData.mcp.length) {
+    add('empty', provider && ['claude', 'codex'].includes(provider.id) ? 'No MCP servers are set up for this CLI.' : 'Mochi cannot list MCP servers for this CLI.');
+  }
+  const off = mcpOffSet();
+  for (const s of toolsData.mcp) {
+    const on = mcpIsOn(s, off);
+    const row = add(`mcp-row${on ? '' : ' off'}`, `<span class="dot"></span><span class="nm mono">${esc(s.name)}</span><span class="ds">${esc(s.detail || s.source || '')}</span>`);
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'sw';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(on));
+    sw.setAttribute('aria-label', `${s.name} ${on ? 'on' : 'off'}`);
+    sw.disabled = !s.switchable || s.configuredOff;
+    sw.title = s.configuredOff ? 'Turned off in the CLI\'s own settings' : !s.switchable ? 'This CLI manages its own servers' : '';
+    sw.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setMcpOn(s.name, !on);
+      const top = m.scrollTop;
+      renderToolsMenu();
+      m.scrollTop = top;
+    });
+    row.appendChild(sw);
+  }
+  if (toolsData.mcp.some((s) => s.switchable)) add('note', 'Switches apply to your next message.');
+
+  const sep = document.createElement('div');
+  sep.className = 'sep';
+  m.appendChild(sep);
+  add('hd', `SKILLS · ${toolsData.skills.length}`);
+  if (!toolsData.skills.length) add('empty', 'No skills found in your skill folders.');
+  for (const sk of toolsData.skills) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi';
+    b.setAttribute('role', 'menuitem');
+    b.title = sk.description || sk.name;
+    b.innerHTML = `<span class="nm">/${esc(sk.name)}</span><span class="ds">${esc(sk.description)}</span>`;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePopups();
+      useSlash(`/${sk.name} `);
+    });
+    m.appendChild(b);
+  }
+  if (toolsData.skills.length) add('note', 'Pick a skill to start a message with it.');
+}
+
+// Slash commands: typing "/" at the start of the box lists Mochi's own
+// commands, the CLI's custom commands and skills.
+const BUILTIN_COMMANDS = [
+  { name: 'ask', description: 'Switch to Ask mode (read-only)', run: () => setMode('ask') },
+  { name: 'edit', description: 'Switch to Edit mode', run: () => setMode('edit') },
+  { name: 'new', description: 'Start a new chat', run: () => newChat() },
+  { name: 'files', description: 'Add files to this message', run: () => addFilesFromDialog() },
+  { name: 'jobs', description: 'Show running and past jobs', run: () => switchTab('jobs') },
+  { name: 'chats', description: 'Show your chats', run: () => switchTab('history') },
+  { name: 'tools', description: 'Choose MCP servers and skills', run: () => togglePopup(els.toolsMenu, els.btnTools, renderToolsMenu) }
+];
+
+let slashItems = [];
+let slashIndex = 0;
+const slashOpen = () => !els.slashMenu.classList.contains('hidden');
+
+function closeSlash() {
+  els.slashMenu.classList.add('hidden');
+  slashItems = [];
+}
+
+function slashCandidates(query) {
+  const q = query.toLowerCase();
+  const all = [
+    ...BUILTIN_COMMANDS.map((c) => ({ ...c, kind: 'built-in' })),
+    ...toolsData.commands.map((c) => ({ ...c, kind: 'command' })),
+    ...toolsData.skills.map((c) => ({ ...c, kind: 'skill' }))
+  ];
+  const seen = new Set();
+  return all
+    .filter((c) => !seen.has(c.name) && seen.add(c.name))
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)))
+    .slice(0, 12);
+}
+
+function renderSlash() {
+  const m = els.slashMenu;
+  m.innerHTML = '';
+  const hd = document.createElement('div');
+  hd.className = 'hd';
+  hd.textContent = 'COMMANDS';
+  m.appendChild(hd);
+  slashItems.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `mi slash${i === slashIndex ? ' active' : ''}`;
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-selected', String(i === slashIndex));
+    b.innerHTML = `<span class="nm">/${esc(c.name)}</span><span class="ds">${esc(c.description || '')}</span><span class="tg">${esc(c.kind)}</span>`;
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pickSlash(c);
+    });
+    m.appendChild(b);
+  });
+  const foot = document.createElement('div');
+  foot.className = 'note';
+  foot.textContent = '↑↓ choose · Tab or Enter to use · Esc to close';
+  m.appendChild(foot);
+  m.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+}
+
+function updateSlash() {
+  const m = els.chatInput.value.match(/^\/([^\s]*)$/);
+  if (!m) {
+    closeSlash();
+    return;
+  }
+  slashItems = slashCandidates(m[1]);
+  if (!slashItems.length) {
+    closeSlash();
+    return;
+  }
+  slashIndex = Math.min(slashIndex, slashItems.length - 1);
+  closeAllDropdowns();
+  for (const [menu, btn] of [[els.plusMenu, els.btnPlus], [els.modeMenu, els.btnMode], [els.toolsMenu, els.btnTools]]) {
+    menu.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  renderSlash();
+  els.slashMenu.classList.remove('hidden');
+}
+
+function useSlash(text) {
+  els.chatInput.value = text;
+  autoGrowInput();
+  els.chatInput.focus();
+  els.chatInput.setSelectionRange(text.length, text.length);
+  closeSlash();
+}
+
+function pickSlash(c) {
+  closeSlash();
+  if (c.kind === 'built-in') {
+    els.chatInput.value = '';
+    autoGrowInput();
+    c.run();
+  } else {
+    useSlash(`/${c.name} `);
+  }
+}
+
+function startSlash() {
+  slashIndex = 0;
+  els.chatInput.focus();
+  els.chatInput.value = '/';
+  autoGrowInput();
+  updateSlash();
+}
+
+// Returns true when the key was used by the open command list.
+function handleSlashKey(e) {
+  if (!slashOpen() || e.isComposing) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    slashIndex = (slashIndex + (e.key === 'ArrowDown' ? 1 : -1) + slashItems.length) % slashItems.length;
+    renderSlash();
+    return true;
+  }
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    const c = slashItems[slashIndex];
+    if (c) pickSlash(c);
+    return true;
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSlash();
+    return true;
+  }
+  return false;
+}
+
+els.btnTools.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePopup(els.toolsMenu, els.btnTools, renderToolsMenu);
 });
 
 // Files given to Mochi as context for the next message ---------------------------
@@ -1277,6 +1539,7 @@ els.btnRefreshCli.addEventListener('click', async () => {
   providers = await api.detectProviders();
   renderProviderDropdown();
   renderModelDropdown();
+  refreshTools();
   els.btnRefreshCli.disabled = false;
 });
 
@@ -1337,6 +1600,7 @@ els.chatForm.addEventListener('submit', async (e) => {
       effort: settings.effort,
       mode: settings.mode,
       attachments: sentFiles.map((f) => f.path),
+      mcpOff: [...mcpOffSet()],
       projectPath: settings.project_path,
       scopePath: settings.scope_path,
       sessionId: sentSessionId
@@ -1377,8 +1641,13 @@ function autoGrowInput() {
   box.style.height = 'auto';
   box.style.height = `${Math.min(Math.max(box.scrollHeight, 22), 132)}px`;
 }
-els.chatInput.addEventListener('input', autoGrowInput);
+els.chatInput.addEventListener('input', () => {
+  autoGrowInput();
+  slashIndex = 0;
+  updateSlash();
+});
 els.chatInput.addEventListener('keydown', (e) => {
+  if (handleSlashKey(e)) return;
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
     e.preventDefault();
     els.chatForm.requestSubmit();
@@ -1433,6 +1702,7 @@ async function init() {
   renderSessions();
   setChatOpen(settings.chat_open);
   setVisualStatus('idle');
+  refreshTools();
 
   setTimeout(() => {
     slime.triggerBounce(0.24, 1.8);
