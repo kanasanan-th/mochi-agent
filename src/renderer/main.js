@@ -38,6 +38,9 @@ const els = {
   modeMenu: $('mode-menu'),
   attachments: $('attachments'),
   btnTools: $('btn-tools'),
+  slimeBadge: $('slime-badge'),
+  workPill: $('work-pill'),
+  minis: $('minis'),
   toolsMenu: $('tools-menu'),
   slashMenu: $('slash-menu'),
 
@@ -81,7 +84,8 @@ const STATUS_COLORS = {
   thinking_high: '#ffcf6a',
   happy: '#8fe0d6',
   excited: '#ffe09a',
-  confused: '#c0b2f2'
+  confused: '#c0b2f2',
+  error: '#f0857a'
 };
 
 const EFFORT_OPTIONS = [
@@ -161,7 +165,7 @@ function modelLabel(provider, id) {
 function setVisualStatus(state, effort = settings.effort) {
   const key = state === 'thinking' && effort === 'high' ? 'thinking_high' : state;
   els.statusDot.style.background = STATUS_COLORS[key] || STATUS_COLORS.idle;
-  const labels = { idle: 'Ready', dragging: 'Moving', happy: 'Done', excited: 'Done', confused: 'Needs a look' };
+  const labels = { idle: 'Ready', dragging: 'Moving', happy: 'Done', excited: 'Done', confused: 'Needs a look', error: 'Failed' };
   els.statusLabel.textContent = state === 'thinking' ? `Working · ${effort}` : labels[state] || state;
 }
 
@@ -237,6 +241,14 @@ function setUnread(n) {
   unreadCount = n;
   els.chatUnread.textContent = String(n);
   els.chatUnread.classList.toggle('hidden', n === 0);
+  updateSlimeBadge();
+}
+
+// The same count on the slime itself, while the chat is minimised.
+function updateSlimeBadge() {
+  const show = unreadCount > 0 && !settings.chat_open;
+  els.slimeBadge.classList.toggle('hidden', !show);
+  if (show) els.slimeBadge.textContent = String(unreadCount);
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +330,6 @@ function applyProject(res) {
   renderScopeDropdown();
   refreshTools();
   soundEngine.playTypePop();
-  slime.emitParticles('sparkles', 4);
 }
 
 function renderScopeDropdown() {
@@ -438,6 +449,8 @@ function renderEffortDropdown() {
 // ---------------------------------------------------------------------------
 function renderJobs() {
   const running = jobs.filter((j) => j.status === 'running');
+  syncMinis();
+  updateWorkPill();
   els.jobsSummary.textContent = `${running.length} running · ${jobs.length} total`;
 
   if (running.length > 0) {
@@ -532,6 +545,7 @@ api.onAgentJobs((updated) => {
 
 setInterval(() => {
   if (activeTab === 'jobs' && jobs.some((j) => j.status === 'running')) renderJobs();
+  updateWorkPill();
 }, 1000);
 
 // ---------------------------------------------------------------------------
@@ -669,6 +683,8 @@ function setChatOpen(open) {
   } else {
     els.chatPanel.classList.add('hidden');
   }
+  updateSlimeBadge();
+  updateWorkPill();
   api.saveSettings({ chat_open: settings.chat_open });
 }
 
@@ -780,6 +796,7 @@ function renderModeButton() {
 
 function setMode(mode) {
   settings.mode = mode;
+  slime.setMode(mode);
   renderModeButton();
   queueSettingsSummary();
   api.saveSettings({ mode });
@@ -1202,8 +1219,7 @@ els.chatPanel.addEventListener('drop', async (e) => {
   e.preventDefault();
   dragDepth = 0;
   els.chatPanel.classList.remove('dropping');
-  const paths = [...e.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean);
-  addFiles(await api.describeFiles(paths));
+  feedFiles(e.dataTransfer);
 });
 
 // Links inside replies open in the system browser, never inside the pet window.
@@ -1364,6 +1380,7 @@ function showToast(content, { typing = false, targetBubble = null } = {}) {
   toastTarget = targetBubble;
   toastBody.innerHTML = content ? renderMarkdown(content) : '';
   els.speechToast.classList.remove('hidden');
+  updateWorkPill();
   if (!typing) syncToastOverflow();
 }
 
@@ -1385,6 +1402,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   els.speechToast.classList.add('hidden');
   toastTarget = null;
+  updateWorkPill();
 }
 
 els.speechToast.addEventListener('click', (e) => {
@@ -1434,7 +1452,7 @@ window.addEventListener('mousemove', (e) => {
   }
   const hit = document.elementFromPoint(e.clientX, e.clientY);
   const overPanel = !els.chatPanel.classList.contains('hidden') && Boolean(hit?.closest('#chat-panel'));
-  const overToast = !els.speechToast.classList.contains('hidden') && Boolean(hit?.closest('#speech-toast'));
+  const overToast = Boolean(hit?.closest('#speech-toast, #work-pill, .jobcopy'));
   setCapture(overPanel || overToast || overSlimeBody(e.clientX, e.clientY));
 });
 
@@ -1507,6 +1525,15 @@ els.slimeZone.addEventListener('pointerup', async (e) => {
 });
 
 api.onCursorUpdate(({ cursorX, cursorY, winX, winY }) => {
+  // The page gets no mouse events while a file is dragged in from another
+  // app, so the global cursor position decides whether it can be dropped here.
+  const lx = cursorX - winX;
+  const ly = cursorY - winY;
+  if (overSlimeBody(lx, ly)) setCapture(true);
+  else if (!els.chatPanel.classList.contains('hidden')) {
+    const pr = els.chatPanel.getBoundingClientRect();
+    if (lx >= pr.left && lx <= pr.right && ly >= pr.top && ly <= pr.bottom) setCapture(true);
+  }
   const r = els.slimeZone.getBoundingClientRect();
   const cx = winX + r.left + r.width / 2;
   const cy = winY + r.top + r.height * 0.5;
@@ -1622,8 +1649,8 @@ els.chatForm.addEventListener('submit', async (e) => {
     }
   } catch (err) {
     soundEngine.playReply('confused');
-    slime.setState('confused', { effect: 'question', duration: 4 });
-    setVisualStatus('confused');
+    slime.setState('error', { duration: 4 });
+    setVisualStatus('error');
     const msg = { role: 'assistant', content: `Error: ${err.message || err}`, emotion: 'confused', effect: 'question' };
     if (stillHere()) await streamAssistantReply(msg);
     else showElsewhere(msg);
@@ -1674,6 +1701,104 @@ function applyLayoutFlip(flipped) {
 api.onLayoutFlip?.(applyLayoutFlip);
 
 // ---------------------------------------------------------------------------
+// Slime behaviours tied to the work: a small copy per running job, a status
+// pill while the chat is minimised, and feeding files by dropping them on it.
+// ---------------------------------------------------------------------------
+const wpText = $('wp-text');
+const wpJobs = $('wp-jobs');
+
+function updateWorkPill() {
+  const running = jobs.filter((j) => j.status === 'running');
+  const show = running.length > 0 && !settings.chat_open && els.speechToast.classList.contains('hidden');
+  els.workPill.classList.toggle('hidden', !show);
+  if (!show) return;
+  const oldest = Math.min(...running.map((j) => j.startedAt || Date.now()));
+  const secs = Math.max(0, Math.round((Date.now() - oldest) / 1000));
+  wpText.textContent = `Working · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  wpJobs.textContent = running.length > 1 ? `${running.length} jobs` : '';
+}
+
+$('wp-stop').addEventListener('click', (e) => {
+  e.stopPropagation();
+  for (const j of jobs.filter((x) => x.status === 'running')) api.cancelJob(j.id);
+});
+
+const MAX_MINIS = 4;
+const miniEls = new Map(); // job id -> { el, leaving }
+
+function layoutMinis() {
+  let i = 0;
+  for (const m of miniEls.values()) {
+    if (m.leaving) continue;
+    const side = i % 2 === 0 ? -1 : 1;
+    m.el.style.setProperty('--dx', `${side * (84 + Math.floor(i / 2) * 38)}px`);
+    i++;
+  }
+}
+
+function syncMinis() {
+  const live = jobs.filter((j) => j.status === 'running');
+  const liveIds = new Set(live.map((j) => j.id));
+
+  for (const j of live) {
+    if (miniEls.has(j.id) || [...miniEls.values()].filter((m) => !m.leaving).length >= MAX_MINIS) continue;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `jobcopy effort-${j.effort || 'medium'}`;
+    el.title = `#${j.id} ${j.title || ''} (click to open jobs)`;
+    el.setAttribute('aria-label', `Job ${j.id}: ${j.title || ''}`);
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setChatOpen(true);
+      switchTab('jobs');
+    });
+    els.minis.appendChild(el);
+    miniEls.set(j.id, { el, leaving: false });
+  }
+
+  for (const [id, m] of miniEls) {
+    if (liveIds.has(id) || m.leaving) continue;
+    m.leaving = true;
+    const job = jobs.find((x) => x.id === id);
+    const failed = job && (job.status === 'error' || job.status === 'cancelled');
+    // A finished copy hops back into the main slime; a failed one goes flat.
+    m.el.classList.add(failed ? 'flat' : 'merge');
+    setTimeout(() => {
+      m.el.remove();
+      miniEls.delete(id);
+      layoutMinis();
+    }, failed ? 1800 : 650);
+  }
+  layoutMinis();
+}
+
+// Feeding files: drop them on the slime (or on the open chat).
+async function feedFiles(dataTransfer) {
+  const paths = [...(dataTransfer?.files || [])].map((f) => api.pathForFile(f)).filter(Boolean);
+  const files = await api.describeFiles(paths);
+  if (!files.length) return;
+  addFiles(files);
+  slime.eat();
+  soundEngine.playClick();
+  if (!settings.chat_open) {
+    showToast(`Took ${files.length} file${files.length === 1 ? '' : 's'}: ${files.map((f) => f.name).join(', ')}`);
+    finishToast(`Took ${files.length} file${files.length === 1 ? '' : 's'}`);
+  }
+}
+
+els.slimeZone.addEventListener('dragenter', (e) => {
+  if (hasFiles(e)) e.preventDefault();
+});
+els.slimeZone.addEventListener('dragover', (e) => {
+  if (hasFiles(e)) e.preventDefault();
+});
+els.slimeZone.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  feedFiles(e.dataTransfer);
+});
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 async function init() {
@@ -1687,6 +1812,7 @@ async function init() {
   jobs = data.jobs || [];
   settings = { ...settings, ...(data.settings || {}) };
   settingsOpen = Boolean(settings.settings_open);
+  slime.setMode(settings.mode);
   renderModeButton();
   applyLayoutFlip(settings.layout_flipped);
 
@@ -1706,7 +1832,6 @@ async function init() {
 
   setTimeout(() => {
     slime.triggerBounce(0.24, 1.8);
-    slime.emitParticles('sparkles', 4);
   }, 350);
 }
 

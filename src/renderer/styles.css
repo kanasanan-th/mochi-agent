@@ -1866,6 +1866,125 @@ button {
   color: var(--accent);
 }
 
+/* Status pill while jobs run and the chat is minimised */
+.work-pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 42px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: 0 0 26px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 24px rgba(10, 14, 22, 0.4);
+  pointer-events: auto;
+}
+
+.work-pill .wp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.work-pill .wp-jobs {
+  color: var(--muted);
+}
+
+.work-pill .wp-jobs:empty {
+  display: none;
+}
+
+/* Unread replies, shown on the slime while the chat is minimised */
+.slime-badge {
+  position: absolute;
+  right: 40px;
+  bottom: 104px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #e5534b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* One small copy of the slime per running job */
+.minis {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.jobcopy {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 36px;
+  height: 25px;
+  margin-left: -18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50% 50% 44% 44%;
+  background: linear-gradient(#a9bcf2, #7d96e0);
+  box-shadow: 0 0 0 1.5px rgba(39, 82, 127, 0.9), inset 0 -4px 0 rgba(0, 0, 0, 0.14);
+  transform: translateX(var(--dx, 0));
+  pointer-events: auto;
+  cursor: pointer;
+  animation: mini-in 0.35s ease-out, mini-bob 1.3s ease-in-out 0.35s infinite;
+  transition: transform 0.55s ease, opacity 0.55s ease;
+}
+
+.jobcopy::before,
+.jobcopy::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: #1d3f66;
+}
+
+.jobcopy::before { left: 9px; }
+.jobcopy::after { right: 9px; }
+
+.jobcopy.effort-high {
+  background: linear-gradient(#ffe39a, #f0b95a);
+}
+
+.jobcopy.merge {
+  animation: none;
+  transform: translateX(0) scale(0.35);
+  opacity: 0;
+}
+
+.jobcopy.flat {
+  animation: none;
+  transform: translateX(var(--dx, 0)) scale(1.3, 0.35);
+  background: #8087b4;
+  transition: transform 0.25s ease;
+}
+
+@keyframes mini-in {
+  from { transform: translateX(var(--dx, 0)) scale(0.2); opacity: 0; }
+}
+
+@keyframes mini-bob {
+  50% { transform: translateX(var(--dx, 0)) translateY(-3px) scale(1.05, 0.95); }
+}
+
 /* Flipped layout: slime at the top of the window, chat and bubble below it. */
 #app.flipped {
   flex-direction: column-reverse;
@@ -1874,6 +1993,12 @@ button {
 
 #app.flipped .panel {
   margin: 6px 3px 0;
+}
+
+#app.flipped .work-pill {
+  bottom: auto;
+  top: calc(100% - 34px);
+  margin: 14px 0 0;
 }
 
 #app.flipped .bubble.toast {

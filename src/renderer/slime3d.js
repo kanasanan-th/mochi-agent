@@ -6,6 +6,7 @@ THREE.ColorManagement.enabled = false;
 
 const PALETTES = {
   idle:            { top: '#a3dcf7', bottom: '#63b4e8', deep: '#3f88cf', glow: '#9fe3ff', glowAmt: 0.0 },
+  error:           { top: '#b3b8d6', bottom: '#848bb8', deep: '#5c6291', glow: '#cdd6ff', glowAmt: 0.0 },
   sleeping:        { top: '#93c6e6', bottom: '#5a9dd0', deep: '#3a73b0', glow: '#9fe3ff', glowAmt: 0.0 },
   dragging:        { top: '#b0e3f9', bottom: '#70bdeb', deep: '#4a94d4', glow: '#9fe3ff', glowAmt: 0.0 },
   happy:           { top: '#a9e9e2', bottom: '#66c4d2', deep: '#3f95b9', glow: '#b6fff0', glowAmt: 0.06 },
@@ -97,16 +98,17 @@ const PIXEL_SPRITES = {
       '..#..'
     ]
   },
-  heart: {
-    fill: '#ff8fa6',
-    outline: '#5a1f2c',
+  file: {
+    fill: '#f2f4f8',
+    outline: '#2d6fa8',
     rows: [
-      '.##.##.',
-      '#######',
-      '#######',
-      '.#####.',
-      '..###..',
-      '...#...'
+      '####..',
+      '#####.',
+      '######',
+      '######',
+      '######',
+      '######',
+      '######'
     ]
   },
   zzz: {
@@ -341,18 +343,19 @@ export class SlimeScene {
     this.dragTilt = new THREE.Vector2(0, 0);
     this.dragTiltTarget = new THREE.Vector2(0, 0);
 
-    // Idle life: small fidgets, petting when the cursor rests on the body,
-    // and a nap when nobody has moved the mouse for a while.
+    // Idle life: small fidgets and a nap when nobody has moved the mouse for
+    // a while.
     this.idleFor = 0;
     this.sleeping = false;
-    this.petting = false;
-    this.petTime = 0;
-    this.petAccum = 0;
     this.cursorStill = 0;
     this.rawCursor = new THREE.Vector2(0, 0);
     this.fidget = null; // { type, age, dur, flag }
     this.fidgetTimer = 6 + Math.random() * 5;
     this.yawnAmt = 0;
+    this.mode = 'edit';
+    this.eatT = -1;
+    this.eatGulped = false;
+    this.hatAmt = 0;
 
     this.runePulse = 0;
     this.particles = [];
@@ -362,6 +365,7 @@ export class SlimeScene {
     this._initRenderer();
     this._initScene();
     this._buildSlime();
+    this._buildHat();
     this._buildRing();
     this._buildAura();
     for (const [name, def] of Object.entries(PIXEL_SPRITES)) {
@@ -465,6 +469,32 @@ export class SlimeScene {
     this.slimeRoot.add(this.backMesh, this.frontMesh);
   }
 
+  // A small hard hat, worn while Mochi works in Edit mode.
+  _buildHat() {
+    const fill = new THREE.MeshBasicMaterial({ color: 0xe8a838 });
+    const edge = new THREE.MeshBasicMaterial({ color: 0x1b140e });
+    const edgeBack = new THREE.MeshBasicMaterial({ color: 0x1b140e, side: THREE.BackSide });
+    const cap = new THREE.SphereGeometry(0.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+
+    const dome = new THREE.Mesh(cap, fill);
+    dome.scale.set(1, 0.78, 1);
+    const outline = new THREE.Mesh(cap, edgeBack);
+    outline.scale.set(1.09, 0.88, 1.09);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.07, 40), fill);
+    const brimEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.69, 0.69, 0.12, 40), edge);
+    brimEdge.position.y = -0.005;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.9), new THREE.MeshBasicMaterial({ color: 0xf4cf74 }));
+    ridge.position.y = 0.36;
+
+    this.hat = new THREE.Group();
+    this.hat.add(brimEdge, brim, outline, dome, ridge);
+    this.hat.position.set(0, 0.83, 0.04);
+    this.hat.rotation.x = 0.1;
+    this.hat.visible = false;
+    for (const m of this.hat.children) m.renderOrder = 5;
+    this.slimeRoot.add(this.hat);
+  }
+
   _buildRing() {
     this.ringUniforms = {
       uTime: { value: 0 },
@@ -551,24 +581,14 @@ export class SlimeScene {
       ctx.fill();
     };
 
-    const blush = () => {
-      ctx.fillStyle = 'rgba(255, 128, 150, 0.42)';
-      for (const bx of [lx - 8, rx + 8]) {
-        ctx.beginPath();
-        ctx.ellipse(bx, cy + 24, 14, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-
     let mouth = null; // 'smile' | 'o' | 'wave' | 'open' | 'sleep' | 'yawn'
 
     let expression = this.state;
     if (this.state === 'idle') {
       if (this.sleeping) expression = 'sleep';
-      else if (this.petting) expression = 'pet';
-      else if (this.fidget?.type === 'stretch') expression = 'content';
       else if (this.yawnAmt > 0.05) expression = 'yawn';
     }
+    if (this.eatT >= 0 && this.state === 'idle') expression = 'eat';
 
     switch (expression) {
       case 'happy':
@@ -576,13 +596,27 @@ export class SlimeScene {
         dash(rx, cy + 4, 15 * blink, 0, -11, 6);
         mouth = 'smile';
         break;
-      case 'pet':
-      case 'content':
-        blush();
-        dash(lx, cy + 4, 15, 0, -11, 6);
-        dash(rx, cy + 4, 15, 0, -11, 6);
-        mouth = 'smile';
+      case 'eat':
+        oval(lx, cy - 2, 8.5, 12);
+        oval(rx, cy - 2, 8.5, 12);
+        mouth = 'eat';
         break;
+      case 'error': {
+        // Crossed-out eyes.
+        for (const ex of [lx, rx]) {
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 5.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ex - 9, cy - 8);
+          ctx.lineTo(ex + 9, cy + 8);
+          ctx.moveTo(ex + 9, cy - 8);
+          ctx.lineTo(ex - 9, cy + 8);
+          ctx.stroke();
+        }
+        mouth = 'wave';
+        break;
+      }
       case 'sleep':
         dash(lx, cy + 6, 15, 0, 8, 5.5);
         dash(rx, cy + 6, 15, 0, 8, 5.5);
@@ -649,6 +683,11 @@ export class SlimeScene {
       ctx.beginPath();
       ctx.ellipse(mx, my + 1, 8, 9, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (mouth === 'eat') {
+      const o = this.eatOpen || 0;
+      ctx.beginPath();
+      ctx.ellipse(mx, my + 2, 6 + o * 11, 3 + o * 17, 0, 0, Math.PI * 2);
+      ctx.fill();
     } else if (mouth === 'sleep') {
       const r = 3.5 + (0.5 + 0.5 * Math.sin(t * 1.25)) * 2;
       ctx.beginPath();
@@ -666,12 +705,40 @@ export class SlimeScene {
       ctx.fill();
     }
 
+    // Reading glasses while working in Ask mode.
+    if (this.state === 'thinking' && this.mode === 'ask') {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.5;
+      for (const ex of [lx, rx]) {
+        ctx.beginPath();
+        ctx.arc(ex, cy, 25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(lx + 25, cy - 2);
+      ctx.lineTo(rx - 25, cy - 2);
+      ctx.stroke();
+    }
+
     this.faceTexture.needsUpdate = true;
   }
 
   // -------------------------------------------------------------------------
   // Public API
   // -------------------------------------------------------------------------
+  // Ask = glasses while working, Edit = hard hat while working.
+  setMode(mode) {
+    this.mode = mode === 'ask' ? 'ask' : 'edit';
+  }
+
+  // Swallow a file: mouth opens, gulp, the body bulges for a moment.
+  eat() {
+    this._poke();
+    this.eatT = 0;
+    this.eatGulped = false;
+    this.emitParticles('file', 1);
+  }
+
   setSpeaking(speaking) {
     this.isSpeaking = Boolean(speaking);
   }
@@ -702,13 +769,12 @@ export class SlimeScene {
   }
 
   _startFidget() {
-    const pool = ['wiggle', 'hop', 'stretch', 'bubbles'];
+    const pool = ['stretch', 'bubbles', 'bubbles'];
     if (this.cursorStill > 2.5) pool.push('look', 'look');
     if (this.idleFor > 20) pool.push('yawn', 'yawn');
     const type = pool[Math.floor(Math.random() * pool.length)];
-    const dur = { look: 2.6, wiggle: 0.9, hop: 0.95, stretch: 1.6, yawn: 2.2, bubbles: 0.2 }[type];
+    const dur = { look: 2.6, stretch: 1.6, yawn: 2.2, bubbles: 0.2 }[type];
     this.fidget = { type, age: 0, dur, flag: false };
-    if (type === 'hop') this._bounce(0.2, 1.7);
     if (type === 'bubbles') this.emitParticles('bubbles', 3);
   }
 
@@ -738,6 +804,8 @@ export class SlimeScene {
       this.triggerBounce(0.42, 3.2);
       this.emitParticles(effect || 'exclaim', 5);
       this.runePulse = 1;
+    } else if (newState === 'error') {
+      this.squashVel -= 7;
     } else if (newState === 'confused') {
       this.triggerBounce(0.2, 1.2);
       this.emitParticles(effect || 'question', 1);
@@ -784,13 +852,14 @@ export class SlimeScene {
         vy = 0.2;
         maxAge = 2.4;
         gravity = 0;
-      } else if (type === 'heart') {
-        size = 0.035 * sprite.pixels;
-        x = (Math.random() - 0.5) * 0.8;
-        y = 0.9;
-        vx = (Math.random() - 0.5) * 0.15;
-        vy = 0.35;
-        maxAge = 1.2;
+      } else if (type === 'file') {
+        // A file flying into the mouth.
+        size = 0.05 * sprite.pixels;
+        x = 1.1;
+        y = 1.05;
+        vx = -2.4;
+        vy = -1.55;
+        maxAge = 0.46;
         gravity = 0;
       } else if (isSign) {
         size = 0.05 * sprite.pixels;
@@ -837,11 +906,27 @@ export class SlimeScene {
 
     if (this.stateTimer > 0) {
       this.stateTimer -= dt;
-      if (this.stateTimer <= 0 && !['dragging', 'thinking'].includes(this.state)) this.state = 'idle';
+      if (this.stateTimer <= 0 && !['dragging', 'thinking'].includes(this.state)) {
+        // Pulling itself back together after a failure.
+        if (this.state === 'error') this._bounce(0.3, 1.4);
+        this.state = 'idle';
+      }
     }
 
     // Idle life -------------------------------------------------------------
-    const idleish = this.state === 'idle' && !this.isSpeaking;
+    let eatOpen = 0;
+    if (this.eatT >= 0) {
+      this.eatT += dt;
+      const e = this.eatT;
+      eatOpen = e < 0.45 ? Math.min(1, e / 0.3) : Math.max(0, 1 - (e - 0.45) / 0.28);
+      if (e >= 0.45 && !this.eatGulped) {
+        this.eatGulped = true;
+        this.squashVel += 2.6;
+      }
+      if (e > 1.4) this.eatT = -1;
+    }
+    this.eatOpen = eatOpen;
+    const idleish = this.state === 'idle' && !this.isSpeaking && this.eatT < 0;
     this.cursorStill += dt;
     if (idleish) {
       this.idleFor += dt;
@@ -856,23 +941,7 @@ export class SlimeScene {
       this.fidget = null;
     }
 
-    // Petting: the cursor resting on the body.
-    const lt = this.lookTarget;
-    const overBody = (lt.x / 0.26) ** 2 + (lt.y / 0.25) ** 2 < 1;
-    this.petTime = idleish && overBody ? this.petTime + dt : 0;
-    const wasPetting = this.petting;
-    this.petting = this.petTime > 0.35 && !this.sleeping;
-    if (this.petting) {
-      this.idleFor = 0;
-      this.fidget = null;
-      this.petAccum += dt;
-      if (!wasPetting || this.petAccum > 0.8) {
-        this.petAccum = 0;
-        this.emitParticles('heart', 1);
-      }
-    }
-
-    if (idleish && !this.sleeping && !this.petting) {
+    if (idleish && !this.sleeping) {
       if (this.fidget) {
         this.fidget.age += dt;
         if (this.fidget.age >= this.fidget.dur) this.fidget = null;
@@ -886,10 +955,6 @@ export class SlimeScene {
     const fp = fid ? fid.age / fid.dur : 0;
     const env = fid ? Math.sin(Math.PI * Math.min(1, fp)) : 0;
     this.yawnAmt = fid?.type === 'yawn' ? env : Math.max(0, this.yawnAmt - dt * 4);
-    if (fid?.type === 'hop' && !fid.flag && fid.age > 0.42) {
-      fid.flag = true;
-      this._bounce(0.16, 1.3);
-    }
 
     // Colours ---------------------------------------------------------------
     const p = this._targetPalette();
@@ -936,15 +1001,16 @@ export class SlimeScene {
       const a = high ? 0.075 : this.effort === 'medium' ? 0.05 : 0.03;
       rest = 1.0 + Math.sin(t * f) * a;
     } else if (this.state === 'excited') rest = 1.0 + Math.sin(t * 11) * 0.07;
+    else if (this.state === 'error') rest = 0.58 + Math.sin(t * 3) * 0.012;
+    else if (this.eatT >= 0) rest = this.eatT < 0.45 ? 1.0 : 1.0 + 0.14 * Math.max(0, 1 - (this.eatT - 0.45) / 0.9);
     else if (this.sleeping) rest = 1.0 + Math.sin(t * 1.25) * 0.055 - 0.03;
-    else if (this.petting) rest += Math.sin(t * 6) * 0.025;
     else if (fid?.type === 'stretch') rest = 1.0 + env * 0.13;
     else if (fid?.type === 'yawn') rest = 1.0 + env * 0.06;
 
     this.squashVel += (rest - this.squashY) * 140 * dt;
     this.squashVel *= Math.exp(-10.5 * dt);
     this.squashY += this.squashVel * dt;
-    const sy = THREE.MathUtils.clamp(this.squashY, 0.72, 1.2);
+    const sy = THREE.MathUtils.clamp(this.squashY, this.state === 'error' ? 0.42 : 0.72, 1.2);
     const sxz = 1 / Math.sqrt(sy);
 
     if (this.hopY > 0 || this.hopVel !== 0) {
@@ -959,6 +1025,13 @@ export class SlimeScene {
     if (this.state === 'excited' && this.hopY === 0 && Math.sin(t * 7) > 0.88) this.hopVel = 2.2;
 
     this.slimeRoot.scale.set(sxz, sy, sxz);
+
+    // Props worn while working.
+    const hatTarget = this.state === 'thinking' && this.mode === 'edit' ? 1 : 0;
+    this.hatAmt += (hatTarget - this.hatAmt) * Math.min(1, dt * 9);
+    this.hat.visible = this.hatAmt > 0.03;
+    // Counter the body's squash so the hat keeps its own shape.
+    this.hat.scale.set(this.hatAmt / sxz, this.hatAmt / sy, this.hatAmt / sxz);
 
     // Shake while thinking hard ---------------------------------------------
     let shakeX = 0;
@@ -1008,8 +1081,6 @@ export class SlimeScene {
 
     let idleTilt = 0;
     if (this.sleeping) idleTilt = 0.05 + Math.sin(t * 0.5) * 0.03;
-    else if (this.petting) idleTilt = Math.sin(t * 4) * 0.06;
-    else if (fid?.type === 'wiggle') idleTilt = Math.sin(fid.age * 16) * 0.11 * env;
 
     const confusedTilt = this.state === 'confused' ? 0.14 + Math.sin(t * 3.2) * 0.04 : 0;
     this.slimeRoot.rotation.y = this.lookCurrent.x * 0.3;

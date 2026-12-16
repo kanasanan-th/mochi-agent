@@ -158,6 +158,12 @@
 
       <div id="slime-zone" class="slime-zone" title="Click to open chat, drag to move">
         <div id="speech-toast" class="bubble assistant toast hidden"></div>
+        <div id="work-pill" class="work-pill hidden" role="status">
+          <span class="wp-dot"></span><span id="wp-text">Working</span><span id="wp-jobs" class="wp-jobs"></span>
+          <button id="wp-stop" class="btn mini danger" type="button" title="Stop running jobs"><span data-icon="stop" data-size="12"></span>Stop</button>
+        </div>
+        <div id="minis" class="minis" aria-label="Running jobs"></div>
+        <span id="slime-badge" class="slime-badge hidden" title="New replies"></span>
         <canvas id="slime-canvas" width="200" height="200"></canvas>
       </div>
     </div>
