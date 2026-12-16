@@ -469,32 +469,69 @@ function renderJobs() {
     return;
   }
 
-  for (const j of jobs) {
+  const mmss = (ms) => {
+    const t = Math.max(0, Math.round(ms / 1000));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  };
+  const modeTag = (j) => (j.mode ? `<span class="mode-tag ${j.mode === 'ask' ? 'ask' : 'edit'}">${j.mode === 'ask' ? 'Ask' : 'Edit'}</span>` : '');
+
+  const finished = jobs.filter((j) => j.status !== 'running');
+
+  for (const j of running) {
+    const where = j.projectPath ? `${folderName(j.projectPath)}${j.scope ? ' / ' + j.scope : ''}` : 'no project';
     const card = document.createElement('div');
-    card.className = `job-card ${j.status}`;
-    const secs = j.endedAt ? ((j.endedAt - j.startedAt) / 1000).toFixed(1) : ((Date.now() - j.startedAt) / 1000).toFixed(0);
-    const where = j.projectPath ? `${folderName(j.projectPath)}${j.scope ? '/' + j.scope : ''}` : 'no project';
-    const label = { running: 'running', done: 'done', error: 'failed', cancelled: 'stopped' }[j.status] || j.status;
-
+    card.className = 'job-card running';
     card.innerHTML = `
-      <div class="job-info">
-        <div class="job-title">#${j.id} ${esc(j.title)}</div>
-        <div class="job-sub">${esc(j.provider)} · ${esc(j.model)} · ${esc(j.effort)} · ${esc(where)} · ${secs}s</div>
+      <div class="job-top">
+        <div class="job-info">
+          <div class="job-title">${esc(j.title)}</div>
+          <div class="job-sub">${esc(j.provider)} · ${esc(j.model)} · ${esc(j.effort)} ${modeTag(j)} · ${esc(where)}</div>
+        </div>
       </div>
-      <span class="job-status ${j.status}">${label}</span>
+      <div class="bar"><div class="bar-fill"></div></div>
+      <div class="job-step"><span class="mono">${esc(j.lastLog || '')}</span><span>${mmss(Date.now() - j.startedAt)}</span></div>
     `;
-
-    if (j.status === 'running') {
-      const stop = document.createElement('button');
-      stop.type = 'button';
-      stop.className = 'btn mini danger';
-      stop.title = 'Stop this job';
-      stop.innerHTML = iconSvg('stop', 10);
-      stop.addEventListener('click', () => api.cancelJob(j.id));
-      card.appendChild(stop);
-    }
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'btn mini danger';
+    stop.title = 'Stop this job';
+    stop.innerHTML = `${iconSvg('stop', 12)}Stop`;
+    stop.addEventListener('click', () => api.cancelJob(j.id));
+    card.querySelector('.job-top').appendChild(stop);
     els.jobsList.appendChild(card);
   }
+
+  if (finished.length && running.length) {
+    const h = document.createElement('div');
+    h.className = 'list-label';
+    h.textContent = 'Earlier';
+    els.jobsList.appendChild(h);
+  }
+
+  for (const j of finished) {
+    const row = document.createElement('div');
+    row.className = `job-row ${j.status}`;
+    const secs = j.endedAt ? Math.round((j.endedAt - j.startedAt) / 1000) : 0;
+    const dur = secs >= 60 ? mmss(secs * 1000) : `${secs}s`;
+    const meta =
+      j.status === 'error'
+        ? `failed · ${dur}`
+        : j.status === 'cancelled'
+        ? `stopped · ${dur}`
+        : `${dur}${j.filesChanged ? ` · ${j.filesChanged} file${j.filesChanged === 1 ? '' : 's'}` : ''}`;
+    row.innerHTML = `<span class="job-dot ${j.status}"></span><span class="job-title">${esc(j.title)}</span><span class="job-meta">${esc(meta)}</span>`;
+    const target = j.sessionId && sessions.find((s) => s.id === j.sessionId);
+    if (target) {
+      row.classList.add('link');
+      row.title = 'Open this chat';
+      row.addEventListener('click', async () => {
+        soundEngine.playTypePop();
+        await openSession(j.sessionId);
+      });
+    }
+    els.jobsList.appendChild(row);
+  }
+  if (activeTab === 'history') renderSessions();
 }
 
 function logRow(entry) {
@@ -551,6 +588,8 @@ setInterval(() => {
 // ---------------------------------------------------------------------------
 // History
 // ---------------------------------------------------------------------------
+let chatQuery = '';
+
 function renderSessions() {
   els.sessionsList.innerHTML = '';
   if (!sessions.length) {
@@ -558,55 +597,90 @@ function renderSessions() {
     return;
   }
 
-  for (const s of sessions) {
-    const card = document.createElement('div');
-    card.className = `session-card${s.id === settings.active_session_id ? ' active' : ''}`;
-    const where = s.project_path ? folderName(s.project_path) : 'no project';
-    card.innerHTML = `
-      <div class="session-info">
-        <div class="session-title">${esc(s.title || 'Chat')}</div>
-        <div class="session-meta">${esc(where)} · ${s.message_count || 0} msgs · ${fmtDate(s.updated_at)}</div>
-      </div>
-    `;
+  const q = chatQuery.trim().toLowerCase();
+  const shown = sessions.filter(
+    (s) => !q || `${s.title || ''} ${s.project_path ? folderName(s.project_path) : 'no project'}`.toLowerCase().includes(q)
+  );
+  if (!shown.length) {
+    els.sessionsList.innerHTML = '<div class="empty-state">No chats match your search.</div>';
+    return;
+  }
 
-    card.addEventListener('click', async () => {
-      soundEngine.playTypePop();
-      await openSession(s.id);
-    });
+  // Chats are listed newest first; a project's group sits where its newest chat is.
+  const groups = new Map();
+  for (const s of shown) {
+    const key = s.project_path || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
 
-    // Two-step delete: the first click arms the button, the second deletes.
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'session-del';
-    del.title = 'Delete this chat';
-    del.innerHTML = iconSvg('trash', 13);
-    let armTimer = null;
-    del.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      soundEngine.playClick();
-      if (!del.classList.contains('armed')) {
-        del.classList.add('armed');
-        del.textContent = 'Delete?';
-        del.title = 'Click again to delete this chat for good';
-        armTimer = setTimeout(() => {
-          del.classList.remove('armed');
-          del.innerHTML = iconSvg('trash', 13);
-          del.title = 'Delete this chat';
-        }, 3000);
-        return;
-      }
-      clearTimeout(armTimer);
-      const res = await api.deleteSession(s.id);
-      sessions = res.sessions || [];
-      settings.active_session_id = res.activeSessionId;
-      renderMessages(res.messages || []);
-      renderSessions();
-    });
+  for (const [project, list] of groups) {
+    const head = document.createElement('div');
+    head.className = 'group-head';
+    head.innerHTML = project ? `${iconSvg('folder', 13)}<span>${esc(folderName(project))}</span>` : '<span>No project</span>';
+    head.title = project || '';
+    els.sessionsList.appendChild(head);
 
-    card.appendChild(del);
-    els.sessionsList.appendChild(card);
+    for (const s of list) {
+      const card = document.createElement('div');
+      card.className = `session-card${s.id === settings.active_session_id ? ' active' : ''}`;
+      const isRunning = jobs.some((j) => j.sessionId === s.id && j.status === 'running');
+      const bits = [`${s.message_count || 0} message${s.message_count === 1 ? '' : 's'}`];
+      if (s.files_changed) bits.push(`${s.files_changed} file${s.files_changed === 1 ? '' : 's'} changed`);
+      bits.push(fmtDate(s.updated_at));
+      card.innerHTML = `
+        <div class="session-info">
+          <div class="session-title">${esc(s.title || 'Chat')}</div>
+          <div class="session-meta">${esc(bits.join(' · '))}</div>
+        </div>
+        ${isRunning ? '<span class="run-tag"><i></i>running</span>' : ''}
+      `;
+
+      card.addEventListener('click', async () => {
+        soundEngine.playTypePop();
+        await openSession(s.id);
+      });
+
+      // Two-step delete: the first click arms the button, the second deletes.
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'session-del';
+      del.title = 'Delete this chat';
+      del.setAttribute('aria-label', `Delete chat ${s.title || ''}`);
+      del.innerHTML = iconSvg('trash', 14);
+      let armTimer = null;
+      del.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        soundEngine.playClick();
+        if (!del.classList.contains('armed')) {
+          del.classList.add('armed');
+          del.textContent = 'Delete?';
+          del.title = 'Click again to delete this chat for good';
+          armTimer = setTimeout(() => {
+            del.classList.remove('armed');
+            del.innerHTML = iconSvg('trash', 14);
+            del.title = 'Delete this chat';
+          }, 3000);
+          return;
+        }
+        clearTimeout(armTimer);
+        const res = await api.deleteSession(s.id);
+        sessions = res.sessions || [];
+        settings.active_session_id = res.activeSessionId;
+        renderMessages(res.messages || []);
+        renderSessions();
+      });
+
+      card.appendChild(del);
+      els.sessionsList.appendChild(card);
+    }
   }
 }
+
+$('chat-search').addEventListener('input', (e) => {
+  chatQuery = e.target.value;
+  renderSessions();
+});
 
 // Opens a saved chat and brings back the project, CLI and model it used, so
 // the agent keeps working in the same folder the chat is about.

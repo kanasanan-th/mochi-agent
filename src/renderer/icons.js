@@ -27,6 +27,7 @@ const ICONS = {
   edit: `<path d="M3 13l1.2-3.6L10.5 3.2l2.3 2.3-6.3 6.3z"/>`,
   eye: `<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>`,
   check: `<path d="M3.5 8.5l3 3 6-7"/>`,
+  search: `<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>`,
   file: `<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>`
 };
 

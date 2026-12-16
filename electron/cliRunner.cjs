@@ -70,6 +70,9 @@ function getJobsSnapshot() {
     effort: j.effort,
     projectPath: j.projectPath,
     scope: j.scope,
+    mode: j.mode,
+    sessionId: j.sessionId,
+    filesChanged: j.filesChanged,
     status: j.status,
     startedAt: j.startedAt,
     endedAt: j.endedAt,
@@ -1017,6 +1020,8 @@ async function askAI({
   mode = 'edit',
   attachments = [],
   mcpOff = [],
+  sessionId = null,
+  title = null,
   onLog,
   onJobsChange
 }) {
@@ -1024,12 +1029,15 @@ async function askAI({
   const jobId = nextJobSeq++;
   const job = {
     id: jobId,
-    title: clip(text, 40),
+    title: clip(title || text, 40),
     provider,
     model: model || 'default',
     effort,
     projectPath: workspace.root,
     scope: workspace.scope,
+    mode,
+    sessionId,
+    filesChanged: 0,
     status: 'running',
     startedAt: Date.now(),
     endedAt: null,
@@ -1114,6 +1122,7 @@ async function askAI({
 
     const parsed = parseSlimeJson(raw);
     parsed.changes = await collectChanges();
+    job.filesChanged = parsed.changes?.total || 0;
     job.status = 'done';
     job.endedAt = Date.now();
     emit({
@@ -1131,6 +1140,7 @@ async function askAI({
     }
     // A failed or stopped job may still have changed files.
     err.changes = await collectChanges();
+    job.filesChanged = err.changes?.total || 0;
     throw err;
   }
 }

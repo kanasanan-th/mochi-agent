@@ -26,6 +26,7 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
       </div>
       <button type="button" class="btn mini danger diff-undo">Undo</button>
     </div>
+    <div class="diff-tabs" role="tablist" aria-label="Changed files"></div>
     <div class="diff-body"></div>
     <div class="diff-foot">
       <span class="diff-count"></span>
@@ -37,6 +38,7 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
   const vBody = view.querySelector('.diff-body');
   const vUndo = view.querySelector('.diff-undo');
   const vSub = view.querySelector('.diff-sub');
+  const vTabs = view.querySelector('.diff-tabs');
   const vCount = view.querySelector('.diff-count');
   const vPrev = view.querySelector('.diff-prev');
   const vNext = view.querySelector('.diff-next');
@@ -67,23 +69,60 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
   function renderDiff(text) {
     vBody.innerHTML = '';
     const lines = String(text || '').split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
     // Skip git's header lines (diff --git, index, ---, +++).
-    let start = lines.findIndex((l) => l.startsWith('@@'));
-    if (start === -1) start = lines.length;
-    if (start === lines.length) {
+    const start = lines.findIndex((l) => l.startsWith('@@'));
+    if (start === -1) {
       vBody.innerHTML = '<div class="diff-line meta">No text differences to show (binary or whitespace-only file).</div>';
       return;
     }
     const frag = document.createDocumentFragment();
+    let oldNo = 0;
+    let newNo = 0;
+    const row = (kind, a, b, mark, body) => {
+      const el = document.createElement('div');
+      el.className = `diff-line ${kind}`;
+      el.innerHTML = `<span class="n">${a}</span><span class="n">${b}</span><span class="mk">${mark}</span><span class="t"></span>`;
+      el.querySelector('.t').textContent = body || ' ';
+      frag.appendChild(el);
+    };
     for (const line of lines.slice(start)) {
-      if (line === '\\ No newline at end of file') continue;
-      const row = document.createElement('div');
-      const kind = line.startsWith('@@') ? 'hunk' : line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : 'ctx';
-      row.className = `diff-line ${kind}`;
-      row.textContent = line || ' ';
-      frag.appendChild(row);
+      if (line.startsWith('\\')) continue; // "\ No newline at end of file"
+      if (line.startsWith('@@')) {
+        const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+        oldNo = m ? Number(m[1]) : 0;
+        newNo = m ? Number(m[2]) : 0;
+        const h = document.createElement('div');
+        h.className = 'diff-line hunk';
+        h.textContent = line;
+        frag.appendChild(h);
+      } else if (line[0] === '+') {
+        row('add', '', newNo++, '+', line.slice(1));
+      } else if (line[0] === '-') {
+        row('del', oldNo++, '', '−', line.slice(1));
+      } else {
+        row('ctx', oldNo++, newNo++, '', line.slice(1));
+      }
     }
     vBody.appendChild(frag);
+  }
+
+  // One tab per changed file; the active one is kept in view.
+  function renderTabs(msg, active, refresh) {
+    vTabs.innerHTML = '';
+    for (const f of msg.changes.files) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(f === active));
+      tab.className = `diff-tab ${f.status}${f.reverted ? ' reverted' : ''}`;
+      tab.title = f.path;
+      const base = f.path.split('/').pop();
+      tab.innerHTML = `<span class="ch-mark">${STATUS_MARK[f.status] || 'M'}</span><span class="tn">${esc(base)}</span>`;
+      tab.addEventListener('click', () => openDiff(msg, f, refresh));
+      vTabs.appendChild(tab);
+    }
+    vTabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   async function openDiff(msg, file, refresh) {
@@ -94,7 +133,11 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
     vPath.title = file.path;
     vSub.innerHTML =
       `${esc(file.status)}` + (file.added == null && file.removed == null ? '' : ` · <span class="ch-add">+${file.added ?? 0}</span> <span class="ch-del">−${file.removed ?? 0}</span>`);
-    vCount.textContent = `${idx + 1} of ${files.length}`;
+    const live = files.filter((f) => !f.reverted);
+    const plus = live.reduce((n, f) => n + (f.added || 0), 0);
+    const minus = live.reduce((n, f) => n + (f.removed || 0), 0);
+    vCount.innerHTML = `${idx + 1} of ${files.length} · <span class="ch-add">+${plus}</span> <span class="ch-del">−${minus}</span>`;
+    renderTabs(msg, file, refresh);
     vPrev.disabled = idx <= 0;
     vNext.disabled = idx >= files.length - 1;
     syncUndoButton(vUndo, msg, file);

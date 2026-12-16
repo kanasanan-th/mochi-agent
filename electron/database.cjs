@@ -206,6 +206,22 @@ class SlimeDatabase {
       rows.push(stmt.getAsObject());
     }
     stmt.free();
+
+    // Files an agent changed in each chat (files already undone do not count).
+    const changed = this.db.prepare('SELECT changes FROM messages WHERE session_id = ? AND changes IS NOT NULL');
+    for (const row of rows) {
+      let files = 0;
+      changed.bind([row.id]);
+      while (changed.step()) {
+        try {
+          const c = JSON.parse(changed.getAsObject().changes);
+          files += (c?.files || []).filter((f) => !f.reverted).length;
+        } catch {}
+      }
+      changed.reset();
+      row.files_changed = files;
+    }
+    changed.free();
     return rows;
   }
 

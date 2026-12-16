@@ -455,6 +455,8 @@ function registerIpc() {
           projectPath,
           scopePath,
           text: expanded.text,
+          sessionId,
+          title: cleanText,
           mcpOff: Array.isArray(mcpOff) ? mcpOff.filter((n) => typeof n === 'string').slice(0, 50) : [],
           history: historyBefore,
           providerInfo,
