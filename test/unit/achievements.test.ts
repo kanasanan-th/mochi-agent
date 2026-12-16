@@ -1,7 +1,7 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const prog = require('../../src/main/services/progression.service.ts');
-const ach = require('../../src/main/services/achievements.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as prog from '../../src/main/services/progression.service';
+import * as ach from '../../src/main/services/achievements.service';
 
 const DAY = 86_400_000;
 const T0 = new Date('2026-03-10T14:00:00').getTime();
@@ -23,30 +23,31 @@ test('[happy] a fresh state has nothing unlocked and the list reports progress',
   assert.equal(ui.achievementsUnlocked, 0);
   assert.equal(ui.achievementsTotal, ach.ACHIEVEMENTS.length);
   const first = ui.achievementList.find((a) => a.id === 'first_words');
+  assert.ok(first);
   assert.deepEqual([first.value, first.target, first.unlockedAt], [0, 1, 0]);
 });
 
 test('[happy] the first finished task unlocks "first words" and gives bonus XP', () => {
   const r = prog.recordTaskResult(null, { mode: 'ask', now: T0 });
   assert.deepEqual(
-    r.achievements.map((a) => a.id),
+    r.achievements?.map((a) => a.id),
     ['first_words']
   );
   assert.equal(r.achievementXp, 10);
   assert.ok(r.ui.totalXp >= r.xpGain + 10);
-  assert.equal(r.ui.achievementList.find((a) => a.id === 'first_words').unlockedAt, T0);
+  assert.equal(r.ui.achievementList.find((a) => a.id === 'first_words')!.unlockedAt, T0);
 });
 
 test('[happy] achievements are awarded once', () => {
   const a = prog.recordTaskResult(null, { mode: 'ask', now: T0 });
   const b = prog.recordTaskResult(a.state, { mode: 'ask', now: T0 + 1000 });
-  assert.equal(b.achievements.length, 0);
-  assert.equal(b.ui.achievementList.find((x) => x.id === 'first_words').unlockedAt, T0);
+  assert.equal(b.achievements?.length, 0);
+  assert.equal(b.ui.achievementList.find((x) => x.id === 'first_words')!.unlockedAt, T0);
 });
 
 test('[happy] edit tasks and file counts unlock the editing achievements', () => {
   const r = prog.recordTaskResult(null, { mode: 'edit', filesChanged: 50, now: T0 });
-  const ids = r.achievements.map((a) => a.id);
+  const ids = (r.achievements ?? []).map((a) => a.id);
   assert.ok(ids.includes('first_edit') && ids.includes('files_50'));
 });
 
@@ -103,6 +104,7 @@ test('[happy] using many skills unlocks the arsenal ladder and cast counts', () 
 test('[happy] secret achievements stay hidden until earned', () => {
   const ui = prog.snapshotForUI(null, T0);
   const gourmet = ui.achievementList.find((a) => a.id === 'gourmet');
+  assert.ok(gourmet);
   assert.equal(gourmet.name, '???');
   const r = prog.recordEvents(
     null,
@@ -110,7 +112,7 @@ test('[happy] secret achievements stay hidden until earned', () => {
     T0
   );
   assert.ok(r.achievements.some((a) => a.id === 'gourmet'));
-  assert.equal(r.ui.achievementList.find((a) => a.id === 'gourmet').name, 'นักชิมตัวยง');
+  assert.equal(r.ui.achievementList.find((a) => a.id === 'gourmet')!.name, 'นักชิมตัวยง');
 });
 
 test('[happy] practice and followed suggestions are counted', () => {
@@ -120,9 +122,10 @@ test('[happy] practice and followed suggestions are counted', () => {
 });
 
 test('[edge] streak achievements use the best streak and survive a break', () => {
-  let s = null;
+  let s: ReturnType<typeof prog.recordTaskResult> | null = null;
   for (let i = 0; i < 3; i++) s = prog.recordTaskResult(s?.state ?? null, { mode: 'ask', now: T0 + i * DAY });
-  assert.ok(s.ui.achievementList.find((a) => a.id === 'streak_3').unlockedAt);
+  assert.ok(s);
+  assert.ok(s.ui.achievementList.find((a) => a.id === 'streak_3')!.unlockedAt);
   s = prog.recordTaskResult(s.state, { mode: 'ask', now: T0 + 10 * DAY }); // streak resets
   assert.equal(s.ui.streak, 1);
   assert.equal(s.state.maxStreak, 3);
@@ -132,18 +135,20 @@ test('[happy] a comeback after a failed task is rewarded', () => {
   const fail = prog.recordTaskResult(null, { mode: 'ask', success: false, now: T0 });
   assert.equal(fail.achievements, undefined);
   const ok = prog.recordTaskResult(fail.state, { mode: 'ask', now: T0 + 1000 });
-  assert.ok(ok.achievements.some((a) => a.id === 'comeback'));
+  assert.ok(ok.achievements?.some((a) => a.id === 'comeback'));
 });
 
 test('[happy] late-night and early-morning work are tracked for the secret achievements', () => {
-  let s = null;
+  let s: ReturnType<typeof prog.recordTaskResult> | null = null;
   for (let i = 0; i < 5; i++)
     s = prog.recordTaskResult(s?.state ?? null, { mode: 'ask', now: new Date(`2026-03-1${i}T02:30:00`).getTime() });
-  assert.ok(s.ui.achievementList.find((a) => a.id === 'night_owl').unlockedAt);
-  let e = null;
+  assert.ok(s);
+  assert.ok(s.ui.achievementList.find((a) => a.id === 'night_owl')!.unlockedAt);
+  let e: ReturnType<typeof prog.recordTaskResult> | null = null;
   for (let i = 0; i < 5; i++)
     e = prog.recordTaskResult(e?.state ?? null, { mode: 'ask', now: new Date(`2026-03-1${i}T06:15:00`).getTime() });
-  assert.ok(e.ui.achievementList.find((a) => a.id === 'early_bird').unlockedAt);
+  assert.ok(e);
+  assert.ok(e.ui.achievementList.find((a) => a.id === 'early_bird')!.unlockedAt);
 });
 
 test('[happy] achievement XP can level the slime up and chain into level achievements', () => {

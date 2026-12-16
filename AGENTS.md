@@ -16,7 +16,7 @@
 - Renderer: Vite 6, TypeScript strict (ES modules, ไม่มี framework), three.js 0.172 สำหรับ 3D
 - ข้อมูล: sql.js (SQLite ในหน่วยความจำ บันทึกลงไฟล์), snapshot ผ่าน git object store แยก
 - แสดงผลข้อความ: `marked` + `DOMPurify`
-- เครื่องมือ: TypeScript (`tsc --noEmit` เป็น gate), typescript-eslint, tsx (รันเทส), esbuild, ESLint 9, Prettier 3, `node:test`, electron-builder
+- เครื่องมือ: TypeScript (`tsc --noEmit` เป็น gate), typescript-eslint, tsx (รันเทส `.test.ts`), esbuild, ESLint 9, Prettier 3, `node:test`, electron-builder
 - โมเดล 3D: ไฟล์ `.glb` ใน `src/renderer/models/` (ดู `CREDITS.md` เรื่องสัญญาอนุญาต)
 
 ## Commands
@@ -58,7 +58,7 @@ src/
     scene/                three.js: slime3d, monsters3d, slime/ (builders, materials), vfx/ (effects)
     libs/ utils/ types/   markdown, icons, sound, api (slimeAPI) และ type ของหน้าเว็บ
     sandbox.html, sandbox.ts   หน้าเล่นแอนิเมชันสำหรับนักพัฒนา
-test/unit/                เทสทั้งหมด (สะท้อนชื่อโมดูล)
+test/unit/                เทสทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)
 .agents/skills/           skills ของโปรเจกต์ (project-map, plan-build-verify, test-matrix, doc-workflow)
 docs/                     เอกสารเสริมของ ARCHITECTURE.md

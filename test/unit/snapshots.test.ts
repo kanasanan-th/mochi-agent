@@ -1,16 +1,18 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const snapshots = require('../../src/main/services/snapshots.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import type { ChangedFile } from '../../src/main/types/snapshots.types';
+import * as snapshots from '../../src/main/services/snapshots.service';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-snap-'));
 snapshots.init(path.join(tmp, 'data'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let counter = 0;
-function project(files = {}) {
+function project(files: Record<string, string> = {}) {
   const root = path.join(tmp, `proj${++counter}`);
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(root, rel);
@@ -20,13 +22,13 @@ function project(files = {}) {
   fs.mkdirSync(root, { recursive: true });
   return root;
 }
-const read = (root, rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-const write = (root, rel, content) => {
+const read = (root: string, rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
+const write = (root: string, rel: string, content: string) => {
   const full = path.join(root, rel);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, content);
 };
-const byPath = (files) => Object.fromEntries(files.map((f) => [f.path, f]));
+const byPath = (files: ChangedFile[]) => Object.fromEntries(files.map((f) => [f.path, f]));
 
 test('[happy] git is available (the rest of this file needs it)', async () => {
   assert.equal(await snapshots.isAvailable(), true);
@@ -65,7 +67,7 @@ test('[happy] [llm:LLM06] [sec:A01] the project is never touched: no .git folder
 
 test('[happy] works inside a project that is itself a git repository, and leaves it alone', async () => {
   const root = project({ 'a.txt': 'x\n' });
-  require('child_process').execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['init', '-q'], { cwd: root });
   const gitBefore = fs.readdirSync(path.join(root, '.git')).sort();
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'y\n');

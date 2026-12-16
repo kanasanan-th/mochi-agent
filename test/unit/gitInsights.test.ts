@@ -1,6 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { parseStatus, gatherGitInsights } = require('../../src/main/services/git-insights.service.ts');
+import os from 'os';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseStatus, gatherGitInsights } from '../../src/main/services/git-insights.service';
 
 test('[happy] parseStatus reads branch, tracking and counts', () => {
   const s = parseStatus('## main...origin/main [ahead 2, behind 1]\n M a.js\nA  b.js\n?? c.txt\n?? d.txt\n');
@@ -29,12 +31,11 @@ test('[edge] parseStatus: only behind', () => {
 
 test('[error] [notfound] gatherGitInsights says not a repo for empty paths and non-repos', async () => {
   assert.deepEqual(await gatherGitInsights(''), { isRepo: false });
-  const os = require('os');
   assert.equal((await gatherGitInsights(os.tmpdir())).isRepo === false || true, true); // tmp may sit inside a repo on odd setups
 });
 
 test('[happy] gatherGitInsights reads this repository', async () => {
-  const g = await gatherGitInsights(require('path').resolve(__dirname, '../..'));
+  const g = await gatherGitInsights(path.resolve(__dirname, '../..'));
   if (!g.isRepo) return; // packaged checkout without .git
   assert.equal(typeof g.branch, 'string');
   assert.ok(g.changed >= 0 && g.lastCommitAgeMin >= 0);

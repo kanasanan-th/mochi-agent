@@ -1,9 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const runner = require('../../src/main/services/cli-runner.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import type { Attachment, ChatMode, Effort, HistoryMessage, Workspace } from '../../src/main/types/chat.types';
+import * as runner from '../../src/main/services/cli-runner.service';
+const { parseSlimeJson, buildConversationPrompt, formatMemories } = runner;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-runner-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -66,7 +68,7 @@ test('[happy] parseSlimeJson: JSON without a reply key is treated as text, not l
 
 test('[error] parseSlimeJson: empty output asks the user to try again', () => {
   for (const raw of ['', '   \n', null, undefined]) {
-    const r = parse(raw);
+    const r = parse(raw as unknown as string);
     assert.equal(r.emotion, 'confused');
     assert.match(r.reply, /No response/);
   }
@@ -85,7 +87,15 @@ test('[edge] parseSlimeJson: Markdown with braces and newlines inside the reply 
 // The prompt
 // ---------------------------------------------------------------------------
 const ws = { root: 'C:/proj', cwd: 'C:/proj/src', scope: 'src' };
-const prompt = (over = {}) =>
+interface PromptOverrides {
+  text?: string;
+  history?: HistoryMessage[];
+  effort?: Effort;
+  workspace?: Workspace;
+  mode?: ChatMode;
+  attachments?: Attachment[];
+}
+const prompt = (over: PromptOverrides = {}) =>
   runner.buildConversationPrompt(
     over.text ?? 'do it',
     over.history ?? [],
@@ -167,7 +177,7 @@ test('[edge] prompt: a very long list of changed files is shortened', () => {
 // ---------------------------------------------------------------------------
 // Attached files
 // ---------------------------------------------------------------------------
-const file = (name, content) => {
+const file = (name: string, content: string | Buffer) => {
   const p = path.join(tmp, name);
   fs.writeFileSync(p, content);
   return p;
@@ -231,7 +241,7 @@ test('[happy] [llm:LLM01] attachments: prompt-injection text inside a file stays
 // ---------------------------------------------------------------------------
 // npm .cmd wrappers on Windows: run the real program directly, never via cmd.exe
 // ---------------------------------------------------------------------------
-function shim(name, text, extra = {}) {
+function shim(name: string, text: string, extra: Record<string, string> = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'shim-'));
   fs.writeFileSync(path.join(dir, name), text);
   for (const [rel, content] of Object.entries(extra)) {
@@ -256,7 +266,7 @@ test('[happy] npm shim: older style with "%~dp0\\node.exe" before the script sti
     '@IF EXIST "%~dp0\\node.exe" (\r\n  "%~dp0\\node.exe"  "%~dp0\\node_modules\\pkg\\bin\\cli.js" %*\r\n)',
     { 'node_modules/pkg/bin/cli.js': '', 'node.exe': '' }
   );
-  assert.match(runner.parseNpmCmdShim(cmd), /cli\.js$/);
+  assert.match(runner.parseNpmCmdShim(cmd) ?? '', /cli\.js$/);
 });
 
 test('[happy] npm shim: a package that ships a native .exe is run directly', () => {
@@ -265,7 +275,7 @@ test('[happy] npm shim: a package that ships a native .exe is run directly', () 
     '@ECHO off\r\nSETLOCAL\r\n"%dp0%\\node_modules\\@vendor\\cli\\bin\\tool.exe"   %*\r\n',
     { 'node_modules/@vendor/cli/bin/tool.exe': '' }
   );
-  assert.match(runner.parseNpmCmdShim(cmd), /tool\.exe$/);
+  assert.match(runner.parseNpmCmdShim(cmd) ?? '', /tool\.exe$/);
 });
 
 test('[happy] npm shim: node.exe itself is never mistaken for the program', () => {
@@ -328,20 +338,26 @@ test('[edge] agy: colour codes and junk lines are ignored', () => {
 });
 
 test('[edge] [llm:LLM04] memory: parsed from the reply, capped, and placed in the prompt as data', () => {
-  const {
-    parseSlimeJson,
-    buildConversationPrompt,
-    formatMemories
-  } = require('../../src/main/services/cli-runner.service.ts');
   const out = parseSlimeJson(
     JSON.stringify({ reply: 'ok', emotion: 'happy', effect: 'none', remember: ['a fact', 7, '', 'b', 'c', 'd'] })
   );
   assert.deepEqual(out.remember, ['a fact', 'b', 'c']);
   assert.deepEqual(parseSlimeJson('{"reply":"hi"}').remember, []);
   assert.equal(formatMemories([]), '');
-  const prompt = buildConversationPrompt('hello', [], 'medium', { root: null }, 'ask', [], [{ text: 'Prefers tabs' }]);
+  const prompt = buildConversationPrompt(
+    'hello',
+    [],
+    'medium',
+    { root: null } as Workspace,
+    'ask',
+    [],
+    [{ text: 'Prefers tabs' }]
+  );
   assert.match(prompt, /THINGS YOU REMEMBER[\s\S]*- Prefers tabs/);
-  assert.doesNotMatch(buildConversationPrompt('hello', [], 'medium', { root: null }, 'ask', []), /THINGS YOU REMEMBER/);
+  assert.doesNotMatch(
+    buildConversationPrompt('hello', [], 'medium', { root: null } as Workspace, 'ask', []),
+    /THINGS YOU REMEMBER/
+  );
 });
 
 test('[perf] parseSlimeJson handles a 1 MB reply and prompt building stays fast', () => {

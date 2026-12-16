@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDiff } from '../../src/renderer/logic/diffParse.ts';
+import { parseDiff } from '../../src/renderer/logic/diffParse';
+import type { DiffRow } from '../../src/renderer/types/diff.types';
+
+/* Line rows carry numbers; hunk rows have none. */
+const nums = (r: DiffRow) => (r.type === 'hunk' ? { oldNo: undefined, newNo: undefined } : r);
 
 const SAMPLE = [
   'diff --git a/src/a.txt b/src/a.txt',
@@ -25,7 +29,7 @@ test('[happy] skips git header lines and numbers both sides', () => {
   assert.equal(hasText, true);
   assert.deepEqual(rows[0], { type: 'hunk', text: '@@ -12,4 +12,5 @@ function x() {' });
   assert.deepEqual(
-    rows.slice(1, 6).map((r) => [r.type, r.oldNo, r.newNo, r.text]),
+    rows.slice(1, 6).map((r) => [r.type, nums(r).oldNo, nums(r).newNo, r.text]),
     [
       ['ctx', 12, 12, 'keep one'],
       ['del', 13, '', 'removed'],
@@ -40,7 +44,7 @@ test('[edge] numbering restarts at every hunk header', () => {
   const { rows } = parseDiff(SAMPLE);
   const second = rows.findIndex((r) => r.type === 'hunk' && r.text.startsWith('@@ -40'));
   assert.deepEqual(
-    rows.slice(second + 1).map((r) => [r.type, r.oldNo, r.newNo]),
+    rows.slice(second + 1).map((r) => [r.type, nums(r).oldNo, nums(r).newNo]),
     [
       ['ctx', 40, 41],
       ['del', 41, ''],
@@ -52,7 +56,7 @@ test('[edge] numbering restarts at every hunk header', () => {
 test('[edge] a hunk header without counts still parses', () => {
   const { rows } = parseDiff('@@ -1 +1 @@\n-a\n+b\n');
   assert.deepEqual(
-    rows.slice(1).map((r) => [r.type, r.oldNo, r.newNo]),
+    rows.slice(1).map((r) => [r.type, nums(r).oldNo, nums(r).newNo]),
     [
       ['del', 1, ''],
       ['add', '', 1]
@@ -69,7 +73,7 @@ test('[edge] drops the "no newline" marker and the trailing empty element', () =
 test('[edge] an empty context line (a lone space) is kept as a numbered row', () => {
   const { rows } = parseDiff('@@ -5,3 +5,3 @@\n a\n \n-b\n+c\n');
   assert.deepEqual(
-    rows.slice(1, 3).map((r) => [r.oldNo, r.newNo, r.text]),
+    rows.slice(1, 3).map((r) => [nums(r).oldNo, nums(r).newNo, r.text]),
     [
       [5, 5, 'a'],
       [6, 6, '']

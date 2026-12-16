@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=c4045dd dirty=true files=239 generated=2026-12-16T16:06:50.222Z -->
+<!-- project-map: head=d8b88bc dirty=true files=241 generated=2026-12-16T16:16:08.717Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (137), Markdown (46), JavaScript (28), HTML (4), CSS (1)
+- Languages: TypeScript (155), Markdown (46), JavaScript (11), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, ESLint, Prettier
 
 ## Commands
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 18 test file(s) in test
+- 20 test file(s) in test, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -49,9 +49,9 @@ src/ (157, ts/md/glb)
     types/ (9, ts)
     repositories/ (6, ts)
     libs/ (3, ts)
+    preload/ (1, ts)
     utils/ (1, ts)
     validation/ (1, ts)
-    preload/ (1, ts)
   shared/ (1, ts)
     types/ (1, ts)
 .agents/ (29, md/txt/mjs)
@@ -60,23 +60,24 @@ src/ (157, ts/md/glb)
     plan-build-verify/ (7, md/txt/html)
     test-matrix/ (7, md/txt/mjs)
     project-map/ (5, md/txt/mjs)
-test/ (18, cjs/mjs)
-  unit/ (17, cjs/mjs)
+test/ (19, ts/mjs)
+  unit/ (18, ts)
+    helpers/ (1, ts)
   live/ (1, mjs)
-scripts/ (4, mjs)
 docs/ (4, md)
+scripts/ (4, mjs)
 .github/ (2, md/yml)
   workflows/ (1, yml)
 .cursor/ (1, mdc)
   rules/ (1, mdc)
-Root files: skills-lock.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, package-lock.json, package.json, vite.config.mjs
+Root files: skills-lock.json, tsconfig.test.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, eslint.config.mjs, package-lock.json, package.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, vite.config.mjs
 
 ## Recently changed (45 days)
-- electron/main.cjs (13)
-- src/renderer/main.js (12)
+- electron/main.cjs (14)
+- src/renderer/main.js (13)
+- src/renderer/index.html (11)
 - README.md (11)
-- src/renderer/index.html (10)
+- electron/cliRunner.cjs (10)
 - src/renderer/styles.css (10)
-- electron/cliRunner.cjs (9)
-- electron/preload.cjs (8)
-- package.json (5)
+- electron/preload.cjs (9)
+- electron/database.cjs (6)

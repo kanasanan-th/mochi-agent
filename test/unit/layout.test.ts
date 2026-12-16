@@ -1,13 +1,14 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { resolveLayout, slimeTopFor } = require('../../src/main/services/layout.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { LayoutInput } from '../../src/main/types/layout.types';
+import { resolveLayout, slimeTopFor } from '../../src/main/services/layout.service';
 
 const base = { height: 740, preferred: 740, minHeight: 500, width: 460, zone: 200 };
 const area = { x: 0, y: 0, width: 1920, height: 1040 };
 
 // What the main process does after a layout decision: the window now has the
 // returned size and orientation.
-const settle = (input) => {
+const settle = (input: LayoutInput) => {
   const r = resolveLayout(input);
   return { r, again: resolveLayout({ ...input, x: r.x, y: r.y, flipped: r.flipped, height: r.height }) };
 };
@@ -172,7 +173,7 @@ test('[happy] width: growing keeps the window centred on the slime', () => {
 });
 
 test('[edge] width: limited by the maximum, the minimum and the screen', () => {
-  const grow = (w, extra = {}) =>
+  const grow = (w: number, extra: Partial<LayoutInput> = {}) =>
     resolveLayout({
       ...base,
       x: 700,

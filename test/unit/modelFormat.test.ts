@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatModelName, formatModelLabel, reconcileSelection } from '../../src/renderer/logic/modelFormat.ts';
+import { formatModelName, formatModelLabel, reconcileSelection } from '../../src/renderer/logic/modelFormat';
 
 test('[edge] formatModelName: defaults and empty values', () => {
   assert.equal(formatModelName('default'), 'Default');
@@ -45,6 +45,7 @@ test('[edge] formatModelName: handles OpenCode vendor/model slashes', () => {
 
 test('[happy] formatModelLabel: keeps clean human labels and formats raw slug labels', () => {
   const provider = {
+    id: 'test',
     models: [
       { id: 'default', label: 'Default' },
       { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },

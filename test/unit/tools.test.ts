@@ -1,18 +1,13 @@
-// tools.cjs reads the user's home folder, so point it at a throw-away one
-// before it is loaded.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const test = require('node:test');
-const assert = require('node:assert/strict');
-
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-home-'));
-process.env.HOME = home;
-process.env.USERPROFILE = home;
-const tools = require('../../src/main/services/tools.service.ts');
+// tools.service reads the user's home folder, so helpers/fake-home (imported first) points it at a throw-away one.
+import { home } from './helpers/fake-home';
+import fs from 'fs';
+import path from 'path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as tools from '../../src/main/services/tools.service';
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
-const put = (rel, content) => {
+const put = (rel: string, content: string) => {
   const full = path.join(home, rel);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, content);
@@ -108,9 +103,9 @@ test('[edge] Claude MCP servers outside any project only show the user ones', ()
 test('[happy] Codex MCP servers come from config.toml tables, honouring enabled = false', () => {
   const { mcp } = tools.listTools('codex', null);
   assert.deepEqual(mcp.map((m) => m.name).sort(), ['dotted.name', 'node_repl', 'parked', 'remote']);
-  assert.equal(mcp.find((m) => m.name === 'parked').configuredOff, true);
-  assert.equal(mcp.find((m) => m.name === 'remote').detail, 'api.example.org');
-  assert.equal(mcp.find((m) => m.name === 'node_repl').detail, 'node_repl');
+  assert.equal(mcp.find((m) => m.name === 'parked')?.configuredOff, true);
+  assert.equal(mcp.find((m) => m.name === 'remote')?.detail, 'api.example.org');
+  assert.equal(mcp.find((m) => m.name === 'node_repl')?.detail, 'node_repl');
 });
 
 test('[edge] other CLIs list no MCP servers and cannot switch them', () => {
@@ -130,6 +125,7 @@ test('[edge] skills: first folder wins, bad names and folders without SKILL.md a
   const names = tools.listTools('claude', null).skills.map((s) => s.name);
   assert.deepEqual(names, ['named-differently', 'review-pr']);
   const review = tools.listTools('claude', null).skills.find((s) => s.name === 'review-pr');
+  assert.ok(review);
   assert.equal(review.description, 'Reviews a pull request for bugs');
 });
 
@@ -149,8 +145,8 @@ test('[edge] commands: nested folders become "folder:name"; Codex prompts are in
 
 test('[happy] a command takes its description from frontmatter, else the first heading', () => {
   const cmds = tools.listTools('claude', null).commands;
-  assert.equal(cmds.find((c) => c.name === 'fix').description, 'Fix an issue');
-  assert.equal(cmds.find((c) => c.name === 'summarise').description, 'Summarise the diff');
+  assert.equal(cmds.find((c) => c.name === 'fix')?.description, 'Fix an issue');
+  assert.equal(cmds.find((c) => c.name === 'summarise')?.description, 'Summarise the diff');
 });
 
 test('[happy] expandSlash: a command fills $ARGUMENTS and drops its frontmatter', () => {

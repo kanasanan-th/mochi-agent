@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {
   PHASES,
   LIMITS,
-  validateAsk,
-  validatePlan,
-  validateCanvas,
+  validateAsk as rawValidateAsk,
+  validatePlan as rawValidatePlan,
+  validateCanvas as rawValidateCanvas,
   parseBlock,
   extractBlocks,
   formatAnswers,
@@ -18,7 +18,19 @@ import {
   advance,
   goTo,
   normalizePlaybookMap
-} from '../../src/renderer/logic/playbook.ts';
+} from '../../src/renderer/logic/playbook';
+import type { AskAnswer, ValidationResult } from '../../src/renderer/types/playbook.types';
+
+/* Tests assert `ok` first, so expose value/error without re-narrowing each access. */
+interface Loose<T> {
+  ok: boolean;
+  value: T;
+  error: string;
+}
+const loose = <T>(r: ValidationResult<T>): Loose<T> => r as unknown as Loose<T>;
+const validateAsk = (o: unknown) => loose(rawValidateAsk(o));
+const validatePlan = (o: unknown) => loose(rawValidatePlan(o));
+const validateCanvas = (o: unknown) => loose(rawValidateCanvas(o));
 
 const ask = (over = {}) => ({
   questions: [
@@ -75,7 +87,7 @@ test('[error] ask: bad shapes are rejected without throwing', () => {
 
 test('[error] parseBlock: invalid JSON, oversize and unknown types', () => {
   assert.equal(parseBlock('mochi-ask', '{bad').ok, false);
-  assert.match(parseBlock('mochi-ask', '{bad').error, /invalid JSON/);
+  assert.match(loose(parseBlock('mochi-ask', '{bad')).error, /invalid JSON/);
   assert.equal(parseBlock('mochi-ask', 'x'.repeat(LIMITS.json + 1)).ok, false);
   assert.equal(parseBlock('mochi-evil', '{}').ok, false);
   assert.equal(parseBlock('mochi-ask', undefined).ok, false);
@@ -119,7 +131,7 @@ test('[edge] canvas: page and total size limits, empty pages dropped', () => {
   });
   assert.equal(r.ok, true);
   assert.ok(r.value.pages[0].html.length <= LIMITS.pageHtml);
-  assert.equal(r.value.pages.at(-1).html, '<b>ok</b>');
+  assert.equal(r.value.pages.at(-1)?.html, '<b>ok</b>');
   const total = validateCanvas({ pages: Array.from({ length: 8 }, () => ({ html: 'x'.repeat(LIMITS.pageHtml) })) });
   assert.ok(total.value.pages.length * LIMITS.pageHtml <= LIMITS.canvasHtml + LIMITS.pageHtml);
   assert.equal(validateCanvas({ pages: [] }).ok, false);
@@ -160,7 +172,7 @@ test('[happy] answers are written back as readable text', () => {
       ]
     })
   ).value;
-  const text = formatAnswers(a, { goal: { values: ['b'], other: 'และอย่างอื่น' }, more: { other: 'ไม่มี' } });
+  const text = formatAnswers(a, { goal: { values: ['b'], other: 'และอย่างอื่น' }, more: { other: 'ไม่มี' } as AskAnswer });
   assert.match(text, /เป้าหมาย\? → B, และอย่างอื่น/);
   assert.match(text, /อื่นๆ → ไม่มี/);
   assert.match(formatAnswers(a, {}), /\(ไม่ตอบ\)/);
@@ -169,8 +181,8 @@ test('[happy] answers are written back as readable text', () => {
 test('[error] required questions are reported when unanswered', () => {
   const a = validateAsk(ask()).value;
   assert.equal(missingRequired(a, {}).length, 1);
-  assert.equal(missingRequired(a, { goal: { values: ['a'] } }).length, 0);
-  assert.equal(missingRequired(a, { goal: { other: 'custom' } }).length, 0);
+  assert.equal(missingRequired(a, { goal: { values: ['a'] } as AskAnswer }).length, 0);
+  assert.equal(missingRequired(a, { goal: { other: 'custom' } as AskAnswer }).length, 0);
 });
 
 test('[happy] plan and canvas decisions become messages', () => {

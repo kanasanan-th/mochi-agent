@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 // Flat config. Three kinds of source live here:
 //   renderer (browser, ES modules)   src/renderer/**
-//   Electron main side (CommonJS)    electron/**, test/**/*.cjs
+//   TypeScript (main, renderer, shared, tests)  src/**, test/**/*.ts
 //   tooling (Node, ES modules)       scripts/**, *.mjs, skill scripts
 export default [
   {
@@ -20,7 +20,7 @@ export default [
     ]
   },
   js.configs.recommended,
-  ...tseslint.configs.recommended.map((c) => ({ ...c, files: ['src/**/*.ts'] })),
+  ...tseslint.configs.recommended.map((c) => ({ ...c, files: ['src/**/*.ts', 'test/**/*.ts'] })),
   {
     rules: {
       'no-unused-vars': [
@@ -45,7 +45,7 @@ export default [
     }
   },
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'test/**/*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
@@ -67,7 +67,7 @@ export default [
     languageOptions: { globals: { ...globals.browser } }
   },
   {
-    files: ['src/main/**/*.ts', 'src/shared/**/*.ts'],
+    files: ['src/main/**/*.ts', 'src/shared/**/*.ts', 'test/**/*.ts'],
     languageOptions: { globals: { ...globals.node } }
   },
   {
@@ -75,7 +75,7 @@ export default [
     languageOptions: { sourceType: 'module', globals: { ...globals.browser } }
   },
   {
-    files: ['electron/**/*.cjs', 'test/**/*.cjs'],
+    files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
   },
   {

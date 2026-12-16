@@ -1,10 +1,10 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const capture = require('../../src/main/services/capture.service.ts');
-const runner = require('../../src/main/services/cli-runner.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import * as capture from '../../src/main/services/capture.service';
+import * as runner from '../../src/main/services/cli-runner.service';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-cap-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -57,6 +57,6 @@ test('[edge] [llm:LLM02] ollama only gets images for vision models', () => {
   const img = capture.saveImage(tmp, PNG, { prefix: 'v' });
   assert.deepEqual(runner.ollamaImages('llama3.2', [img.path]), {});
   const withVision = runner.ollamaImages('llava:13b', [img.path]);
-  assert.equal(withVision.images.length, 1);
-  assert.equal(typeof withVision.images[0], 'string');
+  assert.equal(withVision.images?.length, 1);
+  assert.equal(typeof withVision.images?.[0], 'string');
 });

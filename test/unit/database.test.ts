@@ -1,10 +1,10 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const initSqlJs = require('sql.js');
-const { SlimeDatabase } = require('../../src/main/repositories/database.repository.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import initSqlJs from 'sql.js';
+import { SlimeDatabase } from '../../src/main/repositories/database.repository';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-db-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -68,9 +68,10 @@ test('[happy] changes are stored as JSON and come back as objects', async () => 
     files: [{ path: 'x.txt', status: 'modified', added: 1, removed: 0 }]
   };
   const saved = db.addMessage({ session_id: s.id, role: 'assistant', content: 'done', changes });
-  assert.deepEqual(db.getMessage(saved.id).changes, changes);
+  assert.ok(saved);
+  assert.deepEqual(db.getMessage(saved.id)?.changes, changes);
   assert.deepEqual(db.getMessages(s.id)[0].changes, changes);
-  assert.equal(db.addMessage({ session_id: s.id, role: 'user', content: 'x' }).changes, null);
+  assert.equal(db.addMessage({ session_id: s.id, role: 'user', content: 'x' })?.changes, null);
   assert.equal(db.getMessages(s.id)[1].changes, null);
 });
 
@@ -78,16 +79,18 @@ test("[happy] updating a message's changes persists (undo marks files as reverte
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x', changes: { files: [{ path: 'a' }] } });
+  assert.ok(m);
   db.updateMessageChanges(m.id, { files: [{ path: 'a', reverted: true }] });
-  assert.equal(db.getMessage(m.id).changes.files[0].reverted, true);
+  assert.equal(db.getMessage(m.id)?.changes?.files?.[0]?.reverted, true);
 });
 
 test('[error] [sec:A10] corrupt changes JSON reads as null instead of throwing', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x' });
+  assert.ok(m && db.db);
   db.db.run('UPDATE messages SET changes = ? WHERE id = ?', ['{not json', m.id]);
-  assert.equal(db.getMessage(m.id).changes, null);
+  assert.equal(db.getMessage(m.id)?.changes, null);
   assert.equal(db.getMessages(s.id)[0].changes, null);
 });
 

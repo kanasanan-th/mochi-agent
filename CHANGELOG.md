@@ -6,6 +6,7 @@
 
 ### Changed
 - ย้ายโค้ดทั้งหมดเป็น TypeScript (strict, ไม่มี `any`): `electron/*.cjs` → `src/main/**` (แตก `main.cjs` เป็น `ipc/` + `services/`, `cliRunner` เป็น `services/chat/`, `database` เป็น `repositories/`), หน้าเว็บ → `src/renderer/{pages,components,logic,scene,store,...}`, สัญญา `window.slimeAPI` ใน `src/shared/types/slime-api.ts`
+- ไฟล์เทสหน่วยทั้ง 17 ไฟล์เป็น `*.test.ts` ผ่าน `tsc` strict (`tsconfig.test.json`, รวมใน `npm run typecheck`) เทสยัง 248 ข้อเท่าเดิม
 - ฝั่ง main build ด้วย esbuild เป็น `dist-electron/` (`npm run build:main`); เพิ่ม gate `npm run typecheck` ใน `check` และ CI
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 

@@ -21,7 +21,7 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:matrix",
     "test:matrix": "node .agents/skills/test-matrix/scripts/test_matrix.mjs verify --tests test/unit --require happy,edge,error,perf,notfound --security A01,A05,A08,A10 --llm LLM01,LLM02,LLM05,LLM06,LLM10",
     "build:main": "node scripts/build-main.mjs",
-    "typecheck": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json"
+    "typecheck": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json && tsc -p tsconfig.test.json"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { CompanionContext, GitFacts, Insight } from '../../src/renderer/types/companion.types';
 import {
   classifyClipboard,
   pickInsight,
@@ -8,11 +9,17 @@ import {
   normalizePrefs,
   candidates,
   DEFAULT_PREFS
-} from '../../src/renderer/logic/companion.ts';
+} from '../../src/renderer/logic/companion';
 
 const NOW = new Date('2026-03-10T14:00:00').getTime();
-const base = (over = {}) => ({ now: NOW, hour: 14, random: () => 0, activeMin: 0, ...over });
-const git = (over = {}) => ({
+const base = (over: CompanionContext = {}): CompanionContext => ({
+  now: NOW,
+  hour: 14,
+  random: () => 0,
+  activeMin: 0,
+  ...over
+});
+const git = (over: Partial<GitFacts> = {}): GitFacts => ({
   isRepo: true,
   branch: 'main',
   changed: 0,
@@ -38,6 +45,7 @@ test('[edge] [llm:LLM02] classifyClipboard returns a stable hash and trims the s
   const text = `Error: boom\n${'x'.repeat(5000)}`;
   const a = classifyClipboard(text);
   assert.equal(a.kind, 'error');
+  assert.ok(a.snippet);
   assert.ok(a.snippet.length <= 1500);
   assert.equal(a.hash, classifyClipboard(text).hash);
 });
@@ -49,6 +57,7 @@ test('[happy] a failed job outranks everything and names the job', () => {
     lastJob: { id: 'j1', title: 'Fix login', failed: true, finishedAgoMin: 3 }
   });
   const pick = pickInsight(ctx, emptyMemory());
+  assert.ok(pick);
   assert.equal(pick.id, 'job-failed');
   assert.match(pick.text, /Fix login/);
   assert.ok(pick.actions.some((a) => a.type === 'tab' && a.value === 'jobs'));
@@ -77,7 +86,7 @@ test('[edge] break reminder needs long continuous use; water reminder is daytime
 });
 
 test('[edge] quest-close only when exactly one step remains and some progress exists', () => {
-  const q = (progress, target = 3) => ({
+  const q = (progress: number, target = 3) => ({
     daily: { quests: [{ id: 'ask3', title: 'Ask 3', target, progress, reward: 30, claimed: false }] },
     streak: 0,
     xp: 0,
@@ -101,13 +110,15 @@ test('[happy] streak warning appears in the evening when today is not yet counte
 
 test('[happy] welcome back reports finished jobs', () => {
   const c = candidates(base({ awayMin: 45, finishedWhileAway: 2 })).find((x) => x.id === 'welcome-back');
+  assert.ok(c);
   assert.match(c.text, /2/);
-  assert.equal(c.actions[0].value, 'jobs');
+  assert.equal(c.actions[0]?.value, 'jobs');
 });
 
 test('[edge] [llm:LLM10] cooldowns, gaps and the hourly cap are respected', () => {
   const ctx = base({ git: git({ changed: 9 }) });
   const first = pickInsight(ctx, emptyMemory());
+  assert.ok(first);
   assert.equal(first.id, 'git-dirty');
   let mem = recordShown(emptyMemory(), first, NOW);
   // too soon after the last message (normal gap is 12 min)
@@ -140,16 +151,17 @@ test('[happy] [llm:LLM02] [sec:A01] clipboard suggestions need the opt-in', () =
   const ctx = base({ clipboard: { kind: 'error', snippet: 'TypeError: x', hash: 'abc' } });
   assert.notEqual(pickInsight(ctx, emptyMemory(), { clipboard: false })?.id, 'clip-error');
   const on = pickInsight(ctx, emptyMemory(), { clipboard: true });
+  assert.ok(on);
   assert.equal(on.id, 'clip-error');
-  assert.match(on.actions[0].value, /TypeError: x/);
+  assert.match(on.actions[0]?.value ?? '', /TypeError: x/);
   // the same copied text is not offered twice
   const mem = recordShown(emptyMemory(), on, NOW);
   assert.notEqual(pickInsight({ ...ctx, now: NOW + 60 * 60_000 }, mem, { clipboard: true })?.id, 'clip-error');
 });
 
 test('[happy] tips rotate with tipIndex', () => {
-  const a = candidates(base({ tipIndex: 0 })).find((c) => c.category === 'tip').id;
-  const b = candidates(base({ tipIndex: 1 })).find((c) => c.category === 'tip').id;
+  const a = candidates(base({ tipIndex: 0 })).find((c) => c.category === 'tip')?.id;
+  const b = candidates(base({ tipIndex: 1 })).find((c) => c.category === 'tip')?.id;
   assert.notEqual(a, b);
 });
 
@@ -165,7 +177,7 @@ test('[error] normalizePrefs fills defaults and ignores junk', () => {
 
 test('[happy] recordShown prunes old entries', () => {
   const old = { lastAt: 0, shown: { stale: NOW - 5 * 24 * 60 * 60_000, fresh: NOW - 1000 }, hours: [] };
-  const m = recordShown(old, { key: 'x' }, NOW);
+  const m = recordShown(old, { key: 'x' } as Pick<Insight, 'key' | 'category'>, NOW);
   assert.ok(!('stale' in m.shown));
   assert.ok('fresh' in m.shown && 'x' in m.shown);
 });

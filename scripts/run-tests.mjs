@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export function listTestFiles(dir) {
   return fs
     .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile() && /\.test\.(cjs|mjs|js)$/.test(e.name))
+    .filter((e) => e.isFile() && /\.test\.(ts|cjs|mjs|js)$/.test(e.name))
     .map((e) => path.join(dir, e.name))
     .sort();
 }

@@ -18,7 +18,6 @@
 - [ ] ทดสอบฟีเจอร์ใหม่ทั้งหมดใน Electron จริง (companion, Playbook, สกิล VFX, หน้า Achievements)
 - [ ] MCP server เล็กๆ ให้ CLI เรียก project map, กฎ code style และสรุป git
 - [ ] เทส e2e ของ UI (Playwright + Electron) สำหรับ Playbook และแชทหลัก
-- [ ] แปลงไฟล์เทสเป็น `.test.ts` และใส่ type (ตอนนี้ยังเป็น `.cjs`/`.mjs` และรันผ่าน tsx)
 - [ ] เทสหน้าเว็บ (pages/components) ที่ยังไม่มีเทสหน่วย
 - [ ] เปลี่ยนโมเดล 3D เป็นชุดที่สัญญาอนุญาตเอื้อต่อการแจกจ่าย (CC0/CC-BY) ก่อนปล่อยจริง
 

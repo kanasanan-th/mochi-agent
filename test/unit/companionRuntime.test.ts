@@ -1,20 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCompanion } from '../../src/renderer/logic/companionRuntime.ts';
+import type {
+  CompanionMemory,
+  CompanionPrefs,
+  CompanionSnapshot,
+  CompanionState,
+  Insight
+} from '../../src/renderer/types/companion.types';
+import { createCompanion } from '../../src/renderer/logic/companionRuntime';
 
 const T0 = new Date('2026-03-10T14:00:00').getTime();
 const MIN = 60_000;
 
-function make({ state = {}, snapshot = {}, prefs, memory } = {}) {
+interface MakeOptions {
+  state?: CompanionState;
+  snapshot?: CompanionSnapshot;
+  prefs?: unknown;
+  memory?: Partial<CompanionMemory>;
+}
+
+function make({ state = {}, snapshot = {}, prefs, memory }: MakeOptions = {}) {
   let clock = T0;
-  const shown = [];
-  const saved = [];
+  const shown: Insight[] = [];
+  const saved: { prefs: CompanionPrefs; memory: CompanionMemory }[] = [];
   const deps = {
     now: () => clock,
-    getState: () => ({ busy: false, cursorStillSec: 0, jobs: [], progression: null, ...state }),
+    getState: () => ({ busy: false, cursorStillSec: 0, jobs: [], progression: undefined, ...state }),
     snapshot: async () => ({ git: { isRepo: false }, clipboardText: '', ...snapshot }),
-    show: (i) => shown.push(i),
-    save: (v) => saved.push(v),
+    show: (i: Insight) => shown.push(i),
+    save: (v: { prefs: CompanionPrefs; memory: CompanionMemory }) => saved.push(v),
     prefs,
     memory
   };
@@ -23,7 +37,7 @@ function make({ state = {}, snapshot = {}, prefs, memory } = {}) {
     c,
     shown,
     saved,
-    advance: (m) => {
+    advance: (m: number) => {
       clock += m * MIN;
     },
     state
@@ -41,6 +55,7 @@ test('[happy] suggests committing when the repo is dirty, then respects the gap'
     snapshot: { git: { isRepo: true, branch: 'main', changed: 9, ahead: 0, behind: 0, lastCommitAgeMin: 5 } }
   });
   const first = await c.tick();
+  assert.ok(first);
   assert.equal(first.id, 'git-dirty');
   assert.equal(shown.length, 1);
   assert.equal(saved.length, 1);
@@ -62,6 +77,7 @@ test('[happy] reports a failed job and names it', async () => {
   const jobs = [{ id: 'a', title: 'Refactor API', status: 'error', endedAt: T0 - 2 * MIN }];
   const { c } = make({ state: { jobs } });
   const pick = await c.tick();
+  assert.ok(pick);
   assert.equal(pick.id, 'job-failed');
   assert.match(pick.text, /Refactor API/);
 });
@@ -75,6 +91,7 @@ test('[happy] welcome back after a long absence counts finished jobs', async () 
   await ctl.c.tick(); // marks the user active at T0
   ctl.advance(45);
   const pick = await ctl.c.tick();
+  assert.ok(pick);
   assert.equal(pick.id, 'welcome-back');
   assert.match(pick.text, /2/);
 });
@@ -107,7 +124,7 @@ test('[happy] mute and setPrefs change behaviour and are persisted', async () =>
   assert.notEqual((await ctl.c.tick())?.id, 'git-dirty');
   ctl.c.setPrefs({ enabled: false });
   assert.equal(await ctl.c.tick(), null);
-  assert.equal(ctl.saved.at(-1).prefs.enabled, false);
+  assert.equal(ctl.saved.at(-1)?.prefs.enabled, false);
 });
 
 test('[happy] preview shows the best message regardless of cooldowns', async () => {
@@ -116,6 +133,7 @@ test('[happy] preview shows the best message regardless of cooldowns', async () 
   });
   await ctl.c.tick();
   const again = await ctl.c.preview();
+  assert.ok(again);
   assert.equal(again.id, 'git-dirty');
   assert.equal(ctl.shown.length, 2);
 });

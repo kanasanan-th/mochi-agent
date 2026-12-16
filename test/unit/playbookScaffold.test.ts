@@ -1,16 +1,16 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const {
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
   scaffoldDocs,
   docsStatus,
   detectCommands,
   fill,
   DOC_FILES,
   POINTER_FILES
-} = require('../../src/main/services/playbook/scaffold.service.ts');
+} from '../../src/main/services/playbook/scaffold.service';
 
 const TEMPLATES = path.resolve(__dirname, '../../src/main/services/playbook/templates');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-'));
@@ -130,9 +130,9 @@ test('[happy] docsStatus reports what exists', () => {
   const d = tmp();
   fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x');
   const s = docsStatus(d);
-  assert.equal(s.docs.find((x) => x.file === 'AGENTS.md').exists, true);
-  assert.equal(s.docs.find((x) => x.file === 'WORKFLOW.md').exists, false);
-  assert.equal(s.pointers.find((x) => x.file === 'CLAUDE.md').exists, false);
+  assert.equal(s.docs.find((x) => x.file === 'AGENTS.md')?.exists, true);
+  assert.equal(s.docs.find((x) => x.file === 'WORKFLOW.md')?.exists, false);
+  assert.equal(s.pointers.find((x) => x.file === 'CLAUDE.md')?.exists, false);
 });
 
 test('[perf] scaffolding takes well under a second', () => {

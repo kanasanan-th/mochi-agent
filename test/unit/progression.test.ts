@@ -1,6 +1,7 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const prog = require('../../src/main/services/progression.service.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as prog from '../../src/main/services/progression.service';
+const { SKILL_UNLOCKS, unlockedSkills } = prog;
 
 test('[happy] xpForLevel scales smoothly and ranks evolve at thresholds', () => {
   assert.equal(prog.xpForLevel(1), 60);
@@ -97,7 +98,6 @@ test('[error] [sec:A08] Cosmetic toggles only allow unlocked cosmetics and norma
 });
 
 test('[happy] skills unlock in level order and include the VFX skills', () => {
-  const { SKILL_UNLOCKS, unlockedSkills } = require('../../src/main/services/progression.service.ts');
   const levels = SKILL_UNLOCKS.map((s) => s.minLevel);
   assert.deepEqual(
     levels,

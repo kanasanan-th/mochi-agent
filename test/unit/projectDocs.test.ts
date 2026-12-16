@@ -1,10 +1,10 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
+const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 const DOCS = [
   'AGENTS.md',
   'WORKFLOW.md',
@@ -19,7 +19,7 @@ const DOCS = [
 const POINTERS = ['CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', '.cursor/rules/project.mdc'];
 
 // Relative Markdown links in a file, without anchors and external URLs.
-const linksOf = (text) =>
+const linksOf = (text: string) =>
   [...text.matchAll(/\]\(((?!https?:|mailto:|#)[^)\s]+)\)/g)].map((m) => m[1].split('#')[0]).filter(Boolean);
 
 test('[happy] every project document and agent pointer file exists', () => {
@@ -116,7 +116,7 @@ test('[sec:A03][llm:LLM01] SECURITY.md covers every OWASP Top 10:2025 and LLM To
 });
 
 test('[happy] the shared documents stay in sync with the templates new projects receive', () => {
-  const tpl = (f) =>
+  const tpl = (f: string) =>
     fs.readFileSync(path.join(ROOT, 'src/main/services/playbook/templates', f), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(read('WORKFLOW.md'), tpl('WORKFLOW.md'));
   assert.equal(read('CODE_STYLE.md'), tpl('CODE_STYLE.md'));

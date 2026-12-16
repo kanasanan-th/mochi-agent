@@ -1,21 +1,100 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const zlib = require('node:zlib');
-const { spawnSync } = require('node:child_process');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(__dirname, '../..');
 const SKILLS = path.join(ROOT, '.agents/skills');
-const imp = (rel) => import(require('node:url').pathToFileURL(path.join(ROOT, rel)).href);
+interface Heading {
+  level: number;
+  title: string;
+  start: number;
+}
+interface Doc {
+  text: string;
+  headings: Heading[];
+}
+interface Section {
+  n: number;
+  level: number;
+  title: string;
+  start: number;
+  end: number;
+  tokens: number;
+}
+interface Hit {
+  section: number;
+  title: string;
+  offset: number;
+  snippet: string;
+}
+interface Gate {
+  gate: string;
+  label: string;
+  cmd: string[];
+}
+interface GateResult {
+  ok: boolean;
+  output: string;
+  note?: string;
+}
+interface Evidence {
+  id: string;
+  evidence: unknown[];
+}
+interface Analysis {
+  security: Evidence[];
+  llm: Evidence[];
+  llmDetected: boolean;
+  core: { category: string }[];
+}
+interface Coverage {
+  counts: Record<string, number>;
+}
+interface VerifyResult {
+  ok: boolean;
+  missing: string[];
+}
+interface ValidateMod {
+  validateAll(root: string): string[];
+  validateSkill(dir: string): string[];
+}
+interface SyncMod {
+  syncSkills(opts: { root?: string; to?: string[]; dryRun?: boolean }): unknown[];
+}
+interface VerifyMod {
+  detectGates(root: string): Gate[];
+  runGate(root: string, g: Gate, opts: { timeout: number; tail: number }): GateResult;
+}
+interface MatrixMod {
+  analyse(rel: string, text: string): Analysis;
+  coverageOf(texts: string[]): Coverage;
+  verify(texts: string[], opts: { security?: string[]; llm?: string[] }): VerifyResult;
+}
+interface OutlineMod {
+  readMarkdownLike(raw: string): Doc;
+  readHtml(raw: string): Doc;
+  readDocx(buf: Buffer): Doc;
+  readCsv(raw: string, delim: string): Doc;
+  readJson(raw: string): Doc;
+  buildSections(doc: Doc): Section[];
+  findHits(doc: Doc, sections: Section[], term: string, context: number): Hit[];
+}
+
+/* Dynamic import of a plain .mjs tool script; the cast to its known shape happens once, here. */
+const imp = async <T>(rel: string): Promise<T> =>
+  (await import(pathToFileURL(path.join(ROOT, rel)).href)) as unknown as T;
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'skills-test-'));
-const run = (script, args, opts = {}) =>
+const run = (script: string, args: string[], opts: Partial<SpawnSyncOptionsWithStringEncoding> = {}) =>
   spawnSync(process.execPath, [path.join(SKILLS, script), ...args], { encoding: 'utf8', ...opts });
 
 // A tiny .docx (zip) built in the test so the reader is checked without fixtures.
-function makeDocx(paragraphs) {
-  const xml = `<?xml version="1.0"?><w:document><w:body>${paragraphs.map(([style, text]) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${text}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`;
+function makeDocx(paragraphs: [string, string][]) {
+  const xml = `<?xml version="1.0"?><w:document><w:body>${paragraphs.map(([style, text]: [string, string]) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${text}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`;
   const data = Buffer.from(xml);
   const comp = zlib.deflateRawSync(data);
   const name = Buffer.from('word/document.xml');
@@ -49,12 +128,12 @@ function makeDocx(paragraphs) {
 }
 
 test('[happy] every skill in .agents/skills is valid and scripts support --help', async () => {
-  const { validateAll } = await imp('scripts/validate-skills.mjs');
+  const { validateAll } = await imp<ValidateMod>('scripts/validate-skills.mjs');
   assert.deepEqual(validateAll(SKILLS), []);
 });
 
 test('[error] [notfound] validator rejects bad skills', async () => {
-  const { validateSkill } = await imp('scripts/validate-skills.mjs');
+  const { validateSkill } = await imp<ValidateMod>('scripts/validate-skills.mjs');
   const d = tmp();
   const dir = path.join(d, 'Bad_Name');
   fs.mkdirSync(dir);
@@ -71,7 +150,7 @@ test('[error] [notfound] validator rejects bad skills', async () => {
 });
 
 test('[happy] sync-skills copies skills to the other agents folders', async () => {
-  const { syncSkills } = await imp('scripts/sync-skills.mjs');
+  const { syncSkills } = await imp<SyncMod>('scripts/sync-skills.mjs');
   const d = tmp();
   fs.mkdirSync(path.join(d, '.agents/skills/a'), { recursive: true });
   fs.writeFileSync(path.join(d, '.agents/skills/a/SKILL.md'), '---\nname: a\ndescription: x\n---\n');
@@ -131,7 +210,7 @@ test('[perf] project-map: performance on this repository stays under 5 seconds',
 });
 
 test('[happy] [sec:A05] verify: detects the project gates and reports failures only', async () => {
-  const { detectGates, runGate } = await imp('.agents/skills/plan-build-verify/scripts/verify.mjs');
+  const { detectGates, runGate } = await imp<VerifyMod>('.agents/skills/plan-build-verify/scripts/verify.mjs');
   const d = tmp();
   fs.writeFileSync(
     path.join(d, 'package.json'),
@@ -156,7 +235,7 @@ test('[happy] [sec:A05] verify: detects the project gates and reports failures o
 });
 
 test('[happy] verify: an aggregate "check" script is not mistaken for a type check', async () => {
-  const { detectGates } = await imp('.agents/skills/plan-build-verify/scripts/verify.mjs');
+  const { detectGates } = await imp<VerifyMod>('.agents/skills/plan-build-verify/scripts/verify.mjs');
   const d = tmp();
   fs.writeFileSync(
     path.join(d, 'package.json'),
@@ -184,25 +263,26 @@ test('[error] verify: CLI exit codes, dry run and argument checks', () => {
 });
 
 test('[error] [llm:LLM10] verify: a hanging gate is stopped by the timeout', async () => {
-  const { runGate } = await imp('.agents/skills/plan-build-verify/scripts/verify.mjs');
+  const { runGate } = await imp<VerifyMod>('.agents/skills/plan-build-verify/scripts/verify.mjs');
   const r = runGate(
     tmp(),
     { gate: 'test', label: 'node hang', cmd: [process.execPath, '-e', 'setTimeout(()=>{},60000)'] },
     { timeout: 1, tail: 5 }
   );
   assert.equal(r.ok, false);
-  assert.match(r.note, /timed out/);
+  assert.match(String(r.note), /timed out/);
 });
 
 test('[happy] test-matrix: flags what the code touches, with evidence', async () => {
-  const { analyse } = await imp('.agents/skills/test-matrix/scripts/test_matrix.mjs');
+  const { analyse } = await imp<MatrixMod>('.agents/skills/test-matrix/scripts/test_matrix.mjs');
   const row = analyse(
     'src/run.js',
     "import { exec } from 'child_process';\nexport function go(cmd){ exec(cmd); }\nconst r = await anthropic.messages.create({ system: SYSTEM_PROMPT, messages });\nel.innerHTML = r.content;"
   );
   const ids = row.security.map((s) => s.id);
   assert.ok(ids.includes('A05'));
-  assert.ok(row.security.find((s) => s.id === 'A05').evidence.length > 0);
+  const a05 = row.security.find((s) => s.id === 'A05');
+  assert.ok(a05 && a05.evidence.length > 0);
   assert.equal(row.llmDetected, true);
   const llm = row.llm.map((s) => s.id);
   assert.ok(llm.includes('LLM05') && llm.includes('LLM07'));
@@ -217,7 +297,7 @@ test('[happy] test-matrix: flags what the code touches, with evidence', async ()
 });
 
 test('[error] test-matrix: verify checks tags and exit codes', async () => {
-  const { coverageOf, verify } = await imp('.agents/skills/test-matrix/scripts/test_matrix.mjs');
+  const { coverageOf, verify } = await imp<MatrixMod>('.agents/skills/test-matrix/scripts/test_matrix.mjs');
   const texts = [
     "test('[happy] works', () => {}); test('[edge] empty', () => {}); it('[sec:A05] no shell injection', () => {});"
   ];
@@ -249,14 +329,14 @@ test('[error] [notfound] test-matrix: plan CLI on a real file, and clear errors'
   assert.equal(JSON.parse(ok.stdout)[0].file, 'src/main/services/capture.service.ts');
   assert.equal(run('test-matrix/scripts/test_matrix.mjs', ['plan', '--root', ROOT]).status, 3);
   assert.equal(
-    run('test-matrix/scripts/test_matrix.mjs', ['plan', 'test/unit/skills.test.cjs', '--root', ROOT]).status,
+    run('test-matrix/scripts/test_matrix.mjs', ['plan', 'test/unit/skills.test.ts', '--root', ROOT]).status,
     3
   ); // tests are skipped
   assert.equal(run('test-matrix/scripts/test_matrix.mjs', ['plan', 'x.js', '--top', '99']).status, 2);
 });
 
 test('[happy] doc_outline: markdown outline, section reading with truncation, search', async () => {
-  const { readMarkdownLike, buildSections, findHits } = await imp(
+  const { readMarkdownLike, buildSections, findHits } = await imp<OutlineMod>(
     '.agents/skills/doc-workflow/scripts/doc_outline.mjs'
   );
   const md = `# Title\nintro\n## Limits\n${'rate limit text. '.repeat(400)}\n## Errors\n\`\`\`\n# not a heading\n\`\`\`\nend`;
@@ -282,7 +362,7 @@ test('[happy] doc_outline: markdown outline, section reading with truncation, se
 });
 
 test('[happy] doc_outline: html, docx, csv, json readers', async () => {
-  const m = await imp('.agents/skills/doc-workflow/scripts/doc_outline.mjs');
+  const m = await imp<OutlineMod>('.agents/skills/doc-workflow/scripts/doc_outline.mjs');
   const html = m.readHtml(
     '<html><style>p{}</style><h1>Top</h1><p>a &amp; b</p><script>evil()</script><h2>Sub</h2><p>text</p></html>'
   );
@@ -328,7 +408,7 @@ test('[happy] [llm:LLM01] doc_outline: a document cannot instruct the tool (cont
 });
 
 test('[error] [sec:A08] [llm:LLM10] doc_outline: unsupported and oversized-zip inputs fail safely', async () => {
-  const m = await imp('.agents/skills/doc-workflow/scripts/doc_outline.mjs');
+  const m = await imp<OutlineMod>('.agents/skills/doc-workflow/scripts/doc_outline.mjs');
   const d = tmp();
   fs.writeFileSync(path.join(d, 'x.exe'), 'MZ');
   const r = run('doc-workflow/scripts/doc_outline.mjs', [path.join(d, 'x.exe')]);
@@ -341,7 +421,9 @@ test('[error] [sec:A08] [llm:LLM10] doc_outline: unsupported and oversized-zip i
 });
 
 test('[perf] doc_outline: speed on a large markdown file', async () => {
-  const { readMarkdownLike, buildSections } = await imp('.agents/skills/doc-workflow/scripts/doc_outline.mjs');
+  const { readMarkdownLike, buildSections } = await imp<OutlineMod>(
+    '.agents/skills/doc-workflow/scripts/doc_outline.mjs'
+  );
   const big = Array.from({ length: 2000 }, (_, i) => `## Section ${i}\n${'word '.repeat(200)}\n`).join('\n');
   const t0 = Date.now();
   const sections = buildSections(readMarkdownLike(big));
