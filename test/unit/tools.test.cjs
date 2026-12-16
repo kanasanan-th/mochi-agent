@@ -160,14 +160,16 @@ test('expandSlash leaves ordinary text and unknown or path-like names alone', ()
   }
 });
 
-test('claudeMcpArgs: with nothing switched off it adds no flags', () => {
-  const m = tools.claudeMcpArgs(project, []);
-  assert.deepEqual(m.args, []);
-  m.cleanup();
+test('claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads no MCP at all)', () => {
+  for (const enabled of [[], undefined, ['not-a-server']]) {
+    const m = tools.claudeMcpArgs(project, enabled);
+    assert.deepEqual(m.args, []);
+    m.cleanup();
+  }
 });
 
-test('claudeMcpArgs: writes only the enabled servers to a private temp file, then removes it', () => {
-  const m = tools.claudeMcpArgs(project, ['alpha', 'delta']);
+test('claudeMcpArgs: only the enabled servers go into a private temp file, which is then removed', () => {
+  const m = tools.claudeMcpArgs(project, ['beta', 'gamma']);
   assert.equal(m.args[0], '--mcp-config');
   assert.equal(m.args[2], '--strict-mcp-config');
   const file = m.args[1];
@@ -179,14 +181,25 @@ test('claudeMcpArgs: writes only the enabled servers to a private temp file, the
   m.cleanup(); // twice is fine
 });
 
-test('codexMcpArgs: one override per plain name, unsafe names are skipped', () => {
-  assert.deepEqual(tools.codexMcpArgs(['rea', 'node_repl', 'with-dash']), [
+test('claudeMcpArgs: switching a server off means it is simply not in the list', () => {
+  const m = tools.claudeMcpArgs(project, ['alpha', 'delta']);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(m.args[1], 'utf8')).mcpServers).sort(), ['alpha', 'delta']);
+  m.cleanup();
+});
+
+test('codexMcpArgs: every known server that is not enabled is switched off', () => {
+  assert.deepEqual(tools.codexMcpArgs(['rea', 'node_repl', 'keep'], ['keep']), [
     '-c', 'mcp_servers.rea.enabled=false',
-    '-c', 'mcp_servers.node_repl.enabled=false',
-    '-c', 'mcp_servers.with-dash.enabled=false'
+    '-c', 'mcp_servers.node_repl.enabled=false'
   ]);
-  assert.deepEqual(tools.codexMcpArgs(['a.b', 'x y', 'quote"', '']), []);
-  assert.deepEqual(tools.codexMcpArgs(undefined), []);
+  assert.deepEqual(tools.codexMcpArgs(['a', 'b'], ['a', 'b']), []);
+  assert.deepEqual(tools.codexMcpArgs(['a'], []), ['-c', 'mcp_servers.a.enabled=false']);
+});
+
+test('codexMcpArgs: unsafe names are skipped, and nothing known means no flags', () => {
+  assert.deepEqual(tools.codexMcpArgs(['a.b', 'x y', 'quote"', ''], []), []);
+  assert.deepEqual(tools.codexMcpArgs(undefined, ['x']), []);
+  assert.deepEqual(tools.codexMcpArgs([], []), []);
 });
 
 test('a broken config file does not throw', () => {

@@ -317,7 +317,7 @@ function registerIpc() {
         sound_enabled: settings.sound_enabled !== false,
         chat_open: Boolean(settings.chat_open),
         settings_open: Boolean(settings.settings_open),
-        mcp_off: settings.mcp_off && typeof settings.mcp_off === 'object' ? settings.mcp_off : {},
+        mcp_on: settings.mcp_on && typeof settings.mcp_on === 'object' ? settings.mcp_on : {},
         project_path: projectPath,
         scope_path: scopePath,
         active_session_id: activeSessionId,
@@ -413,9 +413,11 @@ function registerIpc() {
   ipcMain.handle('jobs:cancel', (_event, jobId) => cancelJob(jobId, emitLogToRenderer, emitJobsToRenderer));
 
   // Chat ------------------------------------------------------------------
+  const names = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string').slice(0, 100) : []);
+
   ipcMain.handle(
     'ai:send-message',
-    async (_event, { text, provider, model, effort, mode, attachments, mcpOff, projectPath, scopePath, sessionId }) => {
+    async (_event, { text, provider, model, effort, mode, attachments, mcpOn, mcpAll, projectPath, scopePath, sessionId }) => {
       const cleanText = String(text || '').trim();
       if (!cleanText) return { error: 'Empty message' };
 
@@ -457,7 +459,8 @@ function registerIpc() {
           text: expanded.text,
           sessionId,
           title: cleanText,
-          mcpOff: Array.isArray(mcpOff) ? mcpOff.filter((n) => typeof n === 'string').slice(0, 50) : [],
+          mcpOn: names(mcpOn),
+          mcpAll: names(mcpAll),
           history: historyBefore,
           providerInfo,
           mode: mode === 'ask' ? 'ask' : 'edit',

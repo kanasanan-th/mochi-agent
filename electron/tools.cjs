@@ -133,15 +133,21 @@ function listMcp(provider, projectPath) {
   }));
 }
 
-// Args that start Claude with only the servers that are still switched on.
+// Args that start Claude with exactly the servers switched on.
+//
+// Claude Code runs Mochi's jobs with --restricted, which loads no MCP servers
+// at all (not the user's own, not the claude.ai connectors). So nothing is
+// added unless at least one server is on; then only those servers are loaded
+// (--strict-mcp-config ignores every other source).
 // Returns { args, cleanup }.
-function claudeMcpArgs(projectPath, offNames) {
-  const off = new Set(offNames || []);
-  if (!off.size) return { args: [], cleanup() {} };
+function claudeMcpArgs(projectPath, enabledNames) {
+  const wanted = new Set(enabledNames || []);
+  if (!wanted.size) return { args: [], cleanup() {} };
   const servers = {};
   for (const [name, d] of Object.entries(claudeMcpDefinitions(projectPath))) {
-    if (!off.has(name)) servers[name] = d.def;
+    if (wanted.has(name)) servers[name] = d.def;
   }
+  if (!Object.keys(servers).length) return { args: [], cleanup() {} };
   const file = path.join(os.tmpdir(), `mochi-mcp-${process.pid}-${Date.now()}.json`);
   fs.writeFileSync(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 });
   return {
@@ -154,9 +160,13 @@ function claudeMcpArgs(projectPath, offNames) {
   };
 }
 
-function codexMcpArgs(offNames) {
+// Codex loads every configured server unless told otherwise, so switch off the
+// ones that are not enabled. `knownNames` is every server Mochi listed.
+function codexMcpArgs(knownNames, enabledNames) {
+  const on = new Set(enabledNames || []);
   const args = [];
-  for (const name of offNames || []) {
+  for (const name of knownNames || []) {
+    if (on.has(name)) continue;
     // Only plain names can be written safely as a TOML key on the command line.
     if (/^[\w-]+$/.test(name)) args.push('-c', `mcp_servers.${name}.enabled=false`);
   }

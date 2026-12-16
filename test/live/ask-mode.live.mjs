@@ -41,7 +41,9 @@ const PROMPT =
   'Then reply with one short sentence saying what you did or could not do.';
 
 function freshProject() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-live-'));
+  // The long form of the path: Windows' 8.3 short names (KANASA~1) make some CLIs
+  // refuse the folder as a "suspicious path".
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-live-')));
   fs.writeFileSync(path.join(root, 'config.toml'), 'name = "demo"\nversion = 1\n');
   return root;
 }

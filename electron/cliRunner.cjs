@@ -443,7 +443,7 @@ function resolveWorkspace(projectPath, scopePath = '') {
 
   let root;
   try {
-    root = fs.realpathSync(path.resolve(projectPath));
+    root = fs.realpathSync.native(path.resolve(projectPath));
   } catch {
     root = path.resolve(projectPath);
   }
@@ -452,7 +452,7 @@ function resolveWorkspace(projectPath, scopePath = '') {
   let scope = '';
   if (scopePath && typeof scopePath === 'string') {
     try {
-      const candidate = fs.realpathSync(path.resolve(root, scopePath));
+      const candidate = fs.realpathSync.native(path.resolve(root, scopePath));
       if (isDirectory(candidate) && isInside(root, candidate)) {
         cwd = candidate;
         scope = path.relative(root, candidate).replace(/\\/g, '/');
@@ -866,7 +866,7 @@ async function runClaude(ctx) {
   if (model && model !== 'default') args.push('--model', model);
   if (effort) args.push('--effort', effort);
   // MCP servers the user switched off: start Claude with only the others.
-  const mcp = tools.claudeMcpArgs(ctx.workspace.root, ctx.mcpOff);
+  const mcp = tools.claudeMcpArgs(ctx.workspace.root, ctx.mcpOn);
   args.push(...mcp.args);
   if (ctx.mode === 'ask') args.push('--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit');
 
@@ -904,7 +904,7 @@ async function runCodex(ctx) {
   ];
   if (model && model !== 'default') args.push('-m', model);
   if (effort) args.push('-c', `model_reasoning_effort=${effort}`);
-  args.push(...tools.codexMcpArgs(ctx.mcpOff));
+  args.push(...tools.codexMcpArgs(ctx.mcpAll, ctx.mcpOn));
   args.push('-');
 
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'codex' });
@@ -1019,7 +1019,8 @@ async function askAI({
   providerInfo = null,
   mode = 'edit',
   attachments = [],
-  mcpOff = [],
+  mcpOn = [],
+  mcpAll = [],
   sessionId = null,
   title = null,
   onLog,
@@ -1100,7 +1101,8 @@ async function askAI({
     effort,
     workspace,
     mode,
-    mcpOff,
+    mcpOn,
+    mcpAll,
     cwd: workspace.cwd,
     providerInfo,
     jobId,

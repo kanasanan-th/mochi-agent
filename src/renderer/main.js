@@ -114,7 +114,7 @@ let jobs = [];
 let liveLogs = [];
 let activeTab = 'chat';
 let settings = {
-  mcp_off: {},
+  mcp_on: {},
   mode: 'edit',
   provider: 'demo',
   model: 'slime-mini',
@@ -980,19 +980,24 @@ document.addEventListener('click', (e) => {
 // ---------------------------------------------------------------------------
 let toolsData = { mcp: [], skills: [], commands: [] };
 
-const mcpOffSet = () => new Set(settings.mcp_off?.[settings.provider] || []);
-const mcpIsOn = (m, off = mcpOffSet()) => !off.has(m.name) && !m.configuredOff;
-function enabledMcpCount() {
-  const off = mcpOffSet();
-  return toolsData.mcp.filter((m) => mcpIsOn(m, off)).length;
-}
+// A server is on when the user switched it on here, or by default for CLIs that
+// load their servers themselves (Codex). Claude Code runs Mochi's jobs in
+// restricted mode, which loads none, so there a server is off until switched on.
+const MCP_DEFAULT_ON = { codex: true };
+const mcpIsOn = (m) => {
+  if (m.configuredOff) return false;
+  const chosen = settings.mcp_on?.[settings.provider]?.[m.name];
+  return typeof chosen === 'boolean' ? chosen : Boolean(MCP_DEFAULT_ON[settings.provider]);
+};
+const enabledMcpNames = () => toolsData.mcp.filter(mcpIsOn).map((m) => m.name);
+const enabledMcpCount = () => enabledMcpNames().length;
 
 function renderToolsChip() {
   const hasAny = toolsData.mcp.length > 0 || toolsData.skills.length > 0;
   els.btnTools.classList.toggle('hidden', !hasAny);
   if (!hasAny) return;
   const n = enabledMcpCount();
-  els.btnTools.innerHTML = `${iconSvg('tools', 13)}${toolsData.mcp.length ? `${n} tool${n === 1 ? '' : 's'}` : 'Skills'}`;
+  els.btnTools.innerHTML = `${iconSvg('tools', 13)}${toolsData.mcp.length ? (n ? `${n} tool${n === 1 ? '' : 's'}` : 'Tools') : 'Skills'}`;
   els.btnTools.title = 'MCP servers and skills available to Mochi';
 }
 
@@ -1007,13 +1012,10 @@ async function refreshTools() {
 }
 
 function setMcpOn(name, on) {
-  const all = { ...(settings.mcp_off || {}) };
-  const set = new Set(all[settings.provider] || []);
-  if (on) set.delete(name);
-  else set.add(name);
-  all[settings.provider] = [...set];
-  settings.mcp_off = all;
-  api.saveSettings({ mcp_off: all });
+  const all = { ...(settings.mcp_on || {}) };
+  all[settings.provider] = { ...(all[settings.provider] || {}), [name]: on };
+  settings.mcp_on = all;
+  api.saveSettings({ mcp_on: all });
   renderToolsChip();
   soundEngine.playTypePop();
 }
@@ -1034,9 +1036,8 @@ function renderToolsMenu() {
   if (!toolsData.mcp.length) {
     add('empty', provider && ['claude', 'codex'].includes(provider.id) ? 'No MCP servers are set up for this CLI.' : 'Mochi cannot list MCP servers for this CLI.');
   }
-  const off = mcpOffSet();
   for (const s of toolsData.mcp) {
-    const on = mcpIsOn(s, off);
+    const on = mcpIsOn(s);
     const row = add(`mcp-row${on ? '' : ' off'}`, `<span class="dot"></span><span class="nm mono">${esc(s.name)}</span><span class="ds">${esc(s.detail || s.source || '')}</span>`);
     const sw = document.createElement('button');
     sw.type = 'button';
@@ -1055,7 +1056,13 @@ function renderToolsMenu() {
     });
     row.appendChild(sw);
   }
-  if (toolsData.mcp.some((s) => s.switchable)) add('note', 'Switches apply to your next message.');
+  if (toolsData.mcp.some((s) => s.switchable)) {
+    add(
+      'note',
+      (settings.provider === 'claude' ? 'Off by default for Claude Code. ' : '') +
+        'Switches apply to your next message. MCP tools run on their own: Ask mode and the project folder do not limit them.'
+    );
+  }
 
   const sep = document.createElement('div');
   sep.className = 'sep';
@@ -1701,7 +1708,8 @@ els.chatForm.addEventListener('submit', async (e) => {
       effort: settings.effort,
       mode: settings.mode,
       attachments: sentFiles.map((f) => f.path),
-      mcpOff: [...mcpOffSet()],
+      mcpOn: enabledMcpNames(),
+      mcpAll: toolsData.mcp.map((m) => m.name),
       projectPath: settings.project_path,
       scopePath: settings.scope_path,
       sessionId: sentSessionId
