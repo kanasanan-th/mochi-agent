@@ -72,6 +72,16 @@ const SLIME_ZONE = 200; // slime canvas height
 const MIN_CHAT_HEIGHT = 260; // the chat never gets shorter than this
 const CHAT_EXTRA = 224; // window height minus chat height: slime area and margins
 let layoutFlipped = false;
+// The height the window is supposed to have. Windows can change a window's size
+// by a few pixels when it crosses between displays with different scaling, so
+// the real size is never trusted and is always set back to this.
+let curHeight = null;
+const exactBounds = (x, y, height = curHeight) => ({
+  x: Math.round(x),
+  y: Math.round(y),
+  width: WINDOW_WIDTH,
+  height: Math.round(height)
+});
 
 // Picks the display the slime is on and lets layout.cjs decide where the
 // window goes and which way round it is.
@@ -115,9 +125,12 @@ function setLayoutFlipped(flipped) {
 function settleWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return null;
   const b = mainWindow.getBounds();
-  const next = resolveLayout(b.x, b.y, layoutFlipped, b.height);
+  const next = resolveLayout(b.x, b.y, layoutFlipped, curHeight || b.height);
   setLayoutFlipped(next.flipped);
-  mainWindow.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: next.height }, false);
+  curHeight = next.height;
+  mainWindow.setBounds(exactBounds(next.x, next.y, next.height), false);
+  // Repaint: a window that changed display can keep a stale, unpainted strip.
+  mainWindow.webContents.invalidate();
   db.setSetting('window_x', next.x);
   db.setSetting('window_y', next.y);
   db.setSetting('window_h', next.height);
@@ -128,7 +141,8 @@ function resetWindowPosition() {
   if (!mainWindow || mainWindow.isDestroyed()) return null;
   const pos = getDefaultPosition();
   setLayoutFlipped(false);
-  mainWindow.setBounds({ x: pos.x, y: pos.y, width: WINDOW_WIDTH, height: windowHeight() });
+  curHeight = windowHeight();
+  mainWindow.setBounds(exactBounds(pos.x, pos.y, curHeight));
   db.setSetting('window_x', pos.x);
   db.setSetting('window_y', pos.y);
   db.setSetting('window_h', windowHeight());
@@ -153,6 +167,7 @@ function createWindow() {
     layoutFlipped = false;
   }
   db.setSetting('layout_flipped', layoutFlipped);
+  curHeight = height;
 
   mainWindow = new BrowserWindow({
     width: WINDOW_WIDTH,
@@ -609,15 +624,20 @@ function registerIpc() {
     return { x, y };
   });
 
+  // Moving with setBounds and the intended size, not setPosition: on Windows
+  // setPosition lets the size drift when the window crosses displays with
+  // different scaling.
   ipcMain.on('window:set-position', (_event, { x, y }) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.setPosition(Math.round(x), Math.round(y), false);
+    mainWindow.setBounds(exactBounds(x, y, curHeight || mainWindow.getBounds().height), false);
   });
 
   // Called when a drag ends: keep the window on screen and flip the layout if
   // the slime was dropped too close to the top edge.
   ipcMain.handle('window:save-position', (_event, { x, y }) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setPosition(Math.round(x), Math.round(y), false);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setBounds(exactBounds(x, y, curHeight || mainWindow.getBounds().height), false);
+    }
     return settleWindow();
   });
 
@@ -629,8 +649,9 @@ function registerIpc() {
     if (!mainWindow || mainWindow.isDestroyed()) return null;
     userChatHeight = typeof chatHeight === 'number' && Number.isFinite(chatHeight) ? Math.round(chatHeight) : null;
     const b = mainWindow.getBounds();
-    const next = resolveLayout(b.x, b.y, layoutFlipped, b.height, !commit);
-    mainWindow.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: next.height }, false);
+    const next = resolveLayout(b.x, b.y, layoutFlipped, curHeight || b.height, !commit);
+    curHeight = next.height;
+    mainWindow.setBounds(exactBounds(next.x, next.y, next.height), false);
     if (commit) {
       setLayoutFlipped(next.flipped);
       db.setSetting('chat_height', userChatHeight);
@@ -644,7 +665,7 @@ function registerIpc() {
   ipcMain.handle('window:get-chat-limits', () => ({
     min: MIN_CHAT_HEIGHT,
     max: maxChatHeight(),
-    current: mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds().height - CHAT_EXTRA : windowHeight() - CHAT_EXTRA,
+    current: (curHeight || windowHeight()) - CHAT_EXTRA,
     isDefault: userChatHeight === null,
     defaultHeight: windowHeight() - CHAT_EXTRA
   }));
@@ -673,7 +694,12 @@ async function startApp() {
   createTray();
 
   // Monitors added, removed or rescaled: pull the pet back on screen.
-  const resettle = () => setTimeout(settleWindow, 300);
+  let resettleTimer = null;
+  const resettle = () => {
+    clearTimeout(resettleTimer);
+    resettleTimer = setTimeout(settleWindow, 300);
+  };
+  screen.on('display-added', resettle);
   screen.on('display-removed', resettle);
   screen.on('display-metrics-changed', resettle);
 }
