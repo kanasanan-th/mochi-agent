@@ -1882,95 +1882,168 @@ els.slimeZone.addEventListener('drop', (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Chat size: drag the panel's edge, use the arrow keys, or the header button.
-// The window grows and shrinks around the slime, which stays where it is.
+// Chat size: drag the top edge for height and the side edges for width, use
+// the arrow keys on a focused edge, or the header button. The window grows and
+// shrinks around the slime, which stays where it is. A chat taller than the
+// room above the slime simply covers the slime's area.
 // ---------------------------------------------------------------------------
 const grip = $('panel-grip');
+const gripLeft = $('grip-left');
+const gripRight = $('grip-right');
 const btnSize = $('btn-size');
-let chatLimits = { min: 260, max: 520, defaultHeight: 516 };
-const currentChat = () => Math.round(els.chatPanel.getBoundingClientRect().height);
-const clampChat = (h) => Math.min(Math.max(Math.round(h), chatLimits.min), chatLimits.max);
-const isTall = () => currentChat() >= chatLimits.max - 6;
+let size = {
+  chatHeight: null, chatWidth: null,
+  minHeight: 260, maxHeight: 720, defaultHeight: 516,
+  minWidth: 428, maxWidth: 1000, defaultWidth: 428
+};
+const panelHeight = () => Math.round(els.chatPanel.getBoundingClientRect().height);
+const panelWidth = () => Math.round(els.chatPanel.getBoundingClientRect().width);
+const clampH = (h) => Math.min(Math.max(Math.round(h), size.minHeight), size.maxHeight);
+const clampW = (w) => Math.min(Math.max(Math.round(w), size.minWidth), size.maxWidth);
+const isExpanded = () =>
+  (typeof size.chatHeight === 'number' && size.chatHeight >= size.maxHeight - 6) ||
+  (typeof size.chatWidth === 'number' && size.chatWidth >= size.maxWidth - 6);
+
+// Height of the chat as CSS wants it: what the user chose, but never more than
+// the window holds. `--cover` is how far it reaches over the slime's area.
+function applyPanelSize() {
+  const panel = els.chatPanel;
+  if (typeof size.chatHeight === 'number') {
+    const h = Math.max(size.minHeight, Math.min(size.chatHeight, window.innerHeight - 16));
+    panel.style.setProperty('--chat-h', `${h}px`);
+    panel.style.setProperty('--cover', `${Math.max(0, h - (window.innerHeight - 224))}px`);
+  } else {
+    panel.style.removeProperty('--chat-h');
+    panel.style.removeProperty('--cover');
+  }
+}
 
 function updateSizeButton() {
-  const tall = isTall();
-  btnSize.innerHTML = iconSvg(tall ? 'collapse' : 'expand');
-  btnSize.title = tall ? 'Shrink chat' : 'Expand chat';
+  const expanded = isExpanded();
+  btnSize.innerHTML = iconSvg(expanded ? 'collapse' : 'expand');
+  btnSize.title = expanded ? 'Back to the default size' : 'Make the chat as large as the screen allows';
   btnSize.setAttribute('aria-label', btnSize.title);
+}
+
+function takeSize(info) {
+  if (!info) return;
+  size = { ...size, ...info };
+  applyPanelSize();
+  if (typeof info.flipped === 'boolean') applyLayoutFlip(info.flipped);
+  updateSizeButton();
 }
 
 async function refreshChatLimits() {
   try {
-    chatLimits = { ...chatLimits, ...(await api.getChatLimits()) };
+    takeSize(await api.getChatLimits());
   } catch {}
-  updateSizeButton();
 }
 
-async function setChatSize(h, commit = true) {
-  const res = await api.setChatHeight(h === null ? null : clampChat(h), commit);
-  if (res) chatLimits = { ...chatLimits, min: res.min, max: res.max };
-  if (res && typeof res.flipped === 'boolean') applyLayoutFlip(res.flipped);
-  updateSizeButton();
+// part: { chatHeight } and/or { chatWidth }; null resets that dimension.
+async function setChatSize(part, commit = true) {
+  const next = { ...part };
+  if (typeof next.chatHeight === 'number') next.chatHeight = clampH(next.chatHeight);
+  if (typeof next.chatWidth === 'number') next.chatWidth = clampW(next.chatWidth);
+  // Show the new height at once; the window follows a moment later.
+  if ('chatHeight' in next) size.chatHeight = next.chatHeight;
+  if ('chatWidth' in next) size.chatWidth = next.chatWidth;
+  applyPanelSize();
+  const res = await api.setChatSize(next, commit);
+  takeSize(res);
   return res;
 }
 
-let gripDrag = null;
-let gripFrame = 0;
-grip.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
-  e.preventDefault();
-  grip.setPointerCapture(e.pointerId);
-  resizing = true;
-  setCapture(true);
-  grip.classList.add('active');
-  gripDrag = { y: e.screenY, h: currentChat(), flipped: appRoot.classList.contains('flipped'), next: currentChat() };
-});
-grip.addEventListener('pointermove', (e) => {
-  if (!gripDrag) return;
-  const dy = e.screenY - gripDrag.y;
-  gripDrag.next = clampChat(gripDrag.h + (gripDrag.flipped ? dy : -dy));
-  if (!gripFrame) {
-    gripFrame = requestAnimationFrame(() => {
-      gripFrame = 0;
-      if (gripDrag) api.setChatHeight(gripDrag.next, false);
-    });
-  }
-});
-const endGripDrag = async (e) => {
-  if (!gripDrag) return;
-  const final = gripDrag.next;
-  gripDrag = null;
-  try { grip.releasePointerCapture(e.pointerId); } catch {}
-  grip.classList.remove('active');
-  resizing = false;
-  await setChatSize(final, true);
-};
-grip.addEventListener('pointerup', endGripDrag);
-grip.addEventListener('pointercancel', endGripDrag);
-grip.addEventListener('dblclick', () => setChatSize(null, true));
+// One drag for any edge. `axis` 'y' or 'x'; the top edge moves up to grow (down
+// when flipped), a left edge moves left to grow, a right edge moves right.
+function makeResizable(el, axis, growSign) {
+  let drag = null;
+  let frame = 0;
+  const flipped = () => appRoot.classList.contains('flipped');
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    resizing = true;
+    setCapture(true);
+    el.classList.add('active');
+    const start = axis === 'y' ? panelHeight() : panelWidth();
+    drag = { from: axis === 'y' ? e.screenY : e.screenX, start, next: start, sign: axis === 'y' && flipped() ? -growSign : growSign };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const delta = (axis === 'y' ? e.screenY : e.screenX) - drag.from;
+    // Both side edges move with the window's centre, so the width changes twice as fast.
+    drag.next = axis === 'y' ? clampH(drag.start + delta * drag.sign) : clampW(drag.start + 2 * delta * drag.sign);
+    if (!frame) {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!drag) return;
+        const part = axis === 'y' ? { chatHeight: drag.next } : { chatWidth: drag.next };
+        if (axis === 'y') {
+          size.chatHeight = drag.next;
+          applyPanelSize();
+        }
+        api.setChatSize(part, false);
+      });
+    }
+  });
+  const end = async (e) => {
+    if (!drag) return;
+    const final = drag.next;
+    drag = null;
+    try { el.releasePointerCapture(e.pointerId); } catch {}
+    el.classList.remove('active');
+    resizing = false;
+    await setChatSize(axis === 'y' ? { chatHeight: final } : { chatWidth: final }, true);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+makeResizable(grip, 'y', -1); // top edge: dragging up (negative y) grows
+makeResizable(gripLeft, 'x', -1); // left edge: dragging left grows
+makeResizable(gripRight, 'x', 1); // right edge: dragging right grows
+
+grip.addEventListener('dblclick', () => setChatSize({ chatHeight: null }, true));
+for (const g of [gripLeft, gripRight]) g.addEventListener('dblclick', () => setChatSize({ chatWidth: null }, true));
+
 grip.addEventListener('keydown', (e) => {
-  const step = e.shiftKey ? 96 : 32;
-  const now = currentChat();
-  let next = null;
+  const step = e.shiftKey ? 120 : 40;
+  const now = typeof size.chatHeight === 'number' ? size.chatHeight : panelHeight();
+  let next;
   if (e.key === 'ArrowUp' || e.key === 'PageUp') next = now + step;
   else if (e.key === 'ArrowDown' || e.key === 'PageDown') next = now - step;
-  else if (e.key === 'Home') next = chatLimits.min;
-  else if (e.key === 'End') next = chatLimits.max;
-  else if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    setChatSize(null, true);
-    return;
-  }
-  if (next === null) return;
+  else if (e.key === 'Home') next = size.minHeight;
+  else if (e.key === 'End') next = size.maxHeight;
+  else if (e.key === 'Enter' || e.key === ' ') next = null;
+  else return;
   e.preventDefault();
-  setChatSize(next, true);
+  setChatSize({ chatHeight: next }, true);
 });
+for (const g of [gripLeft, gripRight]) {
+  g.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 160 : 48;
+    const now = typeof size.chatWidth === 'number' ? size.chatWidth : panelWidth();
+    let next;
+    if (e.key === 'ArrowRight' || e.key === 'PageUp') next = now + step;
+    else if (e.key === 'ArrowLeft' || e.key === 'PageDown') next = now - step;
+    else if (e.key === 'Home') next = size.minWidth;
+    else if (e.key === 'End') next = size.maxWidth;
+    else if (e.key === 'Enter' || e.key === ' ') next = null;
+    else return;
+    e.preventDefault();
+    setChatSize({ chatWidth: next }, true);
+  });
+}
 
 btnSize.addEventListener('click', () => {
   soundEngine.playTypePop();
-  setChatSize(isTall() ? null : chatLimits.max, true);
+  if (isExpanded()) setChatSize({ chatHeight: null, chatWidth: null }, true);
+  else setChatSize({ chatHeight: size.maxHeight, chatWidth: Math.min(size.maxWidth, 900) }, true);
 });
-window.addEventListener('resize', updateSizeButton);
+window.addEventListener('resize', () => {
+  applyPanelSize();
+  updateSizeButton();
+});
 
 // ---------------------------------------------------------------------------
 // Boot

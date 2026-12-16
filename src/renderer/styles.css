@@ -95,9 +95,11 @@ button {
    ------------------------------------------------------------------------ */
 .panel {
   position: relative;
-  width: 428px;
-  height: calc(100vh - 224px);
-  margin: 0 3px 6px;
+  width: calc(100vw - 32px);
+  height: var(--chat-h, calc(100vh - 224px));
+  /* A chat taller than the room above the slime (--cover) overlaps its area. */
+  margin: 0 3px calc(6px - var(--cover, 0px));
+  z-index: 5;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -137,6 +139,41 @@ button {
 }
 
 .panel-grip:focus-visible {
+  outline: none;
+}
+
+.panel-grip-x {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  z-index: 50;
+  width: 8px;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.panel-grip-x.left { left: 0; }
+.panel-grip-x.right { right: 0; }
+
+.panel-grip-x::before {
+  content: '';
+  width: 4px;
+  height: 38px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.panel:hover .panel-grip-x::before,
+.panel-grip-x:focus-visible::before,
+.panel-grip-x.active::before {
+  opacity: 1;
+}
+
+.panel-grip-x:focus-visible {
   outline: none;
 }
 
@@ -1912,6 +1949,7 @@ button {
    ------------------------------------------------------------------------ */
 .slime-zone {
   position: relative;
+  z-index: 1;
   width: 200px;
   height: 200px;
   display: flex;
@@ -2110,7 +2148,7 @@ button {
 }
 
 #app.flipped .panel {
-  margin: 6px 3px 0;
+  margin: calc(6px - var(--cover, 0px)) 3px 0;
 }
 
 #app.flipped .work-pill {

@@ -13,7 +13,9 @@
   <body>
     <div id="app">
       <section id="chat-panel" class="panel hidden" data-tab="chat" aria-label="Mochi chat">
-        <div id="panel-grip" class="panel-grip" role="separator" aria-orientation="horizontal" aria-label="Resize chat (drag, or use the arrow keys)" tabindex="0" title="Drag to resize. Double-click for the default size."></div>
+        <div id="panel-grip" class="panel-grip" role="separator" aria-orientation="horizontal" aria-label="Resize chat height (drag, or use the up and down arrow keys)" tabindex="0" title="Drag to resize. Double-click for the default height."></div>
+        <div id="grip-left" class="panel-grip-x left" role="separator" aria-orientation="vertical" aria-label="Resize chat width (drag, or use the left and right arrow keys)" tabindex="0" title="Drag to make the chat wider or narrower. Double-click for the default width."></div>
+        <div id="grip-right" class="panel-grip-x right" role="separator" aria-orientation="vertical" aria-label="Resize chat width (drag, or use the left and right arrow keys)" tabindex="0" title="Drag to make the chat wider or narrower. Double-click for the default width."></div>
         <header class="titlebar">
           <button id="btn-back" class="icon-btn back hidden" type="button" title="Back to chat" aria-label="Back to chat">
             <span data-icon="back"></span><span id="chat-unread" class="count hidden" title="New replies">0</span>

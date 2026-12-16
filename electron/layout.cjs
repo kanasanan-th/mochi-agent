@@ -16,15 +16,22 @@ function slimeTopFor(y, flipped, height, zone) {
   return flipped ? y + ZONE_GAP_TOP : y + height - ZONE_GAP_BOTTOM - zone;
 }
 
-// Given the window's current position, height and orientation and the work
-// area it is on, returns { x, y, height, flipped } that keep the slime where it
-// is and the whole window on screen.
+// Given the window's current position, size and orientation and the work area
+// it is on, returns { x, y, width, height, flipped } that keep the slime where
+// it is and the whole window on screen.
 //
 //   height     current window height
 //   preferred  height the window should have when there is room
 //   minHeight  never shorter than this (the chat needs some room)
 //   lockFlip   keep the current orientation instead of choosing one
-function resolveLayout({ x, y, flipped, height, preferred = height, minHeight = 0, width, zone, area, lockFlip = false }) {
+//   width      current window width; the slime stays centred in it, so a width
+//              change keeps the window's centre where it was
+//   preferredWidth, minWidth, maxWidth   the width wanted and its limits
+function resolveLayout({
+  x, y, flipped, height, preferred = height, minHeight = 0,
+  width, preferredWidth = width, minWidth = 0, maxWidth = Infinity,
+  zone, area, lockFlip = false
+}) {
   const slimeTop = slimeTopFor(y, flipped, height, zone);
 
   // Keep the slime itself, with the window's small padding around it, fully on
@@ -52,8 +59,11 @@ function resolveLayout({ x, y, flipped, height, preferred = height, minHeight = 
     h = Math.max(minHeight, room + zone + ZONE_GAP_BOTTOM);
     ny = top + zone + ZONE_GAP_BOTTOM - h;
   }
-  const nx = Math.min(Math.max(x, area.x), area.x + area.width - width);
-  return { x: Math.round(nx), y: Math.round(ny), height: Math.round(h), flipped: nextFlipped };
+
+  const w = Math.min(Math.max(preferredWidth, minWidth), Math.min(maxWidth, area.width));
+  const centre = x + width / 2;
+  const nx = Math.min(Math.max(centre - w / 2, area.x), area.x + area.width - w);
+  return { x: Math.round(nx), y: Math.round(ny), width: Math.round(w), height: Math.round(h), flipped: nextFlipped };
 }
 
 module.exports = { ZONE_GAP_BOTTOM, ZONE_GAP_TOP, slimeTopFor, resolveLayout };
