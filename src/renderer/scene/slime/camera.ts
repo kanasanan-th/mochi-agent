@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MONSTER_X } from './constants';
+import { BATTLE_DISTANCE, IDLE_DISTANCE, MONSTER_X } from './constants';
 import type { BattleState } from '../../types/scene.types';
 
 /* What the camera director reads from the scene each frame. */
@@ -136,6 +136,10 @@ export function computeCameraShot(i: CameraInput, t: number): CameraShot {
     py = 1.08;
     rate = 2.5;
   }
+
+  /* Keep the slime close to the same size on screen whether it idles or fights: the idle shots pull back a little,
+     the battle shot moves in a little (the fighters still fit in the frame; the boss shot is already tight). */
+  pz *= b.active && i.monsterVisible ? (b.isBoss ? 1 : BATTLE_DISTANCE) : IDLE_DISTANCE;
 
   return { px, py, pz, lx, ly, roll, fov, rate, jitter };
 }

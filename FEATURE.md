@@ -22,6 +22,7 @@
 | Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow | `npm run skills:validate` + เทส |
 | Lint/format gate และ CI | in-progress | ESLint + Prettier + GitHub Actions | CI ผ่านบน push |
 | Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |
+| แอนิเมชันเปิด/ปิดแชทแบบ wobbly | done | แชทเด้งออกจากสไลม์และถูกดูดกลับ | เทส `wobbly` + e2e `ui` |
 | เทส e2e ใน Electron จริง | in-progress | Playwright เปิดแอปจริงด้วยข้อมูลชั่วคราว + CLI ปลอม | `npm run test:e2e` ผ่าน 34 ข้อ; ยังไม่ครอบภาพของสกิล VFX รายตัว, tray, CI |
 | คำสั่งเสียง | dropped | Windows ไม่รองรับภาษาไทยในตัวรู้จำเสียง | - |
 | MCP server ของ project-map | planned | ให้ CLI เรียกแผนที่โปรเจกต์/กฎได้โดยตรง | ดู ROADMAP.md |

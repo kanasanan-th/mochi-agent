@@ -123,18 +123,32 @@ function askWidget(data: AskBlock, ctx: WidgetContext): HTMLElement {
     const box = el('div', 'mw-q');
     box.appendChild(el('div', 'mw-q-text', q.text + (q.required ? '' : ' (ไม่บังคับ)')));
     const a: AskAnswer = (answers[q.id] = { values: [], other: '' });
+    /* One shared name per question, so the browser lets a single-choice question have only one selected radio. */
+    const group = `${q.id}-${Math.random().toString(36).slice(2, 7)}`;
+    const radios: HTMLInputElement[] = [];
+    let other: HTMLTextAreaElement | null = null;
     if (q.type !== 'text') {
       const opts = el('div', 'mw-opts');
       for (const o of q.options) {
         const label = el('label', 'mw-opt');
         const input = document.createElement('input');
         input.type = q.type === 'multi' ? 'checkbox' : 'radio';
-        input.name = `${q.id}-${Math.random().toString(36).slice(2, 7)}`;
+        if (q.type !== 'multi') {
+          input.name = group;
+          radios.push(input);
+        }
         input.value = o.value;
         input.addEventListener('change', () => {
-          if (q.type === 'multi')
+          if (q.type === 'multi') {
             a.values = [...opts.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
-          else a.values = [o.value];
+          } else if (input.checked) {
+            a.values = [o.value];
+            /* A single-choice question has one answer: picking an option drops a typed "other". */
+            if (other) {
+              other.value = '';
+              a.other = '';
+            }
+          }
         });
         label.append(input, el('span', '', o.label));
         opts.appendChild(label);
@@ -143,12 +157,18 @@ function askWidget(data: AskBlock, ctx: WidgetContext): HTMLElement {
     }
     if (q.type === 'text' || q.allowOther) {
       const t = document.createElement('textarea');
+      other = t;
       t.className = 'mw-text';
       t.rows = q.type === 'text' ? 2 : 1;
       t.maxLength = 500;
       t.placeholder = q.type === 'text' ? 'พิมพ์คำตอบ' : 'อื่นๆ (พิมพ์เอง)';
       t.addEventListener('input', () => {
         a.other = t.value;
+        /* ...and typing an "other" answer to a single-choice question clears the radio. */
+        if (q.type === 'choice' && t.value.trim()) {
+          for (const r of radios) r.checked = false;
+          a.values = [];
+        }
       });
       box.appendChild(t);
     }

@@ -825,6 +825,17 @@ export class SlimeScene {
     }
   }
 
+  /* The slime reacts to the chat: a hop as the panel springs out, a gulp when it swallows the panel again. */
+  chatReact(opening: boolean) {
+    this._poke();
+    if (opening) {
+      this._bounce(0.3, 1.4);
+      this.emitParticles('sparkles', 2);
+    } else {
+      this._bounce(-0.22, 0);
+    }
+  }
+
   _bounce(strength: number, hop: number) {
     this.squashVel -= strength * 12;
     this.rippleAmp = Math.max(this.rippleAmp, Math.min(1, strength * 2.2));

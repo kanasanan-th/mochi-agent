@@ -16,6 +16,7 @@ import { api } from '../libs/api';
 import { rescanProviders } from '../context/project';
 import { renderMessages } from './chat';
 import { slime } from '../store/slime';
+import { animateWobbly, clearWobbly } from '../libs/wobbly';
 import type { UiTab } from '../types/ui';
 
 export function setVisualStatus(status: string, effort: string = state.settings.effort) {
@@ -71,7 +72,9 @@ export function updateSlimeBadge() {
 // ---------------------------------------------------------------------------
 // Chat rendering
 // ---------------------------------------------------------------------------
-export function setChatOpen(open: boolean) {
+/* `animate` is false when the app restores the saved state at start-up, so the chat does not spring out on launch. */
+export function setChatOpen(open: boolean, animate = true) {
+  const was = state.settings.chat_open;
   state.settings.chat_open = Boolean(open);
   closeAllDropdowns();
   closePopups();
@@ -84,10 +87,23 @@ export function setChatOpen(open: boolean) {
       autoGrowInput();
     }
     hideSpotlight(true);
+    clearWobbly(els.chatPanel);
     els.chatPanel.classList.remove('hidden');
+    if (animate && !was) {
+      slime.chatReact(true);
+      void animateWobbly(els.chatPanel, els.slimeZone, 'open');
+    }
     hideToast();
     if (state.activeTab === 'chat') setUnread(0);
     setTimeout(() => els.chatInput.focus(), 60);
+  } else if (animate && was && !els.chatPanel.classList.contains('hidden')) {
+    /* The panel is sucked into the slime, then hidden for real once the animation has ended. */
+    void animateWobbly(els.chatPanel, els.slimeZone, 'close').then(() => {
+      if (state.settings.chat_open) return; /* it was opened again meanwhile */
+      els.chatPanel.classList.add('hidden');
+      clearWobbly(els.chatPanel);
+      slime.chatReact(false);
+    });
   } else {
     els.chatPanel.classList.add('hidden');
   }

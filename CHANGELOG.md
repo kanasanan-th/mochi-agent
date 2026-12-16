@@ -4,7 +4,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- บล็อกโค้ด/ข้อมูลแบบ ``` ในแชทตัดบรรทัดลงมาแทนการเลื่อนแนวนอน
+- คำถามแบบเลือกข้อเดียวของ Playbook เลือกได้ข้อเดียวจริง (เดิมแต่ละตัวเลือกมีชื่อ radio ไม่ซ้ำกัน จึงติ๊กได้หลายข้อ) และการพิมพ์ "อื่นๆ" จะล้างตัวเลือกที่เลือกไว้
+
 ### Changed
+- ขนาดสไลม์ตอนปกติเล็กลงเล็กน้อย และสไลม์ในฉากต่อสู้ใหญ่ขึ้น ให้ขนาดบนจอใกล้กัน (ฉากต่อสู้ใหญ่ขึ้นราว 0.7 เท่าของตอนปกติ จากเดิมราว 0.3 เท่า)
+- เปิด/ปิดแชทมีแอนิเมชันแบบ wobbly: แชทเด้งออกจากตัวสไลม์ ส่ายตอนหยุด และถูกดูดกลับเข้าตัวสไลม์ตอนปิด (สไลม์กระโดดและกลืนตาม) เคารพ `prefers-reduced-motion`
 - ย้ายโค้ดทั้งหมดเป็น TypeScript (strict, ไม่มี `any`): `electron/*.cjs` → `src/main/**` (แตก `main.cjs` เป็น `ipc/` + `services/`, `cliRunner` เป็น `services/chat/`, `database` เป็น `repositories/`), หน้าเว็บ → `src/renderer/{pages,components,logic,scene,store,...}`, สัญญา `window.slimeAPI` ใน `src/shared/types/slime-api.ts`
 - ไฟล์เทสหน่วยทั้ง 17 ไฟล์เป็น `*.test.ts` ผ่าน `tsc` strict (`tsconfig.test.json`, รวมใน `npm run typecheck`) เทสยัง 248 ข้อเท่าเดิม
 - ฝั่ง main build ด้วย esbuild เป็น `dist-electron/` (`npm run build:main`); เพิ่ม gate `npm run typecheck` ใน `check` และ CI

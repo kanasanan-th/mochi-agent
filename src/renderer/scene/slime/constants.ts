@@ -11,7 +11,10 @@ export const LOOK_TMP = new THREE.Vector2();
 export const MONSTER_X = 1.15;
 export const BOSS_X = 1.35;
 export const SLIME_BATTLE_X = -0.78;
-export const BATTLE_SLIME_SCALE = 0.32;
+export const BATTLE_SLIME_SCALE = 0.55;
+// Camera distance multipliers that keep the slime close to the same on-screen size when idle and in a fight.
+export const IDLE_DISTANCE = 1.2;
+export const BATTLE_DISTANCE = 0.88;
 // Scene intro: the arena and monster grow in with a little overshoot,
 // and the slime warps in on a column of light.
 export const INTRO_FOREST = 0.55;

@@ -1,7 +1,7 @@
 /* A stand-in for the `claude` CLI used by the end-to-end tests. It reads the prompt from stdin and prints the
    JSON that `claude -p --output-format json` would print. The reply depends on a keyword in the user's text,
    which is how each test asks for a behaviour: ask-test, plan-test, canvas-test, edit-test, remember-test,
-   mode-test, attach-test, slow-test. */
+   mode-test, attach-test, slow-test, choices-test, code-test. */
 const fs = require('fs');
 const path = require('path');
 
@@ -36,6 +36,43 @@ process.stdin.on('end', () => {
           }
         ]
       });
+  } else if (/choices-test/.test(user)) {
+    out.reply =
+      'A few questions.\n' +
+      fence('mochi-ask', {
+        title: 'Pick',
+        questions: [
+          {
+            id: 'one',
+            text: 'Single choice',
+            type: 'choice',
+            required: true,
+            allowOther: true,
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+              { value: 'c', label: 'C' }
+            ]
+          },
+          {
+            id: 'many',
+            text: 'Multiple choice',
+            type: 'multi',
+            required: false,
+            options: [
+              { value: 'x', label: 'X' },
+              { value: 'y', label: 'Y' },
+              { value: 'z', label: 'Z' }
+            ]
+          },
+          { id: 'free', text: 'Free text', type: 'text', required: false, options: [] }
+        ]
+      });
+  } else if (/code-test/.test(user)) {
+    const longLine =
+      'const veryLongVariableName = ' + Array.from({ length: 40 }, (_, i) => `"segment${i}"`).join(' + ') + ';';
+    const noSpaces = 'x'.repeat(300);
+    out.reply = 'Here is code:\n```js\n' + longLine + '\n```\nand data:\n```\n' + noSpaces + '\n```';
   } else if (/plan-test/.test(user)) {
     out.reply =
       'Here is the plan.\n' +

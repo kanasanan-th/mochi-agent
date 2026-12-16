@@ -85,7 +85,7 @@ async function init(): Promise<void> {
   renderMessages(data.messages || []);
   renderJobs();
   renderSessions();
-  setChatOpen(state.settings.chat_open);
+  setChatOpen(state.settings.chat_open, false);
   setVisualStatus('idle');
   if (data.progression) applyProgression(data.progression);
   refreshTools();
