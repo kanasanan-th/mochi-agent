@@ -22,7 +22,7 @@ const git = (over = {}) => ({
   ...over
 });
 
-test('classifyClipboard recognises stack traces and ignores prose', () => {
+test('[edge] classifyClipboard recognises stack traces and ignores prose', () => {
   assert.equal(
     classifyClipboard('TypeError: Cannot read properties of undefined (reading "x")\n    at foo (a.js:1:2)').kind,
     'error'
@@ -34,7 +34,7 @@ test('classifyClipboard recognises stack traces and ignores prose', () => {
   assert.equal(classifyClipboard(undefined).kind, null);
 });
 
-test('classifyClipboard returns a stable hash and trims the snippet', () => {
+test('[edge] [llm:LLM02] classifyClipboard returns a stable hash and trims the snippet', () => {
   const text = `Error: boom\n${'x'.repeat(5000)}`;
   const a = classifyClipboard(text);
   assert.equal(a.kind, 'error');
@@ -42,7 +42,7 @@ test('classifyClipboard returns a stable hash and trims the snippet', () => {
   assert.equal(a.hash, classifyClipboard(text).hash);
 });
 
-test('a failed job outranks everything and names the job', () => {
+test('[happy] a failed job outranks everything and names the job', () => {
   const ctx = base({
     git: git({ changed: 9 }),
     activeMin: 100,
@@ -54,14 +54,14 @@ test('a failed job outranks everything and names the job', () => {
   assert.ok(pick.actions.some((a) => a.type === 'tab' && a.value === 'jobs'));
 });
 
-test('an old failed job is not mentioned', () => {
+test('[edge] an old failed job is not mentioned', () => {
   const ids = candidates(base({ lastJob: { id: 'j1', title: 't', failed: true, finishedAgoMin: 90 } })).map(
     (c) => c.id
   );
   assert.ok(!ids.includes('job-failed'));
 });
 
-test('uncommitted changes and unpushed commits give git suggestions', () => {
+test('[happy] uncommitted changes and unpushed commits give git suggestions', () => {
   const ids = candidates(base({ git: git({ changed: 8, ahead: 4, behind: 2, lastCommitAgeMin: 300 }) })).map(
     (c) => c.id
   );
@@ -69,14 +69,14 @@ test('uncommitted changes and unpushed commits give git suggestions', () => {
   assert.ok(!candidates(base({ git: { isRepo: false } })).some((c) => c.id.startsWith('git-')));
 });
 
-test('break reminder needs long continuous use; water reminder is daytime only', () => {
+test('[edge] break reminder needs long continuous use; water reminder is daytime only', () => {
   assert.ok(candidates(base({ activeMin: 80 })).some((c) => c.id === 'break'));
   assert.ok(candidates(base({ activeMin: 50 })).some((c) => c.id === 'water'));
   assert.ok(!candidates(base({ activeMin: 50, hour: 22 })).some((c) => c.id === 'water'));
   assert.ok(candidates(base({ hour: 3 })).some((c) => c.id === 'late-night'));
 });
 
-test('quest-close only when exactly one step remains and some progress exists', () => {
+test('[edge] quest-close only when exactly one step remains and some progress exists', () => {
   const q = (progress, target = 3) => ({
     daily: { quests: [{ id: 'ask3', title: 'Ask 3', target, progress, reward: 30, claimed: false }] },
     streak: 0,
@@ -88,7 +88,7 @@ test('quest-close only when exactly one step remains and some progress exists', 
   assert.ok(!candidates(base({ progression: q(0, 1) })).some((c) => c.id === 'quest-close'));
 });
 
-test('streak warning appears in the evening when today is not yet counted', () => {
+test('[happy] streak warning appears in the evening when today is not yet counted', () => {
   const progression = { streak: 4, lastActiveDay: '2026-03-09', daily: { quests: [] }, xp: 0, xpNeeded: 100 };
   assert.ok(candidates(base({ hour: 21, progression })).some((c) => c.id === 'streak-risk'));
   assert.ok(
@@ -99,13 +99,13 @@ test('streak warning appears in the evening when today is not yet counted', () =
   assert.ok(!candidates(base({ hour: 10, progression })).some((c) => c.id === 'streak-risk'));
 });
 
-test('welcome back reports finished jobs', () => {
+test('[happy] welcome back reports finished jobs', () => {
   const c = candidates(base({ awayMin: 45, finishedWhileAway: 2 })).find((x) => x.id === 'welcome-back');
   assert.match(c.text, /2/);
   assert.equal(c.actions[0].value, 'jobs');
 });
 
-test('cooldowns, gaps and the hourly cap are respected', () => {
+test('[edge] [llm:LLM10] cooldowns, gaps and the hourly cap are respected', () => {
   const ctx = base({ git: git({ changed: 9 }) });
   const first = pickInsight(ctx, emptyMemory());
   assert.equal(first.id, 'git-dirty');
@@ -123,7 +123,7 @@ test('cooldowns, gaps and the hourly cap are respected', () => {
   assert.equal(pickInsight(ctx, capped), null);
 });
 
-test('busy, disabled and per-category switches silence Mochi', () => {
+test('[happy] busy, disabled and per-category switches silence Mochi', () => {
   const ctx = base({ git: git({ changed: 9 }) });
   assert.equal(pickInsight({ ...ctx, busy: true }, emptyMemory()), null);
   assert.equal(pickInsight(ctx, emptyMemory(), { enabled: false }), null);
@@ -131,12 +131,12 @@ test('busy, disabled and per-category switches silence Mochi', () => {
   assert.notEqual(noWork?.category, 'work');
 });
 
-test('quiet mode only speaks for important things', () => {
+test('[edge] quiet mode only speaks for important things', () => {
   assert.equal(pickInsight(base(), emptyMemory(), { level: 'quiet' }), null); // only a tip is available
   assert.equal(pickInsight(base({ activeMin: 90 }), emptyMemory(), { level: 'quiet' })?.id, 'break');
 });
 
-test('clipboard suggestions need the opt-in', () => {
+test('[happy] [llm:LLM02] [sec:A01] clipboard suggestions need the opt-in', () => {
   const ctx = base({ clipboard: { kind: 'error', snippet: 'TypeError: x', hash: 'abc' } });
   assert.notEqual(pickInsight(ctx, emptyMemory(), { clipboard: false })?.id, 'clip-error');
   const on = pickInsight(ctx, emptyMemory(), { clipboard: true });
@@ -147,13 +147,13 @@ test('clipboard suggestions need the opt-in', () => {
   assert.notEqual(pickInsight({ ...ctx, now: NOW + 60 * 60_000 }, mem, { clipboard: true })?.id, 'clip-error');
 });
 
-test('tips rotate with tipIndex', () => {
+test('[happy] tips rotate with tipIndex', () => {
   const a = candidates(base({ tipIndex: 0 })).find((c) => c.category === 'tip').id;
   const b = candidates(base({ tipIndex: 1 })).find((c) => c.category === 'tip').id;
   assert.notEqual(a, b);
 });
 
-test('normalizePrefs fills defaults and ignores junk', () => {
+test('[error] normalizePrefs fills defaults and ignores junk', () => {
   assert.deepEqual(normalizePrefs(undefined), DEFAULT_PREFS);
   const p = normalizePrefs({ level: 'nope', enabled: false, categories: { tip: false, bogus: true } });
   assert.equal(p.level, 'normal');
@@ -163,14 +163,14 @@ test('normalizePrefs fills defaults and ignores junk', () => {
   assert.equal('bogus' in p.categories, false);
 });
 
-test('recordShown prunes old entries', () => {
+test('[happy] recordShown prunes old entries', () => {
   const old = { lastAt: 0, shown: { stale: NOW - 5 * 24 * 60 * 60_000, fresh: NOW - 1000 }, hours: [] };
   const m = recordShown(old, { key: 'x' }, NOW);
   assert.ok(!('stale' in m.shown));
   assert.ok('fresh' in m.shown && 'x' in m.shown);
 });
 
-test('muted insights are never offered and tips advance tipIndex', async () => {
+test('[happy] muted insights are never offered and tips advance tipIndex', async () => {
   const { muteInsight, previewInsight, unmuteAll } = await import('../../src/renderer/companion.mjs');
   const ctx = base({ git: git({ changed: 9 }) });
   const mem = muteInsight(emptyMemory(), 'git-dirty');
@@ -182,4 +182,10 @@ test('muted insights are never offered and tips advance tipIndex', async () => {
   assert.notEqual(previewInsight(ctx, { categories: { work: false } })?.category, 'work');
   assert.equal(shown.tipIndex, 0);
   assert.equal(recordShown(emptyMemory(), { key: 'tip-shot', category: 'tip' }, NOW).tipIndex, 1);
+});
+
+test('[perf] choosing what to say 5,000 times is fast', () => {
+  const t0 = performance.now();
+  for (let i = 0; i < 5000; i++) pickInsight(base({ git: git({ changed: 9 }), activeMin: i % 120 }), emptyMemory());
+  assert.ok(performance.now() - t0 < 1500);
 });

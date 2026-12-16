@@ -49,6 +49,9 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Test coverage by category (normal, edge, error, not found, performance, OWASP)
+        run: npm run test:matrix
+
       - name: Validate skills
         run: npm run skills:validate
 

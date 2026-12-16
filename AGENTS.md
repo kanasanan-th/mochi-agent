@@ -26,7 +26,8 @@ npm install
 npm run dev            # Vite (เปิด /sandbox.html เพื่อดูแอนิเมชัน)
 npm start              # build แล้วเปิด Electron
 npm test               # unit test (node:test)
-npm run check          # lint + format:check + test (CI รันคำสั่งนี้)
+npm run test:matrix    # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก
+npm run check          # lint + format:check + test + test:matrix (CI รันคำสั่งนี้)
 npm run lint:fix       # แก้ lint ที่แก้อัตโนมัติได้
 npm run format         # Prettier เขียนทับ
 npm run skills:validate

@@ -133,6 +133,7 @@ test('[sec:A03][sec:A02] CI workflow: least privilege, pinned major versions, no
     'npm run lint',
     'npm run format:check',
     'npm test',
+    'npm run test:matrix',
     'npm run build',
     'npm run skills:validate',
     'npm audit --omit=dev --audit-level=high'
@@ -145,7 +146,7 @@ test('[sec:A03][sec:A02] CI workflow: least privilege, pinned major versions, no
 
 test('[happy] every npm script CI calls exists in package.json', () => {
   const scripts = JSON.parse(read('package.json')).scripts;
-  for (const name of ['lint', 'format:check', 'test', 'build', 'skills:validate', 'check'])
+  for (const name of ['lint', 'format:check', 'test', 'test:matrix', 'build', 'skills:validate', 'check'])
     assert.ok(scripts[name], name);
   assert.match(scripts.check, /lint/);
   assert.match(scripts.check, /format:check/);

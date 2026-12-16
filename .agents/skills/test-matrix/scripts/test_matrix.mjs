@@ -41,6 +41,8 @@ Examples:
 Exit codes: 0 ok | 1 verify found missing coverage | 2 invalid arguments | 3 nothing to analyse`;
 
 export const CORE = ['happy', 'edge', 'error', 'perf'];
+// [notfound] is counted too, and can be required with --require notfound.
+export const TAGGED = [...CORE, 'notfound'];
 const SRC_EXT = new Set([
   '.js',
   '.mjs',
@@ -296,8 +298,8 @@ export function parseArgs(argv) {
   }
   if (!Number.isInteger(o.top) || o.top < 1 || o.top > 10) fail(2, '--top must be an integer from 1 to 10.');
   if (!['md', 'json'].includes(o.format)) fail(2, `--format must be md or json. Received: "${o.format}"`);
-  const badCore = o.require.find((c) => !CORE.includes(c));
-  if (badCore) fail(2, `--require must use: ${CORE.join(', ')}. Received: "${badCore}"`);
+  const badCore = o.require.find((c) => !TAGGED.includes(c));
+  if (badCore) fail(2, `--require must use: ${TAGGED.join(', ')}. Received: "${badCore}"`);
   const badSec = o.security.find((s) => !OWASP[s]);
   if (badSec) fail(2, `--security must use ids ${Object.keys(OWASP).join(', ')}. Received: "${badSec}"`);
   const badLlm = o.llm.find((s) => !LLM[s]);
@@ -397,7 +399,7 @@ export function renderPlan(rows) {
   const out = [
     '# Test matrix',
     '',
-    'Tag every test title with its category so `verify` can check coverage: `[happy]` `[edge]` `[error]` `[perf]` `[sec:A05]` `[llm:LLM01]`.',
+    'Tag every test title with its category so `verify` can check coverage: `[happy]` `[edge]` `[error]` `[perf]` `[notfound]` `[sec:A05]` `[llm:LLM01]`.',
     ''
   ];
   for (const r of rows) {
@@ -435,11 +437,11 @@ function listTestFiles(target) {
   return out;
 }
 
-const TAG = /\[(happy|edge|error|perf)\]|\[sec:(A(?:0[1-9]|10))\]|\[llm:(LLM(?:0[1-9]|10))\]/gi;
+const TAG = /\[(happy|edge|error|perf|notfound)\]|\[sec:(A(?:0[1-9]|10))\]|\[llm:(LLM(?:0[1-9]|10))\]/gi;
 
 // Counts tags in the test files. Pure over file contents so it is easy to test.
 export function coverageOf(texts) {
-  const counts = { happy: 0, edge: 0, error: 0, perf: 0 };
+  const counts = { happy: 0, edge: 0, error: 0, perf: 0, notfound: 0 };
   const sec = {};
   const llm = {};
   for (const text of texts) {
@@ -485,7 +487,7 @@ function main() {
   if (o.format === 'json') process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
   else {
     const line = (k, n) => `- ${n ? 'OK  ' : 'MISS'} ${k}: ${n} test(s)`;
-    process.stdout.write(`# Coverage by tag\n${CORE.map((c) => line(c, res.counts[c])).join('\n')}\n`);
+    process.stdout.write(`# Coverage by tag\n${TAGGED.map((c) => line(c, res.counts[c])).join('\n')}\n`);
     const ids = o.security.length ? o.security : Object.keys(res.security);
     if (ids.length)
       process.stdout.write(`\n# OWASP Top 10:2025\n${ids.map((s) => line(s, res.security[s] || 0)).join('\n')}\n`);

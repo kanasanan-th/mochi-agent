@@ -15,6 +15,7 @@
 - ESLint + Prettier พร้อมคำสั่ง `npm run lint`, `format`, `check`
 
 ### Changed
+- เทสเดิมทั้งหมดติดแท็กหมวดในชื่อ (`[happy]` `[edge]` `[error]` `[notfound]` `[perf]` `[sec:Axx]` `[llm:LLMxx]`) เพิ่มเทส performance 10 ข้อ และ `npm run test:matrix` ตรวจความครอบคลุมใน CI
 - จัดรูปแบบโค้ดทั้งโปรเจกต์ด้วย Prettier (ไม่เปลี่ยนพฤติกรรม)
 - Battle Lab ใน sandbox: เลือกมอนสเตอร์/สกิล หยุด/ก้าวทีละเฟรม ปรับความเร็ว
 

@@ -30,13 +30,13 @@ function make({ state = {}, snapshot = {}, prefs, memory } = {}) {
   };
 }
 
-test('says nothing when there is nothing worth saying', async () => {
+test('[happy] says nothing when there is nothing worth saying', async () => {
   const { c, shown } = make({ prefs: { level: 'quiet' } });
   assert.equal(await c.tick(), null);
   assert.equal(shown.length, 0);
 });
 
-test('suggests committing when the repo is dirty, then respects the gap', async () => {
+test('[happy] suggests committing when the repo is dirty, then respects the gap', async () => {
   const { c, shown, saved, advance } = make({
     snapshot: { git: { isRepo: true, branch: 'main', changed: 9, ahead: 0, behind: 0, lastCommitAgeMin: 5 } }
   });
@@ -49,7 +49,7 @@ test('suggests committing when the repo is dirty, then respects the gap', async 
   assert.equal(await c.tick(), null); // too soon
 });
 
-test('stays quiet while the user is busy', async () => {
+test('[happy] stays quiet while the user is busy', async () => {
   const { c, shown } = make({
     state: { busy: true },
     snapshot: { git: { isRepo: true, branch: 'm', changed: 20, ahead: 0, behind: 0, lastCommitAgeMin: 5 } }
@@ -58,7 +58,7 @@ test('stays quiet while the user is busy', async () => {
   assert.equal(shown.length, 0);
 });
 
-test('reports a failed job and names it', async () => {
+test('[happy] reports a failed job and names it', async () => {
   const jobs = [{ id: 'a', title: 'Refactor API', status: 'error', endedAt: T0 - 2 * MIN }];
   const { c } = make({ state: { jobs } });
   const pick = await c.tick();
@@ -66,7 +66,7 @@ test('reports a failed job and names it', async () => {
   assert.match(pick.text, /Refactor API/);
 });
 
-test('welcome back after a long absence counts finished jobs', async () => {
+test('[happy] welcome back after a long absence counts finished jobs', async () => {
   const jobs = [
     { id: 'a', title: 'x', status: 'done', endedAt: T0 + 20 * MIN },
     { id: 'b', title: 'y', status: 'done', endedAt: T0 + 25 * MIN }
@@ -79,7 +79,7 @@ test('welcome back after a long absence counts finished jobs', async () => {
   assert.match(pick.text, /2/);
 });
 
-test('long continuous activity leads to a break reminder; stillness resets it', async () => {
+test('[happy] long continuous activity leads to a break reminder; stillness resets it', async () => {
   const ctl = make({ prefs: { level: 'chatty' } });
   for (let i = 0; i < 20; i++) {
     ctl.advance(5);
@@ -91,7 +91,7 @@ test('long continuous activity leads to a break reminder; stillness resets it', 
   );
 });
 
-test('clipboard text is ignored unless the user opted in', async () => {
+test('[happy] [llm:LLM02] clipboard text is ignored unless the user opted in', async () => {
   const text = 'TypeError: x is not a function\n    at run (a.js:1:2)';
   const off = make({ snapshot: { clipboardText: text } });
   assert.notEqual((await off.c.tick())?.id, 'clip-error');
@@ -99,7 +99,7 @@ test('clipboard text is ignored unless the user opted in', async () => {
   assert.equal((await on.c.tick())?.id, 'clip-error');
 });
 
-test('mute and setPrefs change behaviour and are persisted', async () => {
+test('[happy] mute and setPrefs change behaviour and are persisted', async () => {
   const ctl = make({
     snapshot: { git: { isRepo: true, branch: 'main', changed: 9, ahead: 0, behind: 0, lastCommitAgeMin: 5 } }
   });
@@ -110,7 +110,7 @@ test('mute and setPrefs change behaviour and are persisted', async () => {
   assert.equal(ctl.saved.at(-1).prefs.enabled, false);
 });
 
-test('preview shows the best message regardless of cooldowns', async () => {
+test('[happy] preview shows the best message regardless of cooldowns', async () => {
   const ctl = make({
     snapshot: { git: { isRepo: true, branch: 'main', changed: 9, ahead: 0, behind: 0, lastCommitAgeMin: 5 } }
   });
@@ -120,7 +120,7 @@ test('preview shows the best message regardless of cooldowns', async () => {
   assert.equal(ctl.shown.length, 2);
 });
 
-test('a failing snapshot does not break the tick', async () => {
+test('[error] [sec:A10] a failing snapshot does not break the tick', async () => {
   const c = createCompanion({
     now: () => T0,
     getState: () => ({ jobs: [] }),

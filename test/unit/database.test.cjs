@@ -16,7 +16,7 @@ const newDb = async () => {
   return { db, file };
 };
 
-test('settings round-trip any JSON value and overwrite in place', async () => {
+test('[edge] settings round-trip any JSON value and overwrite in place', async () => {
   const { db } = await newDb();
   assert.equal(db.getSetting('missing', 'fallback'), 'fallback');
   db.setSetting('n', 42);
@@ -27,7 +27,7 @@ test('settings round-trip any JSON value and overwrite in place', async () => {
   assert.deepEqual(db.getAllSettings(), { n: 43, o: { a: [1, 2], b: 'x' } });
 });
 
-test('data survives closing and reopening the file', async () => {
+test('[edge] data survives closing and reopening the file', async () => {
   const { db, file } = await newDb();
   db.setSetting('k', 'v');
   const s = db.createSession({ title: 'kept', project_path: 'C:/P' });
@@ -39,14 +39,14 @@ test('data survives closing and reopening the file', async () => {
   assert.equal(again.getMessages(s.id)[0].content, 'hello');
 });
 
-test('saving writes a temporary file and swaps it in; none is left behind', async () => {
+test('[edge] [sec:A08] saving writes a temporary file and swaps it in; none is left behind', async () => {
   const { db, file } = await newDb();
   db.setSetting('a', 1);
   assert.equal(fs.existsSync(`${file}.tmp`), false);
   assert.ok(fs.statSync(file).size > 0);
 });
 
-test('messages come back oldest first and respect the limit', async () => {
+test('[happy] messages come back oldest first and respect the limit', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   for (let i = 1; i <= 5; i++)
@@ -57,7 +57,7 @@ test('messages come back oldest first and respect the limit', async () => {
   );
 });
 
-test('changes are stored as JSON and come back as objects', async () => {
+test('[happy] changes are stored as JSON and come back as objects', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const changes = {
@@ -74,7 +74,7 @@ test('changes are stored as JSON and come back as objects', async () => {
   assert.equal(db.getMessages(s.id)[1].changes, null);
 });
 
-test("updating a message's changes persists (undo marks files as reverted)", async () => {
+test("[happy] updating a message's changes persists (undo marks files as reverted)", async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x', changes: { files: [{ path: 'a' }] } });
@@ -82,7 +82,7 @@ test("updating a message's changes persists (undo marks files as reverted)", asy
   assert.equal(db.getMessage(m.id).changes.files[0].reverted, true);
 });
 
-test('corrupt changes JSON reads as null instead of throwing', async () => {
+test('[error] [sec:A10] corrupt changes JSON reads as null instead of throwing', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x' });
@@ -91,7 +91,7 @@ test('corrupt changes JSON reads as null instead of throwing', async () => {
   assert.equal(db.getMessages(s.id)[0].changes, null);
 });
 
-test('sessions list their message count and files changed, ignoring undone files', async () => {
+test('[happy] sessions list their message count and files changed, ignoring undone files', async () => {
   const { db } = await newDb();
   const s = db.createSession({ title: 'a' });
   db.addMessage({ session_id: s.id, role: 'user', content: 'go' });
@@ -109,7 +109,7 @@ test('sessions list their message count and files changed, ignoring undone files
   assert.equal(rows[other.id].files_changed, 0);
 });
 
-test('sessions are listed most recently updated first, and adding a message bumps one', async () => {
+test('[happy] sessions are listed most recently updated first, and adding a message bumps one', async () => {
   const { db } = await newDb();
   const a = db.createSession({ title: 'a' });
   await new Promise((r) => setTimeout(r, 5));
@@ -126,7 +126,7 @@ test('sessions are listed most recently updated first, and adding a message bump
   );
 });
 
-test('deleting a session removes its messages and nothing else', async () => {
+test('[happy] deleting a session removes its messages and nothing else', async () => {
   const { db } = await newDb();
   const a = db.createSession();
   const b = db.createSession();
@@ -141,7 +141,7 @@ test('deleting a session removes its messages and nothing else', async () => {
   assert.equal(db.getMessages(b.id).length, 1);
 });
 
-test('clearMessages empties one chat and keeps the session', async () => {
+test('[happy] clearMessages empties one chat and keeps the session', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   db.addMessage({ session_id: s.id, role: 'user', content: 'x' });
@@ -150,7 +150,7 @@ test('clearMessages empties one chat and keeps the session', async () => {
   assert.equal(db.listSessions().length, 1);
 });
 
-test('recent projects: newest first, no duplicates (case-insensitive), capped at 12', async () => {
+test('[edge] recent projects: newest first, no duplicates (case-insensitive), capped at 12', async () => {
   const { db } = await newDb();
   for (let i = 0; i < 15; i++) db.addRecentProject(path.join(tmp, `p${i}`));
   db.addRecentProject(path.join(tmp, 'P3').toUpperCase());
@@ -160,7 +160,7 @@ test('recent projects: newest first, no duplicates (case-insensitive), capped at
   assert.ok(list[0].toLowerCase().endsWith('p3'));
 });
 
-test('an old database (no session_id, no changes column) is migrated and loses nothing', async () => {
+test('[edge] an old database (no session_id, no changes column) is migrated and loses nothing', async () => {
   const file = path.join(tmp, 'old.sqlite');
   const SQL = await initSqlJs();
   const old = new SQL.Database();
@@ -183,7 +183,7 @@ test('an old database (no session_id, no changes column) is migrated and loses n
   assert.equal(db.getMessages(sessions[0].id).length, 2);
 });
 
-test('memories: scoped by project, de-duplicated, capped and deletable', async () => {
+test('[edge] [llm:LLM04] [llm:LLM10] memories: scoped by project, de-duplicated, capped and deletable', async () => {
   const { db, file } = await newDb();
   const added = db.addMemories(['Prefers Thai replies', 'prefers thai replies', '  ', 'ab'], null);
   assert.deepEqual(added, ['Prefers Thai replies']);
@@ -210,4 +210,15 @@ test('memories: scoped by project, de-duplicated, capped and deletable', async (
   assert.equal(db2.listAllMemories()[0].text, 'fact number 11');
   db2.clearMemories();
   assert.equal(db2.listAllMemories().length, 0);
+});
+
+test('[perf] a chat with 500 messages lists quickly', async () => {
+  const { db } = await newDb();
+  const s = db.createSession({ title: 'big' });
+  for (let i = 0; i < 500; i++)
+    db.addMessage({ session_id: s.id, role: i % 2 ? 'assistant' : 'user', content: `message ${i}` });
+  const t0 = performance.now();
+  for (let i = 0; i < 100; i++) db.getMessages(s.id, 80);
+  assert.ok(db.getMessages(s.id, 80).length === 80);
+  assert.ok(performance.now() - t0 < 1500);
 });

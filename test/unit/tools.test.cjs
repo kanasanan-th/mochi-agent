@@ -82,20 +82,20 @@ put('.claude/commands/git/commit.md', 'Write a commit message.\n');
 put('.codex/prompts/explain.md', 'Explain this code.\n');
 put('work/proj/.claude/commands/local.md', 'Project command.\n');
 
-test('parseFrontmatter reads simple keys and returns the body', () => {
+test('[happy] parseFrontmatter reads simple keys and returns the body', () => {
   const { meta, body } = tools.parseFrontmatter('---\nname: x\ndescription: "quoted: value"\n---\nbody\n');
   assert.deepEqual(meta, { name: 'x', description: 'quoted: value' });
   assert.equal(body, 'body\n');
   assert.deepEqual(tools.parseFrontmatter('no frontmatter'), { meta: {}, body: 'no frontmatter' });
 });
 
-test('Claude MCP servers: user, project and .mcp.json, with the right status', () => {
+test('[happy] Claude MCP servers: user, project and .mcp.json, with the right status', () => {
   const { mcp } = tools.listTools('claude', project);
   assert.deepEqual(mcp.map((m) => m.name).sort(), ['alpha', 'beta', 'delta', 'gamma']);
   assert.ok(mcp.every((m) => m.switchable));
 });
 
-test('Claude MCP servers outside any project only show the user ones', () => {
+test('[edge] Claude MCP servers outside any project only show the user ones', () => {
   assert.deepEqual(
     tools
       .listTools('claude', null)
@@ -105,7 +105,7 @@ test('Claude MCP servers outside any project only show the user ones', () => {
   );
 });
 
-test('Codex MCP servers come from config.toml tables, honouring enabled = false', () => {
+test('[happy] Codex MCP servers come from config.toml tables, honouring enabled = false', () => {
   const { mcp } = tools.listTools('codex', null);
   assert.deepEqual(mcp.map((m) => m.name).sort(), ['dotted.name', 'node_repl', 'parked', 'remote']);
   assert.equal(mcp.find((m) => m.name === 'parked').configuredOff, true);
@@ -113,11 +113,11 @@ test('Codex MCP servers come from config.toml tables, honouring enabled = false'
   assert.equal(mcp.find((m) => m.name === 'node_repl').detail, 'node_repl');
 });
 
-test('other CLIs list no MCP servers and cannot switch them', () => {
+test('[edge] other CLIs list no MCP servers and cannot switch them', () => {
   for (const id of ['agy', 'opencode', 'gemini', 'demo']) assert.deepEqual(tools.listTools(id, null).mcp, []);
 });
 
-test('no secret ever appears in what is sent to the page', () => {
+test('[happy] [sec:A04] [llm:LLM02] no secret ever appears in what is sent to the page', () => {
   for (const id of ['claude', 'codex']) {
     const json = JSON.stringify(tools.listTools(id, project));
     assert.equal(json.includes(SECRET), false, `${id} leaked a token`);
@@ -126,14 +126,14 @@ test('no secret ever appears in what is sent to the page', () => {
   }
 });
 
-test('skills: first folder wins, bad names and folders without SKILL.md are skipped', () => {
+test('[edge] skills: first folder wins, bad names and folders without SKILL.md are skipped', () => {
   const names = tools.listTools('claude', null).skills.map((s) => s.name);
   assert.deepEqual(names, ['named-differently', 'review-pr']);
   const review = tools.listTools('claude', null).skills.find((s) => s.name === 'review-pr');
   assert.equal(review.description, 'Reviews a pull request for bugs');
 });
 
-test('project skills and commands are added when a project is given', () => {
+test('[happy] project skills and commands are added when a project is given', () => {
   assert.ok(tools.listTools('claude', project).skills.some((s) => s.name === 'local-skill'));
   assert.ok(tools.listTools('claude', project).commands.some((c) => c.name === 'local'));
   assert.equal(
@@ -142,24 +142,24 @@ test('project skills and commands are added when a project is given', () => {
   );
 });
 
-test('commands: nested folders become "folder:name"; Codex prompts are included', () => {
+test('[edge] commands: nested folders become "folder:name"; Codex prompts are included', () => {
   const names = tools.listTools('claude', null).commands.map((c) => c.name);
   assert.deepEqual(names, ['explain', 'fix', 'git:commit', 'summarise']);
 });
 
-test('a command takes its description from frontmatter, else the first heading', () => {
+test('[happy] a command takes its description from frontmatter, else the first heading', () => {
   const cmds = tools.listTools('claude', null).commands;
   assert.equal(cmds.find((c) => c.name === 'fix').description, 'Fix an issue');
   assert.equal(cmds.find((c) => c.name === 'summarise').description, 'Summarise the diff');
 });
 
-test('expandSlash: a command fills $ARGUMENTS and drops its frontmatter', () => {
+test('[happy] expandSlash: a command fills $ARGUMENTS and drops its frontmatter', () => {
   const r = tools.expandSlash('/fix the login bug', null);
   assert.deepEqual(r.used, { kind: 'command', name: 'fix' });
   assert.equal(r.text, 'Please fix: the login bug\nThen run the tests.');
 });
 
-test('expandSlash: arguments are appended when the command has no placeholder', () => {
+test('[happy] expandSlash: arguments are appended when the command has no placeholder', () => {
   assert.equal(
     tools.expandSlash('/summarise only src/', null).text,
     '# Summarise the diff\nSummarise the staged changes.\n\nonly src/'
@@ -167,7 +167,7 @@ test('expandSlash: arguments are appended when the command has no placeholder', 
   assert.equal(tools.expandSlash('/summarise', null).text, '# Summarise the diff\nSummarise the staged changes.');
 });
 
-test('expandSlash: a skill is wrapped with its instructions and the task', () => {
+test('[happy] expandSlash: a skill is wrapped with its instructions and the task', () => {
   const r = tools.expandSlash('/review-pr #42', null);
   assert.deepEqual(r.used, { kind: 'skill', name: 'review-pr' });
   assert.match(r.text, /Follow the skill "review-pr"/);
@@ -176,13 +176,13 @@ test('expandSlash: a skill is wrapped with its instructions and the task', () =>
   assert.doesNotMatch(r.text, /name: review-pr/, 'frontmatter must not leak into the prompt');
 });
 
-test('expandSlash: a command beats a skill of the same name; multi-line arguments survive', () => {
+test('[edge] expandSlash: a command beats a skill of the same name; multi-line arguments survive', () => {
   put('.claude/commands/review-pr.md', 'COMMAND VERSION $ARGUMENTS');
   assert.equal(tools.expandSlash('/review-pr a\nb', null).text, 'COMMAND VERSION a\nb');
   fs.unlinkSync(path.join(home, '.claude/commands/review-pr.md'));
 });
 
-test('expandSlash leaves ordinary text and unknown or path-like names alone', () => {
+test('[edge] [notfound] expandSlash leaves ordinary text and unknown or path-like names alone', () => {
   for (const text of ['hello', '/nope hi', '/usr/bin/node', ' /fix leading space', '']) {
     const r = tools.expandSlash(text, null);
     assert.equal(r.used, null, text);
@@ -190,7 +190,7 @@ test('expandSlash leaves ordinary text and unknown or path-like names alone', ()
   }
 });
 
-test('claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads no MCP at all)', () => {
+test('[edge] [llm:LLM06] claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads no MCP at all)', () => {
   for (const enabled of [[], undefined, ['not-a-server']]) {
     const m = tools.claudeMcpArgs(project, enabled);
     assert.deepEqual(m.args, []);
@@ -198,7 +198,7 @@ test('claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads n
   }
 });
 
-test('claudeMcpArgs: only the enabled servers go into a private temp file, which is then removed', () => {
+test('[happy] [llm:LLM06] claudeMcpArgs: only the enabled servers go into a private temp file, which is then removed', () => {
   const m = tools.claudeMcpArgs(project, ['beta', 'gamma']);
   assert.equal(m.args[0], '--mcp-config');
   assert.equal(m.args[2], '--strict-mcp-config');
@@ -215,13 +215,13 @@ test('claudeMcpArgs: only the enabled servers go into a private temp file, which
   m.cleanup(); // twice is fine
 });
 
-test('claudeMcpArgs: switching a server off means it is simply not in the list', () => {
+test('[happy] [llm:LLM06] claudeMcpArgs: switching a server off means it is simply not in the list', () => {
   const m = tools.claudeMcpArgs(project, ['alpha', 'delta']);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(m.args[1], 'utf8')).mcpServers).sort(), ['alpha', 'delta']);
   m.cleanup();
 });
 
-test('codexMcpArgs: every known server that is not enabled is switched off', () => {
+test('[happy] [llm:LLM06] codexMcpArgs: every known server that is not enabled is switched off', () => {
   assert.deepEqual(tools.codexMcpArgs(['rea', 'node_repl', 'keep'], ['keep']), [
     '-c',
     'mcp_servers.rea.enabled=false',
@@ -232,14 +232,20 @@ test('codexMcpArgs: every known server that is not enabled is switched off', () 
   assert.deepEqual(tools.codexMcpArgs(['a'], []), ['-c', 'mcp_servers.a.enabled=false']);
 });
 
-test('codexMcpArgs: unsafe names are skipped, and nothing known means no flags', () => {
+test('[error] [sec:A05] [llm:LLM06] codexMcpArgs: unsafe names are skipped, and nothing known means no flags', () => {
   assert.deepEqual(tools.codexMcpArgs(['a.b', 'x y', 'quote"', ''], []), []);
   assert.deepEqual(tools.codexMcpArgs(undefined, ['x']), []);
   assert.deepEqual(tools.codexMcpArgs([], []), []);
 });
 
-test('a broken config file does not throw', () => {
+test('[error] [sec:A10] a broken config file does not throw', () => {
   put('.claude.json', '{ this is not json');
   assert.doesNotThrow(() => tools.listTools('claude', project));
   assert.deepEqual(tools.listTools('claude', null).mcp, []);
+});
+
+test('[perf] expanding slash text thousands of times is cheap', () => {
+  const t0 = performance.now();
+  for (let i = 0; i < 5000; i++) tools.expandSlash('just a normal sentence with /usr/bin in it', null);
+  assert.ok(performance.now() - t0 < 1000);
 });

@@ -28,11 +28,11 @@ const write = (root, rel, content) => {
 };
 const byPath = (files) => Object.fromEntries(files.map((f) => [f.path, f]));
 
-test('git is available (the rest of this file needs it)', async () => {
+test('[happy] git is available (the rest of this file needs it)', async () => {
   assert.equal(await snapshots.isAvailable(), true);
 });
 
-test('lists added, modified and deleted files with line counts', async () => {
+test('[happy] lists added, modified and deleted files with line counts', async () => {
   const root = project({ 'src/a.txt': 'one\ntwo\n', 'src/b.txt': 'keep\n', 'c.txt': 'same\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'src/a.txt', 'one\nTWO\nthree\n');
@@ -49,21 +49,21 @@ test('lists added, modified and deleted files with line counts', async () => {
   assert.deepEqual([files['src/b.txt'].added, files['src/b.txt'].removed], [0, 1]);
 });
 
-test('identical snapshots report nothing', async () => {
+test('[edge] identical snapshots report nothing', async () => {
   const root = project({ 'a.txt': 'x\n' });
   const a = await snapshots.snapshot(root, '');
   const b = await snapshots.snapshot(root, '');
   assert.deepEqual(await snapshots.changedFiles(root, a, b), []);
 });
 
-test('the project is never touched: no .git folder is created in it', async () => {
+test('[happy] [llm:LLM06] [sec:A01] the project is never touched: no .git folder is created in it', async () => {
   const root = project({ 'a.txt': 'x\n' });
   await snapshots.snapshot(root, '');
   assert.equal(fs.existsSync(path.join(root, '.git')), false);
   assert.deepEqual(fs.readdirSync(root), ['a.txt']);
 });
 
-test('works inside a project that is itself a git repository, and leaves it alone', async () => {
+test('[happy] works inside a project that is itself a git repository, and leaves it alone', async () => {
   const root = project({ 'a.txt': 'x\n' });
   require('child_process').execFileSync('git', ['init', '-q'], { cwd: root });
   const gitBefore = fs.readdirSync(path.join(root, '.git')).sort();
@@ -74,7 +74,7 @@ test('works inside a project that is itself a git repository, and leaves it alon
   assert.deepEqual(fs.readdirSync(path.join(root, '.git')).sort(), gitBefore);
 });
 
-test('dependency folders and logs are not tracked', async () => {
+test('[edge] dependency folders and logs are not tracked', async () => {
   const root = project({
     'src/a.txt': 'x\n',
     'node_modules/x/i.js': '1',
@@ -95,7 +95,7 @@ test('dependency folders and logs are not tracked', async () => {
   );
 });
 
-test('a scoped snapshot only sees its sub-folder', async () => {
+test('[edge] a scoped snapshot only sees its sub-folder', async () => {
   const root = project({ 'src/a.txt': 'x\n', 'docs/d.txt': 'x\n' });
   const before = await snapshots.snapshot(root, 'src');
   write(root, 'docs/d.txt', 'changed outside the scope\n');
@@ -107,7 +107,7 @@ test('a scoped snapshot only sees its sub-folder', async () => {
   );
 });
 
-test('diff shows the change', async () => {
+test('[happy] diff shows the change', async () => {
   const root = project({ 'a.txt': 'one\ntwo\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'one\n2\n');
@@ -118,7 +118,7 @@ test('diff shows the change', async () => {
   assert.match(diff, /^\+2$/m);
 });
 
-test('undo restores a modified file byte for byte, CRLF included', async () => {
+test('[happy] [llm:LLM06] undo restores a modified file byte for byte, CRLF included', async () => {
   const root = project({ 'a.txt': 'line1\r\nline2\r\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'line1\r\nCHANGED\r\n');
@@ -127,7 +127,7 @@ test('undo restores a modified file byte for byte, CRLF included', async () => {
   assert.equal(read(root, 'a.txt'), 'line1\r\nline2\r\n');
 });
 
-test('undo brings back a deleted file and removes an added one', async () => {
+test('[happy] undo brings back a deleted file and removes an added one', async () => {
   const root = project({ 'gone.txt': 'precious\n' });
   const before = await snapshots.snapshot(root, '');
   fs.unlinkSync(path.join(root, 'gone.txt'));
@@ -139,7 +139,7 @@ test('undo brings back a deleted file and removes an added one', async () => {
   assert.equal(fs.existsSync(path.join(root, 'extra/new.txt')), false);
 });
 
-test('binary files survive an undo unchanged', async () => {
+test('[edge] binary files survive an undo unchanged', async () => {
   const root = project({});
   const bytes = Buffer.from([0, 1, 2, 3, 255, 254, 0, 10, 13]);
   fs.writeFileSync(path.join(root, 'b.bin'), bytes);
@@ -150,7 +150,7 @@ test('binary files survive an undo unchanged', async () => {
   assert.deepEqual(fs.readFileSync(path.join(root, 'b.bin')), bytes);
 });
 
-test('a file edited again after the job is not overwritten unless forced', async () => {
+test('[edge] [llm:LLM06] a file edited again after the job is not overwritten unless forced', async () => {
   const root = project({ 'a.txt': 'original\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'by the agent\n');
@@ -164,7 +164,7 @@ test('a file edited again after the job is not overwritten unless forced', async
   assert.equal(read(root, 'a.txt'), 'original\n');
 });
 
-test('undoing something that is already back to how it was is a no-op, not a conflict', async () => {
+test('[edge] undoing something that is already back to how it was is a no-op, not a conflict', async () => {
   const root = project({ 'kept.txt': 'orig\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'n.txt', 'agent\n');
@@ -177,7 +177,7 @@ test('undoing something that is already back to how it was is a no-op, not a con
   assert.equal(read(root, 'kept.txt'), 'orig\n');
 });
 
-test('refuses paths outside the project', async () => {
+test('[error] [sec:A01] refuses paths outside the project', async () => {
   const root = project({ 'a.txt': 'x\n' });
   const before = await snapshots.snapshot(root, '');
   const after = await snapshots.snapshot(root, '');
@@ -185,7 +185,7 @@ test('refuses paths outside the project', async () => {
   await assert.rejects(snapshots.revertFile(root, before, after, '..\\escape.txt'), /outside the project/);
 });
 
-test('large files are left out, never undone and never deleted', async () => {
+test('[edge] [llm:LLM10] large files are left out, never undone and never deleted', async () => {
   const root = project({ 'small.txt': 'x\n' });
   fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(3 * 1024 * 1024, 1));
   const before = await snapshots.snapshot(root, '');
@@ -200,7 +200,7 @@ test('large files are left out, never undone and never deleted', async () => {
   assert.equal(fs.statSync(path.join(root, 'big.bin')).size, 3 * 1024 * 1024);
 });
 
-test('file names with spaces and non-ASCII characters work', async () => {
+test('[edge] file names with spaces and non-ASCII characters work', async () => {
   const root = project({ 'my docs/ไฟล์ ทดสอบ.txt': 'a\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'my docs/ไฟล์ ทดสอบ.txt', 'b\n');
@@ -214,7 +214,7 @@ test('file names with spaces and non-ASCII characters work', async () => {
   assert.equal(read(root, 'my docs/ไฟล์ ทดสอบ.txt'), 'a\n');
 });
 
-test('two projects keep separate snapshot stores', async () => {
+test('[edge] two projects keep separate snapshot stores', async () => {
   const a = project({ 'x.txt': '1\n' });
   const b = project({ 'x.txt': '1\n' });
   const sa = await snapshots.snapshot(a, '');

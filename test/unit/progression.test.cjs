@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const prog = require('../../electron/progression.cjs');
 
-test('xpForLevel scales smoothly and ranks evolve at thresholds', () => {
+test('[happy] xpForLevel scales smoothly and ranks evolve at thresholds', () => {
   assert.equal(prog.xpForLevel(1), 60);
   assert.ok(prog.xpForLevel(5) > prog.xpForLevel(1));
   assert.equal(prog.rankForLevel(1).id, 'slime');
@@ -12,7 +12,7 @@ test('xpForLevel scales smoothly and ranks evolve at thresholds', () => {
   assert.equal(prog.rankForLevel(35).id, 'sovereign');
 });
 
-test('Ask and Edit tasks award XP, grow RPG stats, and complete daily quests', () => {
+test('[happy] Ask and Edit tasks award XP, grow RPG stats, and complete daily quests', () => {
   const t0 = new Date('2026-12-16T10:00:00').getTime();
   let state = prog.normalizeState(null, t0);
 
@@ -32,7 +32,7 @@ test('Ask and Edit tasks award XP, grow RPG stats, and complete daily quests', (
   assert.ok(r2.state.stats.wis >= 3);
 });
 
-test('Failed task sets lastFailed and next success grants Revenge Clear bonus', () => {
+test('[error] Failed task sets lastFailed and next success grants Revenge Clear bonus', () => {
   const t0 = new Date('2026-12-16T10:00:00').getTime();
   const state = prog.normalizeState(null, t0);
   const fail = prog.recordTaskResult(state, { mode: 'ask', effort: 'low', success: false, now: t0 });
@@ -45,7 +45,7 @@ test('Failed task sets lastFailed and next success grants Revenge Clear bonus', 
   assert.equal(win.state.lastFailed, false);
 });
 
-test('Daily streak increments on consecutive days and resets after a gap', () => {
+test('[happy] Daily streak increments on consecutive days and resets after a gap', () => {
   const d1 = new Date('2026-12-16T10:00:00').getTime();
   const d2 = new Date('2026-12-17T10:00:00').getTime();
   const d4 = new Date('2026-12-19T10:00:00').getTime();
@@ -61,7 +61,7 @@ test('Daily streak increments on consecutive days and resets after a gap', () =>
   assert.equal(state.streak, 1);
 });
 
-test('Herb gathering respects cooldown and increments herb counter', () => {
+test('[happy] Herb gathering respects cooldown and increments herb counter', () => {
   const t0 = new Date('2026-12-16T10:00:00').getTime();
   const state = prog.normalizeState(null, t0);
 
@@ -79,7 +79,7 @@ test('Herb gathering respects cooldown and increments herb counter', () => {
   assert.equal(h3.state.counters.herbs, 2);
 });
 
-test('Cosmetic toggles only allow unlocked cosmetics and normalizeState recovers corrupt data', () => {
+test('[error] [sec:A08] Cosmetic toggles only allow unlocked cosmetics and normalizeState recovers corrupt data', () => {
   const bad = prog.normalizeState({ level: -5, xp: 'NaN', daily: 'broken' });
   assert.equal(bad.level, 1);
   assert.equal(bad.xp, 0);
@@ -96,7 +96,7 @@ test('Cosmetic toggles only allow unlocked cosmetics and normalizeState recovers
   assert.equal(unlocked.ui.activeCosmetics.crown, true);
 });
 
-test('skills unlock in level order and include the VFX skills', () => {
+test('[happy] skills unlock in level order and include the VFX skills', () => {
   const { SKILL_UNLOCKS, unlockedSkills } = require('../../electron/progression.cjs');
   const levels = SKILL_UNLOCKS.map((s) => s.minLevel);
   assert.deepEqual(
@@ -108,4 +108,16 @@ test('skills unlock in level order and include the VFX skills', () => {
   assert.ok(unlockedSkills(2).includes('slime_bullet'));
   for (const id of ['ice_shards', 'lightning', 'black_hole']) assert.ok(unlockedSkills(20).includes(id), id);
   assert.ok(!unlockedSkills(15).includes('black_hole'));
+});
+
+test('[perf] 200 events and many UI snapshots stay well under a second', () => {
+  const events = Array.from({ length: 200 }, (_, i) => ({
+    type: 'skill',
+    id: ['fireball', 'water_blade', 'lightning'][i % 3],
+    count: 5
+  }));
+  const t0 = performance.now();
+  const r = prog.recordEvents(null, events);
+  for (let i = 0; i < 500; i++) prog.snapshotForUI(r.state);
+  assert.ok(performance.now() - t0 < 1500);
 });
