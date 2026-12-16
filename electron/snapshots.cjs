@@ -212,12 +212,13 @@ async function revertFile(root, before, after, file, { force = false } = {}) {
     throw new Error('This file was too large to snapshot, so its earlier version cannot be restored');
   }
 
-  if (!force) {
-    const [expected, current] = await Promise.all([blobId(gitDir, after, file), currentBlobId(gitDir, root, file)]);
-    if (expected !== current) return { conflict: true };
-  }
-
   const original = await blobId(gitDir, before, file);
+  const [expected, current] = await Promise.all([blobId(gitDir, after, file), currentBlobId(gitDir, root, file)]);
+  // Already back to how it was (for example the user deleted an added file):
+  // nothing to do, and nothing to protect.
+  if (current === original) return { reverted: true };
+  if (!force && expected !== current) return { conflict: true };
+
   if (!original) {
     try { fs.unlinkSync(full); } catch (err) { if (err.code !== 'ENOENT') throw err; }
   } else {

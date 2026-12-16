@@ -1146,6 +1146,10 @@ async function askAI({
 }
 
 module.exports = {
+  // exported for tests
+  parseNpmCmdShim,
+  readAttachments,
+  buildConversationPrompt,
   snapshots,
   detectProviders,
   askAI,

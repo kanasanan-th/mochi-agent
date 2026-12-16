@@ -32,3 +32,17 @@ npm start
 npm run build
 npm run electron
 ```
+
+## เทส
+```bash
+npm test          # unit test (node:test) ไม่ใช้ CLI จริง ไม่เสียโควต้า ~1 นาที
+```
+ครอบ: `snapshots` (list/diff/undo, ไฟล์ใหญ่, conflict, path ออกนอกโปรเจกต์), `tools` (MCP/skills/commands, ไม่หลุด secret), `database` (migration, changes, นับไฟล์), `cliRunner` (parse JSON ของโมเดล, prompt, ไฟล์แนบ, npm shim, โมเดลของ agy), `layout` (ตำแหน่งหน้าต่างและการสลับด้าน) และตัว parse diff
+
+เทสกับ CLI จริงเปิดใช้เองเท่านั้น (ใช้โควต้าเล็กน้อย โดยเลือกโมเดลเล็ก/ถูกที่สุดของแต่ละ CLI และ effort ต่ำ):
+```bash
+MOCHI_LIVE=1 npm run test:live                      # ตรวจว่าโหมด Ask ไม่แก้ไฟล์จริง
+MOCHI_LIVE=1 MOCHI_LIVE_EDIT=1 npm run test:live    # ตรวจโหมด Edit ด้วย
+MOCHI_LIVE=1 MOCHI_LIVE_ONLY=codex,agy npm run test:live
+MOCHI_LIVE_MODEL_CODEX=gpt-6-luna ...               # เปลี่ยนโมเดลที่ใช้
+```

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "start": "npm run build && electron .",
-    "electron": "electron ."
+    "electron": "electron .",
+    "test": "node --test test/unit",
+    "test:live": "node test/live/ask-mode.live.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

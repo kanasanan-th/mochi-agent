@@ -1,4 +1,5 @@
 import { iconSvg } from './icons.js';
+import { parseDiff } from './diffParse.mjs';
 
 // Review of files an agent changed: a card under the reply, a diff viewer,
 // and undo for one file or all of them.
@@ -68,41 +69,24 @@ export function createChangesUI({ api, panel, onSound, onNotice }) {
 
   function renderDiff(text) {
     vBody.innerHTML = '';
-    const lines = String(text || '').split('\n');
-    if (lines[lines.length - 1] === '') lines.pop();
-    // Skip git's header lines (diff --git, index, ---, +++).
-    const start = lines.findIndex((l) => l.startsWith('@@'));
-    if (start === -1) {
+    const { rows, hasText } = parseDiff(text);
+    if (!hasText) {
       vBody.innerHTML = '<div class="diff-line meta">No text differences to show (binary or whitespace-only file).</div>';
       return;
     }
     const frag = document.createDocumentFragment();
-    let oldNo = 0;
-    let newNo = 0;
-    const row = (kind, a, b, mark, body) => {
+    const MARK = { add: '+', del: '−', ctx: '' };
+    for (const r of rows) {
       const el = document.createElement('div');
-      el.className = `diff-line ${kind}`;
-      el.innerHTML = `<span class="n">${a}</span><span class="n">${b}</span><span class="mk">${mark}</span><span class="t"></span>`;
-      el.querySelector('.t').textContent = body || ' ';
-      frag.appendChild(el);
-    };
-    for (const line of lines.slice(start)) {
-      if (line.startsWith('\\')) continue; // "\ No newline at end of file"
-      if (line.startsWith('@@')) {
-        const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
-        oldNo = m ? Number(m[1]) : 0;
-        newNo = m ? Number(m[2]) : 0;
-        const h = document.createElement('div');
-        h.className = 'diff-line hunk';
-        h.textContent = line;
-        frag.appendChild(h);
-      } else if (line[0] === '+') {
-        row('add', '', newNo++, '+', line.slice(1));
-      } else if (line[0] === '-') {
-        row('del', oldNo++, '', '−', line.slice(1));
+      if (r.type === 'hunk') {
+        el.className = 'diff-line hunk';
+        el.textContent = r.text;
       } else {
-        row('ctx', oldNo++, newNo++, '', line.slice(1));
+        el.className = `diff-line ${r.type}`;
+        el.innerHTML = `<span class="n">${r.oldNo}</span><span class="n">${r.newNo}</span><span class="mk">${MARK[r.type]}</span><span class="t"></span>`;
+        el.querySelector('.t').textContent = r.text || ' ';
       }
+      frag.appendChild(el);
     }
     vBody.appendChild(frag);
   }

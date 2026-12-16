@@ -1,0 +1,96 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { resolveLayout, slimeTopFor } = require('../../electron/layout.cjs');
+
+const base = { height: 740, preferred: 740, minHeight: 500, width: 460, zone: 200 };
+const area = { x: 0, y: 0, width: 1920, height: 1040 };
+
+// What the main process does after a layout decision: the window now has the
+// returned size and orientation.
+const settle = (input) => {
+  const r = resolveLayout(input);
+  return { r, again: resolveLayout({ ...input, x: r.x, y: r.y, flipped: r.flipped, height: r.height }) };
+};
+
+test('a slime low on the screen keeps the normal layout at full height', () => {
+  const r = resolveLayout({ ...base, x: 1400, y: 300, flipped: false, area });
+  assert.deepEqual(r, { x: 1400, y: 300, height: 740, flipped: false });
+});
+
+test('too close to the top: the layout flips and the slime stays where it was', () => {
+  const y = -200;
+  const before = slimeTopFor(y, false, base.height, base.zone);
+  const r = resolveLayout({ ...base, x: 1400, y, flipped: false, area });
+  assert.equal(r.flipped, true);
+  assert.equal(slimeTopFor(r.y, r.flipped, r.height, base.zone), before);
+});
+
+test('the slime never leaves the screen, whatever the input', () => {
+  for (let y = -900; y <= 1500; y += 37) {
+    for (const flipped of [false, true]) {
+      const r = resolveLayout({ ...base, x: 700, y, flipped, area });
+      const top = slimeTopFor(r.y, r.flipped, r.height, base.zone);
+      assert.ok(top >= area.y, `slime above the screen for y=${y}, flipped=${flipped}`);
+      assert.ok(top + base.zone <= area.y + area.height, `slime below the screen for y=${y}, flipped=${flipped}`);
+    }
+  }
+});
+
+test('the whole window stays on screen at every slime position', () => {
+  for (let y = -900; y <= 1500; y += 17) {
+    const r = resolveLayout({ ...base, x: 700, y, flipped: false, area });
+    assert.ok(r.y >= area.y, `window above the screen for y=${y} (got ${r.y})`);
+    assert.ok(r.y + r.height <= area.y + area.height, `window below the screen for y=${y} (got ${r.y}+${r.height})`);
+  }
+});
+
+test('a slime in the middle of the screen gets a shorter window instead of a cut-off chat', () => {
+  // Slime centred vertically on a 1040px screen: neither side holds a full 740px window.
+  const y = 520 - 100 + 2 - (740 - 200 - 2); // normal layout with the slime centred
+  const r = resolveLayout({ ...base, x: 700, y, flipped: false, area });
+  assert.ok(r.height < 740, `expected a shorter window, got ${r.height}`);
+  assert.ok(r.height >= base.minHeight);
+  assert.ok(r.y >= area.y && r.y + r.height <= area.y + area.height);
+});
+
+test('the window is never shorter than the minimum, even on a short screen', () => {
+  const short = { x: 0, y: 0, width: 1366, height: 560 };
+  for (let y = -500; y <= 700; y += 41) {
+    const r = resolveLayout({ ...base, height: 540, preferred: 540, x: 100, y, flipped: false, area: short });
+    assert.ok(r.height >= base.minHeight, `height ${r.height} below the minimum for y=${y}`);
+  }
+});
+
+test('the layout is stable: resolving its own result changes nothing', () => {
+  for (let y = -900; y <= 1500; y += 29) {
+    for (const flipped of [false, true]) {
+      const { r, again } = settle({ ...base, x: 300, y, flipped, area });
+      assert.deepEqual(again, r, `not stable for y=${y}, flipped=${flipped}`);
+    }
+  }
+});
+
+test('growing back: a window shortened earlier returns to full height when there is room', () => {
+  // Slime top at 450: neither 450px above nor 390px below fit a full chat.
+  const squeezed = resolveLayout({ ...base, x: 700, y: 450 + 200 + 2 - 740, flipped: false, area });
+  assert.ok(squeezed.height < 740);
+  // The user drags the slime down to the bottom of the screen.
+  const slimeTop = 800;
+  const y = slimeTop + 200 + 2 - squeezed.height; // normal layout, current (short) height
+  const r = resolveLayout({ ...base, height: squeezed.height, x: 700, y, flipped: squeezed.flipped, area });
+  assert.equal(r.height, 740);
+});
+
+test('x is clamped to the work area on both sides', () => {
+  assert.equal(resolveLayout({ ...base, x: -500, y: 300, flipped: false, area }).x, 0);
+  assert.equal(resolveLayout({ ...base, x: 5000, y: 300, flipped: false, area }).x, 1920 - 460);
+});
+
+test('works on a second display that does not start at 0,0', () => {
+  const second = { x: -1920, y: 200, width: 1920, height: 1000 };
+  const r = resolveLayout({ ...base, x: -1500, y: 500, flipped: false, area: second });
+  assert.ok(r.x >= second.x && r.x + base.width <= second.x + second.width);
+  const top = slimeTopFor(r.y, r.flipped, r.height, base.zone);
+  assert.ok(top >= second.y && top + base.zone <= second.y + second.height);
+  assert.ok(r.y >= second.y && r.y + r.height <= second.y + second.height);
+});

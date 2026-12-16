@@ -12,6 +12,7 @@ const {
   snapshots
 } = require('./cliRunner.cjs');
 const tools = require('./tools.cjs');
+const layout = require('./layout.cjs');
 
 const WINDOW_WIDTH = 460;
 const PREFERRED_HEIGHT = 740;
@@ -68,34 +69,28 @@ function clampToDisplays(x, y) {
 // the top of the window, chat and bubble below. The slime itself never moves.
 // ---------------------------------------------------------------------------
 const SLIME_ZONE = 200; // slime canvas height
-const ZONE_GAP_BOTTOM = 2; // #app bottom padding (normal layout)
-const ZONE_GAP_TOP = 2; // #app top padding (flipped layout)
+const MIN_CHAT_HEIGHT = 300; // the chat never gets shorter than this
 let layoutFlipped = false;
 
-function slimeTopFor(y, flipped) {
-  return flipped ? y + ZONE_GAP_TOP : y + windowHeight() - ZONE_GAP_BOTTOM - SLIME_ZONE;
-}
-
-// Given a window position in the current orientation, returns the position and
-// orientation that keep the slime in place and the whole window on screen.
-function resolveLayout(x, y, flipped) {
-  const h = windowHeight();
-  const slimeTop = slimeTopFor(y, flipped);
+// Picks the display the slime is on and lets layout.cjs decide where the
+// window goes and which way round it is.
+function resolveLayout(x, y, flipped, height = windowHeight()) {
+  const slimeTop = layout.slimeTopFor(y, flipped, height, SLIME_ZONE);
   const area = screen.getDisplayNearestPoint({
     x: Math.round(x + WINDOW_WIDTH / 2),
     y: Math.round(slimeTop + SLIME_ZONE / 2)
   }).workArea;
-
-  // Keep the slime itself fully on this display; it is never moved otherwise.
-  const top = Math.min(Math.max(slimeTop, area.y), area.y + area.height - SLIME_ZONE);
-  const need = h - ZONE_GAP_BOTTOM - SLIME_ZONE;
-  const above = top - area.y;
-  const below = area.y + area.height - (top + SLIME_ZONE);
-  // Flip only when the chat does not fit above and there is more room below.
-  const nextFlipped = above < need && below > above;
-  const ny = nextFlipped ? top - ZONE_GAP_TOP : top - need;
-  const nx = Math.min(Math.max(x, area.x), area.x + area.width - WINDOW_WIDTH);
-  return { x: Math.round(nx), y: Math.round(ny), flipped: nextFlipped };
+  return layout.resolveLayout({
+    x,
+    y,
+    flipped,
+    height,
+    preferred: windowHeight(),
+    minHeight: SLIME_ZONE + MIN_CHAT_HEIGHT,
+    width: WINDOW_WIDTH,
+    zone: SLIME_ZONE,
+    area
+  });
 }
 
 function setLayoutFlipped(flipped) {
@@ -108,12 +103,13 @@ function setLayoutFlipped(flipped) {
 // Re-checks the current window position, flips the layout if needed and saves it.
 function settleWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return null;
-  const [x, y] = mainWindow.getPosition();
-  const next = resolveLayout(x, y, layoutFlipped);
+  const b = mainWindow.getBounds();
+  const next = resolveLayout(b.x, b.y, layoutFlipped, b.height);
   setLayoutFlipped(next.flipped);
-  mainWindow.setPosition(next.x, next.y, false);
+  mainWindow.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: next.height }, false);
   db.setSetting('window_x', next.x);
   db.setSetting('window_y', next.y);
+  db.setSetting('window_h', next.height);
   return next;
 }
 
@@ -121,9 +117,10 @@ function resetWindowPosition() {
   if (!mainWindow || mainWindow.isDestroyed()) return null;
   const pos = getDefaultPosition();
   setLayoutFlipped(false);
-  mainWindow.setPosition(pos.x, pos.y);
+  mainWindow.setBounds({ x: pos.x, y: pos.y, width: WINDOW_WIDTH, height: windowHeight() });
   db.setSetting('window_x', pos.x);
   db.setSetting('window_y', pos.y);
+  db.setSetting('window_h', windowHeight());
   return pos;
 }
 
@@ -133,9 +130,12 @@ function createWindow() {
   const saved =
     typeof savedX === 'number' && typeof savedY === 'number' ? clampToDisplays(savedX, savedY) : null;
   let pos;
+  let height = windowHeight();
   if (saved) {
-    const next = resolveLayout(saved.x, saved.y, db.getSetting('layout_flipped', false) === true);
+    const savedH = db.getSetting('window_h', null);
+    const next = resolveLayout(saved.x, saved.y, db.getSetting('layout_flipped', false) === true, typeof savedH === 'number' ? savedH : height);
     pos = { x: next.x, y: next.y };
+    height = next.height;
     layoutFlipped = next.flipped;
   } else {
     pos = getDefaultPosition();
@@ -145,7 +145,7 @@ function createWindow() {
 
   mainWindow = new BrowserWindow({
     width: WINDOW_WIDTH,
-    height: windowHeight(),
+    height,
     x: pos.x,
     y: pos.y,
     title: '',
