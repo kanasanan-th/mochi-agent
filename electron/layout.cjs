@@ -23,7 +23,8 @@ function slimeTopFor(y, flipped, height, zone) {
 //   height     current window height
 //   preferred  height the window should have when there is room
 //   minHeight  never shorter than this (the chat needs some room)
-function resolveLayout({ x, y, flipped, height, preferred = height, minHeight = 0, width, zone, area }) {
+//   lockFlip   keep the current orientation instead of choosing one
+function resolveLayout({ x, y, flipped, height, preferred = height, minHeight = 0, width, zone, area, lockFlip = false }) {
   const slimeTop = slimeTopFor(y, flipped, height, zone);
 
   // Keep the slime itself, with the window's small padding around it, fully on
@@ -37,7 +38,8 @@ function resolveLayout({ x, y, flipped, height, preferred = height, minHeight = 
   const wantAbove = preferred - ZONE_GAP_BOTTOM - zone;
 
   // Flip only when the chat does not fit above and there is more room below.
-  const nextFlipped = roomAbove < wantAbove && roomBelow > roomAbove;
+  // (lockFlip keeps the current side, so resizing the chat never makes it jump.)
+  const nextFlipped = lockFlip ? flipped : roomAbove < wantAbove && roomBelow > roomAbove;
 
   let h;
   let ny;

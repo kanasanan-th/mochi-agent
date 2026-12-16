@@ -1512,6 +1512,7 @@ els.speechToast.addEventListener('mouseleave', () => {
 // ---------------------------------------------------------------------------
 let captureMouse = false;
 let isDragging = false;
+let resizing = false;
 
 function setCapture(capture) {
   if (captureMouse === capture) return;
@@ -1527,7 +1528,7 @@ function overSlimeBody(clientX, clientY) {
 }
 
 window.addEventListener('mousemove', (e) => {
-  if (isDragging || openDropdown) {
+  if (isDragging || resizing || openDropdown) {
     setCapture(true);
     return;
   }
@@ -1881,6 +1882,97 @@ els.slimeZone.addEventListener('drop', (e) => {
 });
 
 // ---------------------------------------------------------------------------
+// Chat size: drag the panel's edge, use the arrow keys, or the header button.
+// The window grows and shrinks around the slime, which stays where it is.
+// ---------------------------------------------------------------------------
+const grip = $('panel-grip');
+const btnSize = $('btn-size');
+let chatLimits = { min: 260, max: 520, defaultHeight: 516 };
+const currentChat = () => Math.round(els.chatPanel.getBoundingClientRect().height);
+const clampChat = (h) => Math.min(Math.max(Math.round(h), chatLimits.min), chatLimits.max);
+const isTall = () => currentChat() >= chatLimits.max - 6;
+
+function updateSizeButton() {
+  const tall = isTall();
+  btnSize.innerHTML = iconSvg(tall ? 'collapse' : 'expand');
+  btnSize.title = tall ? 'Shrink chat' : 'Expand chat';
+  btnSize.setAttribute('aria-label', btnSize.title);
+}
+
+async function refreshChatLimits() {
+  try {
+    chatLimits = { ...chatLimits, ...(await api.getChatLimits()) };
+  } catch {}
+  updateSizeButton();
+}
+
+async function setChatSize(h, commit = true) {
+  const res = await api.setChatHeight(h === null ? null : clampChat(h), commit);
+  if (res) chatLimits = { ...chatLimits, min: res.min, max: res.max };
+  if (res && typeof res.flipped === 'boolean') applyLayoutFlip(res.flipped);
+  updateSizeButton();
+  return res;
+}
+
+let gripDrag = null;
+let gripFrame = 0;
+grip.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  grip.setPointerCapture(e.pointerId);
+  resizing = true;
+  setCapture(true);
+  grip.classList.add('active');
+  gripDrag = { y: e.screenY, h: currentChat(), flipped: appRoot.classList.contains('flipped'), next: currentChat() };
+});
+grip.addEventListener('pointermove', (e) => {
+  if (!gripDrag) return;
+  const dy = e.screenY - gripDrag.y;
+  gripDrag.next = clampChat(gripDrag.h + (gripDrag.flipped ? dy : -dy));
+  if (!gripFrame) {
+    gripFrame = requestAnimationFrame(() => {
+      gripFrame = 0;
+      if (gripDrag) api.setChatHeight(gripDrag.next, false);
+    });
+  }
+});
+const endGripDrag = async (e) => {
+  if (!gripDrag) return;
+  const final = gripDrag.next;
+  gripDrag = null;
+  try { grip.releasePointerCapture(e.pointerId); } catch {}
+  grip.classList.remove('active');
+  resizing = false;
+  await setChatSize(final, true);
+};
+grip.addEventListener('pointerup', endGripDrag);
+grip.addEventListener('pointercancel', endGripDrag);
+grip.addEventListener('dblclick', () => setChatSize(null, true));
+grip.addEventListener('keydown', (e) => {
+  const step = e.shiftKey ? 96 : 32;
+  const now = currentChat();
+  let next = null;
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') next = now + step;
+  else if (e.key === 'ArrowDown' || e.key === 'PageDown') next = now - step;
+  else if (e.key === 'Home') next = chatLimits.min;
+  else if (e.key === 'End') next = chatLimits.max;
+  else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    setChatSize(null, true);
+    return;
+  }
+  if (next === null) return;
+  e.preventDefault();
+  setChatSize(next, true);
+});
+
+btnSize.addEventListener('click', () => {
+  soundEngine.playTypePop();
+  setChatSize(isTall() ? null : chatLimits.max, true);
+});
+window.addEventListener('resize', updateSizeButton);
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 async function init() {
@@ -1911,6 +2003,7 @@ async function init() {
   setChatOpen(settings.chat_open);
   setVisualStatus('idle');
   refreshTools();
+  refreshChatLimits();
 
   setTimeout(() => {
     slime.triggerBounce(0.24, 1.8);

@@ -69,12 +69,22 @@ function clampToDisplays(x, y) {
 // the top of the window, chat and bubble below. The slime itself never moves.
 // ---------------------------------------------------------------------------
 const SLIME_ZONE = 200; // slime canvas height
-const MIN_CHAT_HEIGHT = 300; // the chat never gets shorter than this
+const MIN_CHAT_HEIGHT = 260; // the chat never gets shorter than this
+const CHAT_EXTRA = 224; // window height minus chat height: slime area and margins
 let layoutFlipped = false;
 
 // Picks the display the slime is on and lets layout.cjs decide where the
 // window goes and which way round it is.
-function resolveLayout(x, y, flipped, height = windowHeight()) {
+// Tallest chat that fits the primary display, and the height the user chose
+// (or the default).
+const maxChatHeight = () => Math.max(MIN_CHAT_HEIGHT, screen.getPrimaryDisplay().workArea.height - 16 - CHAT_EXTRA);
+let userChatHeight = null; // null = default
+const preferredHeight = () =>
+  typeof userChatHeight === 'number'
+    ? CHAT_EXTRA + Math.min(Math.max(userChatHeight, MIN_CHAT_HEIGHT), maxChatHeight())
+    : windowHeight();
+
+function resolveLayout(x, y, flipped, height = windowHeight(), lockFlip = false) {
   const slimeTop = layout.slimeTopFor(y, flipped, height, SLIME_ZONE);
   const area = screen.getDisplayNearestPoint({
     x: Math.round(x + WINDOW_WIDTH / 2),
@@ -85,7 +95,8 @@ function resolveLayout(x, y, flipped, height = windowHeight()) {
     y,
     flipped,
     height,
-    preferred: windowHeight(),
+    preferred: preferredHeight(),
+    lockFlip,
     minHeight: SLIME_ZONE + MIN_CHAT_HEIGHT,
     width: WINDOW_WIDTH,
     zone: SLIME_ZONE,
@@ -611,6 +622,32 @@ function registerIpc() {
   });
 
   ipcMain.handle('window:reset-position', () => resetWindowPosition());
+
+  // Resizing the chat: the window grows or shrinks around the slime, which
+  // stays where it is. `chatHeight` null = back to the default size.
+  ipcMain.handle('window:set-chat-height', (_event, { chatHeight, commit = false } = {}) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    userChatHeight = typeof chatHeight === 'number' && Number.isFinite(chatHeight) ? Math.round(chatHeight) : null;
+    const b = mainWindow.getBounds();
+    const next = resolveLayout(b.x, b.y, layoutFlipped, b.height, !commit);
+    mainWindow.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: next.height }, false);
+    if (commit) {
+      setLayoutFlipped(next.flipped);
+      db.setSetting('chat_height', userChatHeight);
+      db.setSetting('window_x', next.x);
+      db.setSetting('window_y', next.y);
+      db.setSetting('window_h', next.height);
+    }
+    return { chatHeight: next.height - CHAT_EXTRA, min: MIN_CHAT_HEIGHT, max: maxChatHeight(), flipped: next.flipped };
+  });
+
+  ipcMain.handle('window:get-chat-limits', () => ({
+    min: MIN_CHAT_HEIGHT,
+    max: maxChatHeight(),
+    current: mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds().height - CHAT_EXTRA : windowHeight() - CHAT_EXTRA,
+    isDefault: userChatHeight === null,
+    defaultHeight: windowHeight() - CHAT_EXTRA
+  }));
 }
 
 // Only one Mochi at a time: two copies would overwrite each other's database.
@@ -628,6 +665,8 @@ if (!app.requestSingleInstanceLock()) {
 
 async function startApp() {
   await db.init(path.join(app.getPath('userData'), 'slime-pet.sqlite'));
+  const savedChat = db.getSetting('chat_height', null);
+  if (typeof savedChat === 'number') userChatHeight = savedChat;
   snapshots.init(app.getPath('userData'));
   registerIpc();
   createWindow();

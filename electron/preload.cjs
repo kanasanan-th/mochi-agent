@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('slimeAPI', {
   setWindowPosition: (x, y) => ipcRenderer.send('window:set-position', { x, y }),
   saveWindowPosition: (x, y) => ipcRenderer.invoke('window:save-position', { x, y }),
   resetPosition: () => ipcRenderer.invoke('window:reset-position'),
+  setChatHeight: (chatHeight, commit = false) => ipcRenderer.invoke('window:set-chat-height', { chatHeight, commit }),
+  getChatLimits: () => ipcRenderer.invoke('window:get-chat-limits'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
 
   onCursorUpdate: (callback) => {

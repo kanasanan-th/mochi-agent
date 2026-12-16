@@ -94,3 +94,40 @@ test('works on a second display that does not start at 0,0', () => {
   assert.ok(top >= second.y && top + base.zone <= second.y + second.height);
   assert.ok(r.y >= second.y && r.y + r.height <= second.y + second.height);
 });
+
+test('lockFlip keeps the current side even where the layout would normally flip', () => {
+  const y = -200; // would flip
+  assert.equal(resolveLayout({ ...base, x: 700, y, flipped: false, area }).flipped, true);
+  const locked = resolveLayout({ ...base, x: 700, y, flipped: false, area, lockFlip: true });
+  assert.equal(locked.flipped, false);
+  const lockedFlipped = resolveLayout({ ...base, x: 700, y: 300, flipped: true, area, lockFlip: true });
+  assert.equal(lockedFlipped.flipped, true);
+});
+
+test('resizing the chat: the slime stays where it is while the window grows and shrinks', () => {
+  const y = 300;
+  const start = resolveLayout({ ...base, x: 700, y, flipped: false, area });
+  const slime = slimeTopFor(start.y, start.flipped, start.height, base.zone);
+  for (const preferred of [500, 620, 740, 900, 1000]) {
+    const r = resolveLayout({ ...base, preferred, height: start.height, x: 700, y: start.y, flipped: false, area, lockFlip: true });
+    assert.equal(slimeTopFor(r.y, r.flipped, r.height, base.zone), slime, `slime moved for preferred=${preferred}`);
+    assert.ok(r.y >= area.y && r.y + r.height <= area.y + area.height);
+  }
+});
+
+test('resizing the chat: it grows only as far as the screen allows', () => {
+  const r = resolveLayout({ ...base, preferred: 5000, x: 700, y: 300, flipped: false, area, lockFlip: true });
+  assert.ok(r.height <= 300 + 200 + 2 + 0 + 740 + 1000, 'sanity');
+  assert.ok(r.y >= area.y, 'window never goes above the screen');
+  const tall = resolveLayout({ ...base, preferred: 5000, x: 700, y: 300, flipped: false, area });
+  assert.ok(tall.y + tall.height <= area.y + area.height);
+});
+
+test('resizing in the flipped layout grows downwards, and the slime still does not move', () => {
+  const start = resolveLayout({ ...base, x: 700, y: -250, flipped: false, area }); // flips: slime near the top
+  assert.equal(start.flipped, true);
+  const slime = slimeTopFor(start.y, true, start.height, base.zone);
+  const r = resolveLayout({ ...base, preferred: 600, height: start.height, x: 700, y: start.y, flipped: true, area, lockFlip: true });
+  assert.equal(slimeTopFor(r.y, true, r.height, base.zone), slime);
+  assert.equal(r.y, start.y, 'the top edge stays put when growing downwards');
+});
