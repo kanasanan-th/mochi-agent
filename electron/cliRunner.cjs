@@ -105,6 +105,44 @@ function cancelJob(jobId, onLog, onJobsChange) {
 // spawned without a shell, while real .exe files can (and are safer, because
 // arguments are then passed untouched).
 // ---------------------------------------------------------------------------
+// npm installs CLIs on Windows as .cmd wrappers around a Node script. Running a
+// .cmd needs cmd.exe, which re-parses every argument (quotes, %VAR%, &, |,
+// newlines), so user text could break out of its argument. Instead the wrapper
+// is read and the Node script is started directly, with no shell involved.
+function parseNpmCmdShim(cmdPath) {
+  try {
+    const text = fs.readFileSync(cmdPath, 'utf8');
+    // A Node script first (the wrapper also names node.exe itself, which is
+    // only the runtime); otherwise a native .exe shipped by the package.
+    const candidates = [
+      ...[...text.matchAll(/"%~?dp0%?\\([^"%]+\.(?:c?js|mjs))"/gi)].map((m) => m[1]),
+      ...[...text.matchAll(/"%~?dp0%?\\([^"%]+\.exe)"/gi)].map((m) => m[1]).filter((p) => !/^node\.exe$/i.test(p))
+    ];
+    for (const rel of candidates) {
+      const target = path.join(path.dirname(cmdPath), rel);
+      if (fs.existsSync(target)) return target;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+let nodeRuntime = null;
+function resolveNodeRuntime() {
+  if (nodeRuntime) return Promise.resolve(nodeRuntime);
+  return new Promise((resolve) => {
+    execFile('where.exe', ['node'], { timeout: 4000, windowsHide: true }, (err, stdout) => {
+      const exe = !err && stdout ? stdout.split(/\r?\n/).map((l) => l.trim()).find((l) => /\.exe$/i.test(l)) : null;
+      // Without a Node install, Electron itself can run the script as Node.
+      nodeRuntime = exe
+        ? { command: exe, env: null }
+        : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+      resolve(nodeRuntime);
+    });
+  });
+}
+
 function resolveBinary(name) {
   if (binCache.has(name)) return Promise.resolve(binCache.get(name));
 
@@ -120,20 +158,34 @@ function resolveBinary(name) {
         .map((l) => l.trim())
         .filter(Boolean);
 
-      let result;
-      if (process.platform === 'win32') {
-        const exe = lines.find((l) => /\.(exe|com)$/i.test(l));
-        const cmd = lines.find((l) => /\.(cmd|bat)$/i.test(l));
-        if (exe) {
-          result = { name, path: exe, command: exe, shell: false };
-        } else {
-          result = { name, path: cmd || lines[0], command: name, shell: true };
-        }
-      } else {
-        result = { name, path: lines[0], command: lines[0], shell: false };
+      const finish = (result) => {
+        binCache.set(name, result);
+        resolve(result);
+      };
+
+      if (process.platform !== 'win32') {
+        finish({ name, path: lines[0], command: lines[0], shell: false });
+        return;
       }
-      binCache.set(name, result);
-      resolve(result);
+      const exe = lines.find((l) => /\.(exe|com)$/i.test(l));
+      if (exe) {
+        finish({ name, path: exe, command: exe, shell: false });
+        return;
+      }
+      const cmd = lines.find((l) => /\.(cmd|bat)$/i.test(l));
+      const script = cmd ? parseNpmCmdShim(cmd) : null;
+      if (script && /\.exe$/i.test(script)) {
+        finish({ name, path: cmd, command: script, shell: false });
+        return;
+      }
+      if (script) {
+        resolveNodeRuntime().then((node) =>
+          finish({ name, path: cmd, command: node.command, prefixArgs: [script], env: node.env, shell: false })
+        );
+        return;
+      }
+      // Last resort: an unknown wrapper that only cmd.exe can run.
+      finish({ name, path: cmd || lines[0], command: name, shell: true });
     });
   });
 }
@@ -145,13 +197,17 @@ function quoteForShell(arg) {
 }
 
 function spawnBinary(bin, args, options) {
-  const finalArgs = bin.shell ? args.map(quoteForShell) : args;
+  const finalArgs = bin.shell ? args.map(quoteForShell) : [...(bin.prefixArgs || []), ...args];
   return spawn(bin.command, finalArgs, {
     ...options,
+    env: bin.env ? { ...process.env, ...bin.env } : process.env,
     shell: bin.shell,
     windowsHide: true
   });
 }
+
+// Text that cmd.exe would interpret instead of passing through unchanged.
+const SHELL_UNSAFE = /["%!^&|<>\r\n]/;
 
 function execText(bin, args, timeoutMs = 5000) {
   return new Promise((resolve) => {
@@ -816,7 +872,18 @@ async function runAgy(ctx) {
   } else if (effort) {
     args.push('--effort', effort);
   }
-  args.push(`-p=${prompt}`);
+  const promptArg = `-p=${prompt}`;
+  if (bin.shell && SHELL_UNSAFE.test(prompt)) {
+    throw new Error(
+      `agy is installed as a wrapper script (${bin.path}) that can only run through cmd.exe, ` +
+        'which cannot pass this message safely. Install agy as a native .exe or through npm.'
+    );
+  }
+  // Windows limits a whole command line to 32,767 characters.
+  if (promptArg.length > 30000) {
+    throw new Error('This conversation is too long to pass to agy. Start a new chat and try again.');
+  }
+  args.push(promptArg);
 
   const run = await runProcess({ bin, args, stdinText: '', cwd, jobId, onLog, label: 'agy' });
   return requireOutput(run, 'agy');

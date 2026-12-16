@@ -1266,6 +1266,108 @@ button {
   --edge: var(--gold);
 }
 
+.chat-input-bar {
+  align-items: flex-end;
+}
+
+/* Settings summary --------------------------------------------------------------- */
+.settings-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: none;
+  background: var(--stone-lo);
+  box-shadow: inset 0 0 0 1px var(--stone-hi);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  text-align: left;
+}
+
+.settings-summary:hover {
+  background: var(--stone-hi);
+}
+
+.settings-summary .ss-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-summary .ss-text .muted {
+  color: var(--muted);
+}
+
+.settings-summary .chev {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--gold);
+}
+
+.settings-summary.open .chev {
+  transform: rotate(180deg);
+}
+
+.settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+textarea.field-input {
+  display: block;
+  height: 34px;
+  min-height: 34px;
+  max-height: 132px;
+  padding: 8px 11px;
+  resize: none;
+  overflow-y: auto;
+  font-family: var(--font-body);
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.session-del.armed {
+  width: auto;
+  padding: 0 7px;
+  background: var(--red);
+  color: #fff4ee;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.chat-notice {
+  align-self: center;
+  max-width: 92%;
+  padding: 3px 9px;
+  border: none;
+  background: rgba(224, 173, 68, 0.14);
+  color: var(--gold-hi);
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+
+.chat-notice.link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-notice.link:hover {
+  background: rgba(224, 173, 68, 0.26);
+}
+
 .field-input::placeholder {
   color: #6f6a5a;
 }

@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Replies are model-written HTML: no remote content, no inline scripts. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <title></title>
   </head>
   <body>
@@ -31,6 +36,14 @@
             <button id="btn-tab-history" class="tab" type="button"><span data-icon="history" data-size="13"></span>History</button>
           </nav>
 
+          <!-- One-line summary of the settings below; click to show or hide them -->
+          <button id="settings-summary" class="settings-summary" type="button" title="Show or hide project and model settings">
+            <span data-icon="lock" data-size="9"></span>
+            <span id="settings-summary-text" class="ss-text"></span>
+            <span id="settings-summary-chev" class="chev"></span>
+          </button>
+
+          <div id="settings-rows" class="settings-rows">
           <!-- Workspace: the agent may only touch Project / Scope -->
           <div class="field-row scope-row">
             <div class="dropdown grow" id="dd-project">
@@ -81,6 +94,7 @@
               <div class="dd-menu px hidden" id="dd-effort-menu"></div>
             </div>
           </div>
+          </div>
 
           <!-- Chat -->
           <div id="view-chat" class="view px">
@@ -120,7 +134,7 @@
           </div>
 
           <form id="chat-form" class="chat-input-bar">
-            <input id="chat-input" class="field-input px" type="text" placeholder="Give Mochi a task..." autocomplete="off" />
+            <textarea id="chat-input" class="field-input px" rows="1" placeholder="Give Mochi a task..." title="Enter to send, Shift+Enter for a new line, Esc to minimise" autocomplete="off" spellcheck="false"></textarea>
             <button id="btn-send" class="px-btn send" type="submit" title="Send"><span data-icon="send" data-size="14"></span></button>
           </form>
         </div>

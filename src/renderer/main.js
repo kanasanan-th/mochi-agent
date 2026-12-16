@@ -166,6 +166,50 @@ function switchTab(tab) {
   if (tab === 'history') renderSessions();
 }
 
+// ---------------------------------------------------------------------------
+// Settings summary: the project / CLI / model / effort rows fold into one line
+// so the chat gets the room. They stay open while no project is chosen.
+// ---------------------------------------------------------------------------
+const settingsRows = $('settings-rows');
+const settingsSummary = $('settings-summary');
+let settingsOpen = false;
+let summaryQueued = false;
+
+function queueSettingsSummary() {
+  if (summaryQueued) return;
+  summaryQueued = true;
+  queueMicrotask(() => {
+    summaryQueued = false;
+    renderSettingsSummary();
+  });
+}
+
+function renderSettingsSummary() {
+  const p = currentProvider();
+  const where = settings.project_path
+    ? `${esc(folderName(settings.project_path))}${settings.scope_path ? ' / ' + esc(settings.scope_path) : ''}`
+    : '<span class="muted">No project</span>';
+  const effort = EFFORT_OPTIONS.find((e) => e.id === settings.effort)?.label || settings.effort;
+  $('settings-summary-text').innerHTML =
+    `${where} <span class="muted">·</span> ${esc(p?.name || '-')} <span class="muted">·</span> ` +
+    `${esc(modelLabel(p, settings.model))} <span class="muted">·</span> ${esc(effort)}`;
+  const open = settingsOpen || !settings.project_path;
+  settingsRows.classList.toggle('hidden', !open);
+  settingsSummary.classList.toggle('open', open);
+}
+
+function setSettingsOpen(open) {
+  settingsOpen = open;
+  if (!open) closeAllDropdowns();
+  renderSettingsSummary();
+  api.saveSettings({ settings_open: open });
+}
+
+settingsSummary.addEventListener('click', () => {
+  soundEngine.playTypePop();
+  setSettingsOpen(!(settingsOpen || !settings.project_path));
+});
+
 // Replies that arrived while the Chat tab was not on screen.
 let unreadCount = 0;
 function setUnread(n) {
@@ -222,6 +266,7 @@ function addItem(menu, { html, selected = false, disabled = false, title = '', o
 }
 
 function renderProjectDropdown() {
+  queueSettingsSummary();
   const { val, menu, btn } = dd.project;
   val.textContent = settings.project_path ? folderName(settings.project_path) : 'No project';
   btn.title = settings.project_path || 'Choose a project folder first';
@@ -255,6 +300,7 @@ function applyProject(res) {
 }
 
 function renderScopeDropdown() {
+  queueSettingsSummary();
   const { val, menu, btn } = dd.scope;
   const hasProject = Boolean(settings.project_path);
   btn.disabled = !hasProject;
@@ -287,6 +333,7 @@ els.btnPickFolder.addEventListener('click', async () => {
 });
 
 function renderProviderDropdown() {
+  queueSettingsSummary();
   const { val, menu } = dd.provider;
   const active = currentProvider();
   val.textContent = active ? active.name : '-';
@@ -313,6 +360,7 @@ function renderProviderDropdown() {
 }
 
 function renderModelDropdown() {
+  queueSettingsSummary();
   const { val, menu } = dd.model;
   const active = currentProvider();
   const list = active?.models?.length ? active.models : [{ id: 'default', label: 'Default' }];
@@ -337,6 +385,7 @@ function renderModelDropdown() {
 }
 
 function renderEffortDropdown() {
+  queueSettingsSummary();
   const { val, menu } = dd.effort;
   const current = EFFORT_OPTIONS.find((e) => e.id === settings.effort) || EFFORT_OPTIONS[1];
   val.textContent = current.label;
@@ -485,20 +534,31 @@ function renderSessions() {
 
     card.addEventListener('click', async () => {
       soundEngine.playTypePop();
-      const res = await api.selectSession(s.id);
-      settings.active_session_id = res.sessionId;
-      renderMessages(res.messages || []);
-      switchTab('chat');
+      await openSession(s.id);
     });
 
+    // Two-step delete: the first click arms the button, the second deletes.
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'session-del';
     del.title = 'Delete this chat';
     del.innerHTML = iconSvg('trash', 13);
+    let armTimer = null;
     del.addEventListener('click', async (e) => {
       e.stopPropagation();
       soundEngine.playClick();
+      if (!del.classList.contains('armed')) {
+        del.classList.add('armed');
+        del.textContent = 'Delete?';
+        del.title = 'Click again to delete this chat for good';
+        armTimer = setTimeout(() => {
+          del.classList.remove('armed');
+          del.innerHTML = iconSvg('trash', 13);
+          del.title = 'Delete this chat';
+        }, 3000);
+        return;
+      }
+      clearTimeout(armTimer);
       const res = await api.deleteSession(s.id);
       sessions = res.sessions || [];
       settings.active_session_id = res.activeSessionId;
@@ -509,6 +569,47 @@ function renderSessions() {
     card.appendChild(del);
     els.sessionsList.appendChild(card);
   }
+}
+
+// Opens a saved chat and brings back the project, CLI and model it used, so
+// the agent keeps working in the same folder the chat is about.
+async function openSession(sessionId) {
+  const res = await api.selectSession(sessionId);
+  settings.active_session_id = res.sessionId;
+  renderMessages(res.messages || []);
+  switchTab('chat');
+
+  const s = sessions.find((x) => x.id === sessionId);
+  if (!s) return;
+  if (s.project_path && s.project_path !== settings.project_path) {
+    const proj = await api.setProjectFolder(s.project_path);
+    if (proj && !proj.error) applyProject(proj);
+    else showNotice(`Project folder of this chat was not found: ${s.project_path}`);
+  }
+  const provider = providers.find((p) => p.id === s.provider && p.available);
+  if (provider && provider.id !== settings.provider) {
+    settings.provider = provider.id;
+    settings.model = provider.models?.some((m) => m.id === s.model) ? s.model : provider.models?.[0]?.id || 'default';
+    renderProviderDropdown();
+    renderModelDropdown();
+    api.saveSettings({ provider: settings.provider, model: settings.model });
+  } else if (provider && provider.models?.some((m) => m.id === s.model) && s.model !== settings.model) {
+    settings.model = s.model;
+    renderModelDropdown();
+    api.saveSettings({ model: settings.model });
+  }
+}
+
+// One-line note in the chat that is not saved to history.
+function showNotice(text, onClick = null) {
+  els.chatMessages.querySelector('.empty-state')?.remove();
+  const n = document.createElement(onClick ? 'button' : 'div');
+  if (onClick) n.type = 'button';
+  n.className = `chat-notice${onClick ? ' link' : ''}`;
+  n.textContent = text;
+  if (onClick) n.addEventListener('click', onClick);
+  els.chatMessages.appendChild(n);
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
 }
 
 async function newChat() {
@@ -549,9 +650,8 @@ function setChatOpen(open) {
 function metaNode(msg) {
   const meta = document.createElement('div');
   meta.className = 'meta';
+  // Emotion and effect only drive the slime's animation; they are not shown.
   const parts = [];
-  if (msg.emotion) parts.push(`<span class="tag">${esc(msg.emotion)}</span>`);
-  if (msg.effect && msg.effect !== 'none') parts.push(`<span class="tag">${esc(msg.effect)}</span>`);
   if (msg.provider) {
     const m = msg.model && msg.model !== 'default' ? ` · ${esc(msg.model)}` : '';
     parts.push(`<span>${esc(msg.provider)}${m}</span>`);
@@ -980,13 +1080,31 @@ els.chatForm.addEventListener('submit', async (e) => {
 
   els.chatInput.value = '';
   isBusy = true;
+  // The box stays editable while Mochi works, so the next task can be drafted;
+  // only sending waits.
   els.btnSend.disabled = true;
-  els.chatInput.disabled = true;
+  autoGrowInput();
 
   appendUserBubble(text);
   soundEngine.playThinking(settings.effort);
   slime.setState('thinking', { effort: settings.effort });
   setVisualStatus('thinking', settings.effort);
+
+  const sentSessionId = settings.active_session_id;
+  const sentTitle = sessions.find((s) => s.id === sentSessionId)?.title || 'previous chat';
+  // The user may open another chat while waiting: the reply is saved to the
+  // chat it belongs to and must not be drawn into the one on screen.
+  const stillHere = () => settings.active_session_id === sentSessionId;
+  const showElsewhere = (msg) => {
+    showNotice(`Reply for "${sentTitle}" arrived. Click to open it.`, async () => {
+      await openSession(sentSessionId);
+    });
+    if (!settings.chat_open) {
+      showToast(msg.content || '');
+      finishToast(msg.content || '');
+    }
+    if (!settings.chat_open || activeTab !== 'chat') setUnread(unreadCount + 1);
+  };
 
   try {
     const res = await api.sendMessage({
@@ -996,17 +1114,19 @@ els.chatForm.addEventListener('submit', async (e) => {
       effort: settings.effort,
       projectPath: settings.project_path,
       scopePath: settings.scope_path,
-      sessionId: settings.active_session_id
+      sessionId: sentSessionId
     });
 
     if (res?.sessions) sessions = res.sessions;
+    if (activeTab === 'history') renderSessions();
 
     if (res?.assistantMsg) {
       const { emotion, effect } = res.assistantMsg;
       soundEngine.playReply(emotion);
       slime.setState(emotion || 'happy', { effort: settings.effort, effect: effect || 'sparkles', duration: 5.5 });
       setVisualStatus(emotion || 'happy');
-      await streamAssistantReply(res.assistantMsg);
+      if (stillHere()) await streamAssistantReply(res.assistantMsg);
+      else showElsewhere(res.assistantMsg);
       setTimeout(() => {
         if (!isBusy && !isDragging) setVisualStatus('idle');
       }, 2500);
@@ -1015,12 +1135,31 @@ els.chatForm.addEventListener('submit', async (e) => {
     soundEngine.playReply('confused');
     slime.setState('confused', { effect: 'question', duration: 4 });
     setVisualStatus('confused');
-    await streamAssistantReply({ role: 'assistant', content: `Error: ${err.message || err}`, emotion: 'confused', effect: 'question' });
+    const msg = { role: 'assistant', content: `Error: ${err.message || err}`, emotion: 'confused', effect: 'question' };
+    if (stillHere()) await streamAssistantReply(msg);
+    else showElsewhere(msg);
   } finally {
     isBusy = false;
     els.btnSend.disabled = false;
-    els.chatInput.disabled = false;
     if (settings.chat_open) els.chatInput.focus();
+  }
+});
+
+// Multi-line input: Enter sends, Shift+Enter adds a line, the box grows with
+// its text up to about six lines. IME composition (e.g. Thai) is left alone.
+function autoGrowInput() {
+  const box = els.chatInput;
+  box.style.height = 'auto';
+  box.style.height = `${Math.min(box.scrollHeight + 2, 132)}px`;
+}
+els.chatInput.addEventListener('input', autoGrowInput);
+els.chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    els.chatForm.requestSubmit();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    setChatOpen(false);
   }
 });
 
@@ -1052,6 +1191,7 @@ async function init() {
   sessions = data.sessions || [];
   jobs = data.jobs || [];
   settings = { ...settings, ...(data.settings || {}) };
+  settingsOpen = Boolean(settings.settings_open);
   applyLayoutFlip(settings.layout_flipped);
 
   soundEngine.setEnabled(settings.sound_enabled);

@@ -308,6 +308,7 @@ function registerIpc() {
         effort,
         sound_enabled: settings.sound_enabled !== false,
         chat_open: Boolean(settings.chat_open),
+        settings_open: Boolean(settings.settings_open),
         project_path: projectPath,
         scope_path: scopePath,
         active_session_id: activeSessionId,
@@ -513,7 +514,20 @@ function registerIpc() {
   ipcMain.handle('window:reset-position', () => resetWindowPosition());
 }
 
-app.whenReady().then(async () => {
+// Only one Mochi at a time: two copies would overwrite each other's database.
+// Starting it again shows the running one instead.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.show();
+    mainWindow.webContents.send('tray:toggle-chat');
+  });
+  app.whenReady().then(startApp);
+}
+
+async function startApp() {
   await db.init(path.join(app.getPath('userData'), 'slime-pet.sqlite'));
   registerIpc();
   createWindow();
@@ -523,7 +537,7 @@ app.whenReady().then(async () => {
   const resettle = () => setTimeout(settleWindow, 300);
   screen.on('display-removed', resettle);
   screen.on('display-metrics-changed', resettle);
-});
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

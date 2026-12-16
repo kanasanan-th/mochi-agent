@@ -80,8 +80,12 @@ class SlimeDatabase {
 
   save() {
     if (!this.db || !this.dbPath) return;
+    // Write a temporary file and swap it in, so a crash mid-write never leaves
+    // a half-written database behind.
     const data = this.db.export();
-    fs.writeFileSync(this.dbPath, Buffer.from(data));
+    const tmp = `${this.dbPath}.tmp`;
+    fs.writeFileSync(tmp, Buffer.from(data));
+    fs.renameSync(tmp, this.dbPath);
   }
 
   getSetting(key, defaultValue = null) {
