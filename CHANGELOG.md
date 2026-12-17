@@ -11,6 +11,7 @@
 - คำถามแบบเลือกข้อเดียวของ Playbook เลือกได้ข้อเดียวจริง (เดิมแต่ละตัวเลือกมีชื่อ radio ไม่ซ้ำกัน จึงติ๊กได้หลายข้อ) และการพิมพ์ "อื่นๆ" จะล้างตัวเลือกที่เลือกไว้
 
 ### Changed
+- แตก `SlimeScene._animate()` (421 บรรทัด) เป็น 5 ขั้นใน `scene/slime/animate.ts` (`stepIdle`, `stepGlow`, `stepSquash`, `stepPlacement`, `stepLook`) ค่าที่ใช้ข้ามขั้นอยู่ในอ็อบเจกต์ `AnimFrame` ที่ใช้ซ้ำทุกเฟรม `slime3d.ts` เหลือ 826 บรรทัด
 - แตก `window.service.ts` (604 บรรทัด) เป็น `services/window/{state,geometry,create-window,tray}.ts` โดยไฟล์เดิมเหลือเป็นจุดนำเข้าเดียว และแตก `sandbox.ts` (813 บรรทัด) เป็น `sandbox/{time-control,lab-items,battle-lab,cosmetics}.ts`
 - แตก `scene/slime3d.ts` (1,853 → 1,220 บรรทัด): ย้าย 27 เมธอดไปเป็นฟังก์ชันใน `scene/slime/` (`particles`, `camera-rig`, `idle`, `battle`, `battle-update`, `meadow-update`) คลาส `SlimeScene` ยังมีเมธอดชื่อเดิมครบและส่งต่อไปยังฟังก์ชันเหล่านั้น พฤติกรรมไม่เปลี่ยน
 - comment ที่เป็น `//` ต่อเนื่องหลายบรรทัด (อธิบายเหตุผลของ logic) ในโค้ด 44 ไฟล์ เปลี่ยนเป็นบล็อก `/* */` ตาม CODE_STYLE.md (ตรวจแล้วว่าโค้ดที่คอมไพล์ออกมาเหมือนเดิมทุกไฟล์)

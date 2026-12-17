@@ -56,7 +56,7 @@ src/
     pages/ components/    UI: แชท, sessions, jobs, achievements, playbook, companion, เมนู
     context/ store/       context ของโปรเจกต์/วิดเจ็ต และ state กลาง
     logic/                กฎบริสุทธิ์: companion, companion-runtime, playbook, model-format, diff-parse
-    scene/                three.js: slime3d, monsters3d, slime/ (builders, materials, idle, battle, particles, camera-rig), vfx/ (effects)
+    scene/                three.js: slime3d, monsters3d, slime/ (builders, materials, idle, battle, particles, camera-rig, animate), vfx/ (effects)
     libs/ utils/ types/   markdown, icons, sound, api (slimeAPI) และ type ของหน้าเว็บ
     sandbox.html, sandbox.ts + sandbox/   หน้าเล่นแอนิเมชันสำหรับนักพัฒนา
 test/e2e/                 เทสเปิดแอป Electron จริงด้วย Playwright (helpers/ มี CLI ปลอม)

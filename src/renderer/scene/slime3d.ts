@@ -2,24 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadForest3D } from './monsters3d';
 import { VfxSystem } from './vfx';
-import { PALETTES, toColor } from './slime/palettes';
-import {
-  BATTLE_SLIME_SCALE,
-  FOREST_POS,
-  FOREST_WIDTH,
-  INTRO_FOREST,
-  INTRO_MONSTER,
-  INTRO_MONSTER_DELAY,
-  INTRO_SLIME,
-  INTRO_SLIME_DELAY,
-  INTRO_TOTAL,
-  LOOK_HOME,
-  LOOK_TMP,
-  MONSTER_X,
-  SLEEP_AFTER,
-  SLIME_BATTLE_X
-} from './slime/constants';
-import { easeOutBack, easeOutCubic } from './slime/math';
+import { PALETTES } from './slime/palettes';
+import { FOREST_POS, FOREST_WIDTH, MONSTER_X, SLIME_BATTLE_X } from './slime/constants';
 import { PIXEL_SPRITES, makePixelTexture } from './slime/sprites';
 import { drawFace } from './slime/face';
 import { buildSlimeBody } from './slime/builders/body';
@@ -49,6 +33,7 @@ import type {
   SkillFx
 } from '../types/scene.types';
 
+import { AnimFrame, stepIdle, stepGlow, stepSquash, stepPlacement, stepLook } from './slime/animate';
 import { emitParticles as emitParticles$fn, _updateParticles as _updateParticles$fn } from './slime/particles';
 import { _camKick as _camKick$fn, _updateCamera as _updateCamera$fn } from './slime/camera-rig';
 import {
@@ -168,6 +153,7 @@ export class SlimeScene {
   dummyHit = 0;
 
   // Secondary motion for worn items + smoothed accessory fades (no popping).
+  anim = new AnimFrame();
   paused = false;
   accY = 0;
   accVel = 0;
@@ -642,12 +628,13 @@ export class SlimeScene {
   // -------------------------------------------------------------------------
   _animate() {
     this.animFrameId = requestAnimationFrame(this._animate);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
-    const t = this.clock.elapsedTime;
-    const high = this.effort === 'high';
+    const fm = this.anim;
+    fm.dt = Math.min(this.clock.getDelta(), 0.05);
+    fm.t = this.clock.elapsedTime;
+    fm.high = this.effort === 'high';
 
     if (this.stateTimer > 0) {
-      this.stateTimer -= dt;
+      this.stateTimer -= fm.dt;
       if (this.stateTimer <= 0 && !['dragging', 'thinking'].includes(this.state)) {
         // Pulling itself back together after a failure.
         if (this.state === 'error') this._bounce(0.3, 1.4);
@@ -655,411 +642,14 @@ export class SlimeScene {
       }
     }
 
-    // Idle life -------------------------------------------------------------
-    let eatOpen = 0;
-    if (this.eatT >= 0) {
-      this.eatT += dt;
-      const e = this.eatT;
-      eatOpen = e < 0.45 ? Math.min(1, e / 0.3) : Math.max(0, 1 - (e - 0.45) / 0.28);
-      if (e >= 0.45 && !this.eatGulped) {
-        this.eatGulped = true;
-        this.squashVel += 2.6;
-      }
-      if (e > 1.4) this.eatT = -1;
-    }
-    this.eatOpen = eatOpen;
-    const idleish = this.state === 'idle' && !this.isSpeaking && this.eatT < 0;
-    this.cursorStill += dt;
-    if (idleish) {
-      this.idleFor += dt;
-      if (!this.sleeping && this.idleFor > SLEEP_AFTER) {
-        this.sleeping = true;
-        this.fidget = null;
-        this.ambientAccum = 0;
-      }
-    } else {
-      this.idleFor = 0;
-      this.sleeping = false;
-      this.fidget = null;
-    }
-
-    if (idleish && !this.sleeping) {
-      if (this.fidget) {
-        this.fidget.age += dt;
-        if (this.fidget.age >= this.fidget.dur) this.fidget = null;
-      } else if ((this.fidgetTimer -= dt) <= 0) {
-        this._startFidget();
-        this.fidgetTimer = 7 + Math.random() * 7;
-      }
-    }
-
-    const fid = this.fidget;
-    const fp = fid ? fid.age / fid.dur : 0;
-    const env = fid ? Math.sin(Math.PI * Math.min(1, fp)) : 0;
-    if (fid) {
-      if (fid.type === 'hop2') {
-        if (!fid.flag && this.hopY === 0) {
-          fid.flag = true;
-          this.hopVel = 2.3;
-          this.squashVel += 3;
-        } else if (fid.flag && !fid.flag2 && fid.age > 0.62 && this.hopY === 0) {
-          fid.flag2 = true;
-          this.hopVel = 2.7;
-          this.squashVel += 3.4;
-          this.emitParticles('sparkles', 2);
-        }
-      } else if (fid.type === 'wiggle') {
-        this.squashVel += Math.sin(fid.age * 34) * 0.35;
-        this.rippleAmp = Math.max(this.rippleAmp, 0.45 * env);
-        if (!fid.flag) {
-          fid.flag = true;
-          this.emitParticles('sparkles', 2);
-        }
-      } else if (fid.type === 'sneeze' && !fid.flag && fp > 0.55) {
-        fid.flag = true;
-        this.emitParticles('bubbles', 6);
-        this.emitParticles('exclaim', 1);
-        this._bounce(0.55, 0.9);
-        this.rippleAmp = 1;
-        this._camKick({ z: 0.2, shake: 0.2 });
-      }
-    }
-    this._updatePractice(dt, t);
-    this.yawnAmt = fid?.type === 'yawn' ? env : Math.max(0, this.yawnAmt - dt * 4);
-
-    // Colours ---------------------------------------------------------------
-    const p = this._targetPalette();
-    const k = Math.min(1, dt * 5);
-    this.uniforms.uTop.value.lerp(toColor(p.top), k);
-    this.uniforms.uBottom.value.lerp(toColor(p.bottom), k);
-    this.uniforms.uDeep.value.lerp(toColor(p.deep), k);
-    this.uniforms.uGlow.value.lerp(toColor(p.glow), k);
-
-    let glow = p.glowAmt;
-    if (this.foodFx) {
-      const fx = this.foodFx;
-      fx.t -= dt;
-      this.uniforms.uGlow.value.lerp(toColor(fx.color), Math.min(1, dt * 8));
-      glow = Math.max(glow, fx.amt * Math.max(0, fx.t / fx.dur));
-      if (fx.t <= 0) this.foodFx = null;
-    }
-    let auraTarget = 0;
-    let ringTarget = 0;
-    if (this.state === 'thinking') {
-      const pulse = high ? 0.22 : this.effort === 'medium' ? 0.08 : 0.03;
-      glow += Math.sin(t * (high ? 12 : 5)) * pulse;
-      auraTarget = high ? 0.55 + Math.sin(t * 12) * 0.15 : this.effort === 'medium' ? 0.12 : 0;
-      ringTarget = high ? 0.95 : this.effort === 'medium' ? 0.55 : 0.3;
-    } else if (this.state === 'excited') {
-      auraTarget = 0.25;
-      ringTarget = 0.55;
-    }
-    if (this.cosmetics.magicRing && this.state === 'idle' && !this.sleeping) {
-      ringTarget = Math.max(ringTarget, 0.34);
-    }
-    if (this.cosmetics.prism && this.state === 'idle' && !this.sleeping) {
-      glow = Math.max(glow, 0.14 + Math.sin(t * 2.4) * 0.04);
-    }
-    if (this.magicShowT >= 0) {
-      ringTarget = Math.max(ringTarget, 0.85);
-      auraTarget = Math.max(auraTarget, 0.32);
-      glow = Math.max(glow, 0.26);
-    }
-    ringTarget = Math.max(ringTarget, this.runePulse * 0.8);
-    this.runePulse = Math.max(0, this.runePulse - dt * 0.7);
-
-    // Soft-body spring-damper inertia lag (upper gel trails motion & wobbles on stop)
-    const velX = (this.strollX - this.prevStrollX) / Math.max(dt, 0.008);
-    const velY = (this.hopY - this.prevHopY) / Math.max(dt, 0.008);
-    this.prevStrollX = this.strollX;
-    this.prevHopY = this.hopY;
-    const targetInX = THREE.MathUtils.clamp(-velX * 0.26 - this.dragTilt.x * 1.1, -0.65, 0.65);
-    const targetInY = THREE.MathUtils.clamp(-velY * 0.14, -0.55, 0.55);
-    this.inertiaVel.x += (targetInX - this.inertia.x) * 115 * dt;
-    this.inertiaVel.y += (targetInY - this.inertia.y) * 115 * dt;
-    const damp = Math.exp(-7.8 * dt);
-    this.inertiaVel.multiplyScalar(damp);
-    this.inertia.x += this.inertiaVel.x * dt;
-    this.inertia.y += this.inertiaVel.y * dt;
-    this.rippleAmp = Math.max(0, this.rippleAmp - dt * 1.9);
-
-    const set = (m: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>, key: string, v: number) => {
-      m.material.uniforms[key].value = v;
-    };
-    for (const mesh of [this.backMesh, this.frontMesh]) {
-      mesh.material.uniforms.uTop.value.copy(this.uniforms.uTop.value);
-      mesh.material.uniforms.uBottom.value.copy(this.uniforms.uBottom.value);
-      mesh.material.uniforms.uDeep.value.copy(this.uniforms.uDeep.value);
-      mesh.material.uniforms.uGlow.value.copy(this.uniforms.uGlow.value);
-      set(mesh, 'uGlowAmt', Math.max(0, glow));
-      set(mesh, 'uCrawlPhase', this.crawlPhase);
-      set(mesh, 'uCrawlAmt', this.crawlAmt);
-      set(mesh, 'uCrawlDir', this.crawlDir);
-      mesh.material.uniforms.uInertia.value.copy(this.inertia);
-      set(mesh, 'uRipple', this.rippleAmp);
-      set(mesh, 'uTime', t);
-    }
-    this.aura.material.opacity += (auraTarget - this.aura.material.opacity) * Math.min(1, dt * 6);
-    // Slow turning rays + gentle breathing keep the glow alive.
-    this.aura.material.rotation = t * 0.25;
-    this.aura.scale.setScalar(3.0 * (1 + Math.sin(t * 1.6) * 0.04));
-    this.ringUniforms.uAlpha.value += (ringTarget - this.ringUniforms.uAlpha.value) * Math.min(1, dt * 5);
-    this.ringUniforms.uTime.value = t;
-    this.ringUniforms.uColor.value.set(high && this.state === 'thinking' ? '#ffcf6a' : '#6fd3ff');
-
-    // Squash & stretch: stay calm/poised when still, bouncy jello ONLY when moving or reacting
-    let rest = 1.0 + Math.sin(t * 1.4) * 0.008;
-    if (this.isSpeaking) rest += Math.sin(t * 15) * 0.025;
-    if (this.state === 'dragging') rest = 1.12 + Math.sin(t * 10) * 0.03;
-    else if (this.state === 'thinking') {
-      const f = high ? 14 : this.effort === 'medium' ? 7 : 3.5;
-      const a = high ? 0.065 : this.effort === 'medium' ? 0.035 : 0.018;
-      rest = 1.0 + Math.sin(t * f) * a;
-    } else if (this.state === 'excited') rest = 1.0 + Math.sin(t * 11) * 0.07;
-    else if (this.state === 'error') rest = 0.58 + Math.sin(t * 3) * 0.01;
-    else if (this.eatT >= 0) rest = this.eatT < 0.45 ? 1.0 : 1.0 + 0.14 * Math.max(0, 1 - (this.eatT - 0.45) / 0.9);
-    else if (this.sleeping) rest = 1.0 + Math.sin(t * 1.2) * 0.03 - 0.03;
-    else if (fid?.type === 'stretch') rest = 1.0 + env * 0.13;
-    else if (fid?.type === 'yawn') rest = 1.0 + env * 0.06;
-    else if (fid?.type === 'sneeze') rest = fp < 0.55 ? 1.0 + (fp / 0.55) * 0.14 : 1.0 - env * 0.05;
-    if (this.crawlAmt > 0.02) {
-      // Distinct bouncy jello squash & stretch while inching forward
-      rest = 1.0 - Math.sin(this.crawlPhase) * 0.15 * this.crawlAmt;
-    }
-
-    if (this.hopY > 0.004 && this.state !== 'dragging') {
-      // Stretch along the travel direction while moving fast, rounder at the apex.
-      rest += THREE.MathUtils.clamp(Math.abs(this.hopVel), 0, 3.2) * 0.035;
-    }
-    if (this.hopWindup > 0) rest = 0.8; // crouch before the jump (anticipation)
-    if (this.battle.active && this.battle.castTimer > 0 && this.battle.castTimer < 0.16 && !this.battle.charged) {
-      this.battle.charged = true;
-      this.squashVel -= 2.6; // gather power just before casting
-    }
-
-    this.squashVel += (rest - this.squashY) * 140 * dt;
-    this.squashVel *= Math.exp(-10.5 * dt);
-    this.squashY += this.squashVel * dt;
-    const sy = THREE.MathUtils.clamp(this.squashY, this.state === 'error' ? 0.42 : 0.72, 1.2);
-    const sxz = 1 / Math.sqrt(sy);
-
-    if (this.hopY > 0 || this.hopVel !== 0) {
-      this.hopVel -= 13.5 * dt;
-      this.hopY += this.hopVel * dt;
-      if (this.hopY <= 0) {
-        this.hopY = 0;
-        if (Math.abs(this.hopVel) > 1.1) {
-          this.squashVel -= Math.abs(this.hopVel) * 2.0;
-          this.rippleAmp = Math.max(this.rippleAmp, Math.min(0.7, Math.abs(this.hopVel) * 0.18));
-        }
-        this.hopVel = 0;
-      }
-    }
-    if (this.state === 'excited' && this.hopY === 0 && Math.sin(t * 7) > 0.88) this.hopVel = 2.2;
-
-    // Battle: shrink toward BATTLE_SLIME_SCALE so the monsters read as large.
-    this.sizeMul += ((this.battle.active ? BATTLE_SLIME_SCALE : 1) - this.sizeMul) * Math.min(1, dt * 4);
-    // Intro: forest + monster pop in, slime materialises inside the warp column.
-    let warpXZ = 1;
-    let warpY = 1;
-    if (this.intro && this.battle.active) {
-      const it = (this.intro.t += dt);
-      this.introW.forest = easeOutBack(it / INTRO_FOREST);
-      this.introW.monster = easeOutBack((it - INTRO_MONSTER_DELAY) / INTRO_MONSTER);
-      const w = easeOutCubic((it - INTRO_SLIME_DELAY) / INTRO_SLIME);
-      warpXZ = Math.max(0.001, w);
-      warpY = THREE.MathUtils.lerp(2.6, 1, w);
-      if (!this.warpSparked && it >= INTRO_SLIME_DELAY) {
-        this.warpSparked = true;
-        this.emitParticles('sparkles', 12);
-      }
-      if (it >= INTRO_TOTAL) {
-        this.intro = null;
-        this.introW = { forest: 1, monster: 1 };
-      }
-    } else if (!this.battle.active) {
-      this.intro = null;
-    }
-    this.slimeRoot.scale.set(sxz * this.sizeMul * warpXZ, sy * this.sizeMul * warpY, sxz * this.sizeMul * warpXZ);
-    if (this.warp) {
-      const it = this.intro?.t ?? 99;
-      const u = (it - INTRO_SLIME_DELAY + 0.2) / 0.95;
-      const on = this.battle.active && u > 0 && u < 1;
-      this.warp.visible = on;
-      if (on) {
-        const pulse = Math.sin(Math.PI * u);
-        this.warp.material.uniforms.uOpacity.value = Math.pow(pulse, 0.7) * 1.1;
-        this.warp.material.uniforms.uTime.value = it;
-        const r = 0.25 + 0.75 * (1 - u) + 0.25 * pulse;
-        this.warp.scale.set(r * (this.sizeMul / BATTLE_SLIME_SCALE), 1, r * (this.sizeMul / BATTLE_SLIME_SCALE));
-        this.warp.position.set(this.strollX, (this.groundSlimeY ?? 0) + 0.85, 0);
-      }
-    }
-
-    // Special Idle Magic Practice animation (levitate -> arcane burst -> land)
-    let magicLift = 0;
-    if (this.magicShowT >= 0) {
-      const prevM = this.magicShowT;
-      this.magicShowT += dt;
-      magicLift = Math.sin(Math.min(1, this.magicShowT / 2.2) * Math.PI) * 0.38;
-      if (prevM < 1.0 && this.magicShowT >= 1.0) {
-        this._camKick({ z: 0.9, shake: 0.9, roll: 0.03 }); // arcane burst: recoil back
-        this.emitParticles(this.cosmetics.darkAura ? 'lightning' : 'stars', 6);
-        this.rippleAmp = 0.9;
-        this.squashVel -= 4.5;
-      }
-      if (this.magicShowT >= 2.2) {
-        this.magicShowT = -1;
-        this.squashVel -= 4.0;
-        this.rippleAmp = 0.65;
-      }
-    }
-    const casting = this.magicShowT >= 0;
-    const floatLift = (this.state === 'dragging' ? 0.16 : 0) + magicLift;
-
-    this._updateCosmetics(dt, t, { sxz, sy, casting, floatLift });
-
-    if (!(this.state === 'idle' && !this.sleeping && !this.battle.active && this.meadowEnabled)) {
-      this.hopWindup = 0; // never stay crouched when the stroll logic is not running
-    }
-
-    this._updateMeadow(dt, t);
-
-    this._updateBattle(dt, t);
-    this._updateSkillFx(dt);
-    this._updateBattleOrbs(dt);
-
-    // Shake while thinking hard ---------------------------------------------
-    let shakeX = 0;
-    let shakeY = 0;
-    if (this.state === 'thinking') {
-      const amp = high ? 0.06 : this.effort === 'medium' ? 0.016 : 0.004;
-      const spd = high ? 46 : 24;
-      shakeX = Math.sin(t * spd) * amp;
-      shakeY = Math.cos(t * spd * 1.3) * amp * 0.6;
-
-      this.ambientAccum += dt;
-      const every = high ? 0.22 : this.effort === 'medium' ? 0.6 : 1.4;
-      if (this.ambientAccum >= every) {
-        this.ambientAccum = 0;
-        this.emitParticles(high ? 'lightning' : this.effort === 'medium' ? 'sparkles' : 'bubbles', 1);
-      }
-    } else if (this.state === 'idle') {
-      this.ambientAccum += dt;
-      if (this.sleeping && this.ambientAccum >= 1.9) {
-        this.ambientAccum = 0;
-        this.emitParticles('zzz', 1);
-      } else if (!this.sleeping && this.ambientAccum >= 4) {
-        this.ambientAccum = 0;
-        this.emitParticles('bubbles', 1);
-      }
-    }
-
-    const lift = (this.state === 'dragging' ? 0.16 : 0) + magicLift;
-    // Scaling about the origin would lift the belly off the ground; compensate.
-    const groundComp = 0.5 * (this.slimeRoot.scale.y / this.sizeMul) * (1 - this.sizeMul);
-    // In battle the belly rests on the forest floor; blend from the meadow height as it shrinks.
-    const bw = THREE.MathUtils.clamp((1 - this.sizeMul) / (1 - BATTLE_SLIME_SCALE), 0, 1);
-    const meadowY = -0.02 + groundComp;
-    const floorY = (this.groundSlimeY ?? 0) + 0.5 * this.slimeRoot.scale.y - 0.01;
-    const baseY = this.forest ? THREE.MathUtils.lerp(meadowY, floorY, bw) : meadowY;
-    this.slimeRoot.position.set(this.strollX + shakeX, baseY + lift + this.hopY + shakeY, 0);
-    this.aura.position.set(this.strollX, 0.25 + (this.hopY + magicLift) * 0.5, -0.2);
-    if (this.ring) {
-      // The rune circle lies on the same floor as the slime and shrinks with it.
-      this.ring.position.x = this.strollX;
-      const floor = this.forest ? THREE.MathUtils.lerp(-0.5, (this.groundSlimeY ?? 0) + 0.06, bw) : -0.5;
-      this.ring.position.y = floor;
-      const rs = THREE.MathUtils.lerp(1, this.sizeMul * 2.3, bw);
-      this.ring.scale.setScalar(rs);
-      this.ringUniforms.uLine.value = 1 / rs; // keep the lines a readable width when shrunk
-    }
-
-    // Dusk tone follows the battle blend; the nucleus pulses with the state's glow.
-    this.uniforms.uDusk.value = this.forest ? bw : 0;
-    if (this.core) {
-      const pulse = 0.78 + 0.22 * Math.sin(t * 2.1) + Math.max(0, glow) * 0.9;
-      this.core.position.set(0.04 * Math.sin(t * 0.7), -0.12 + 0.05 * Math.sin(t * 1.1), 0.04);
-      this.coreHalo.position.copy(this.core.position);
-      this.core.scale.setScalar(0.9 + 0.12 * pulse);
-      this.core.material.uniforms.uOpacity.value = Math.min(1, 0.4 + pulse * 0.35);
-      this.coreHalo.material.uniforms.uOpacity.value = 0.22 + pulse * 0.2;
-      for (const b of this.bubbles) {
-        const life = (t * b.speed + b.off) % 1;
-        const fade = Math.sin(Math.PI * life);
-        b.mesh.position.set(b.bx + 0.05 * Math.sin(t * 0.8 + b.off * 6), -0.3 + life * 0.85, b.bz);
-        b.mesh.scale.setScalar(b.r * Math.pow(fade, 0.5) + 0.0001);
-      }
-    }
-    if (this.shadow) {
-      const lift = THREE.MathUtils.clamp(this.hopY, 0, 1);
-      const fl = (this.ring ? this.ring.position.y : -0.5) - 0.003;
-      const size = 2.6 * this.sizeMul * warpXZ * (1 - lift * 0.35);
-      for (const m of [this.shadow, this.caustic]) {
-        m.position.set(this.strollX, fl, 0);
-        m.scale.set(size, size * 0.62, 1);
-      }
-      this.shadow.material.uniforms.uOpacity.value = 0.42 * (1 - lift * 0.7);
-      this.caustic.material.uniforms.uOpacity.value = (0.16 + Math.max(0, glow) * 0.3) * (1 - lift * 0.7);
-    }
-
-    // Look + tilt: face the travel direction while hopping, or face monster in battle!
-    let lookGoal = this.lookTarget;
-    let lookSpeed = 9;
-    if (this.sleeping) {
-      lookGoal = LOOK_HOME;
-      lookSpeed = 2;
-    } else if (this.battle.active) {
-      LOOK_TMP.set(0.85, 0.05);
-      lookGoal = LOOK_TMP;
-      lookSpeed = 10;
-    } else if (this.hopY > 0.02 && Math.abs(this.strollTarget - this.strollX) > 0.04) {
-      LOOK_TMP.set(this.crawlDir * 0.85, 0.08);
-      lookGoal = LOOK_TMP;
-      lookSpeed = 10;
-    } else if (this.practice && this.practice.phase !== 'walk' && this.practice.phase !== 'cheer') {
-      LOOK_TMP.set(0.9, 0.05); // watching the target
-      lookGoal = LOOK_TMP;
-      lookSpeed = 8;
-    } else if (fid?.type === 'peek') {
-      LOOK_TMP.set(Math.sin(fid.age * 2.2) * 0.9, 0.1 + Math.sin(fid.age * 1.3) * 0.08);
-      lookGoal = LOOK_TMP;
-      lookSpeed = 5;
-    } else if (fid?.type === 'look' && fp < 0.75) {
-      LOOK_TMP.set(fp < 0.38 ? -0.8 : 0.8, 0.12);
-      lookGoal = LOOK_TMP;
-      lookSpeed = 6;
-    }
-    this.lookCurrent.lerp(lookGoal, Math.min(1, dt * lookSpeed));
-    this.dragTilt.lerp(this.dragTiltTarget, Math.min(1, dt * 10));
-    this.dragTiltTarget.multiplyScalar(Math.exp(-6 * dt));
-
-    let idleTilt = 0;
-    if (this.sleeping) idleTilt = 0.05 + Math.sin(t * 0.5) * 0.03;
-    const hopTravel = Math.min(1, Math.abs(velX) / 0.9);
-    const hopLean =
-      this.hopY > 0.004 ? -this.crawlDir * THREE.MathUtils.clamp(this.hopVel, -2.5, 2.5) * 0.05 * hopTravel : 0;
-    const crawlLean = this.crawlAmt > 0.02 ? -this.crawlDir * Math.sin(this.crawlPhase) * 0.09 * this.crawlAmt : 0;
-
-    const confusedTilt = this.state === 'confused' ? 0.14 + Math.sin(t * 3.2) * 0.04 : 0;
-    this.slimeRoot.rotation.y = this.lookCurrent.x * 0.42;
-    this.slimeRoot.rotation.x = -this.lookCurrent.y * 0.12 + this.dragTilt.y;
-    this.slimeRoot.rotation.z = -this.dragTilt.x + confusedTilt + idleTilt + crawlLean + hopLean;
-
-    this.blinkTimer -= dt;
-    if (this.blinkTimer <= 0) {
-      this.blinkAmount = 1;
-      this.blinkTimer = 2.8 + Math.random() * 3.5;
-    }
-    if (this.blinkAmount > 0) this.blinkAmount = Math.max(0, this.blinkAmount - dt * 7);
-
-    this._drawFace(t);
-
-    this._updateParticles(dt);
-
-    this._updateCamera(dt, t);
+    stepIdle(this, fm);
+    stepGlow(this, fm);
+    stepSquash(this, fm);
+    stepPlacement(this, fm);
+    stepLook(this, fm);
+    this._updateCamera(fm.dt, fm.t);
     this.vfx.setView(this.camera, this.renderer.domElement.height);
-    this.vfx.update(dt);
+    this.vfx.update(fm.dt);
     this.renderer.render(this.scene, this.camera);
   }
 
