@@ -3,6 +3,10 @@
 ผู้ช่วย AI รูปสไลม์ 3D แบบโปร่งแสงเงา ๆ ลอยอยู่บนหน้าจอคอมพิวเตอร์ด้วย **Electron + Three.js + SQLite (sql.js)**
 
 ## ฟีเจอร์หลัก
+- **ฉากต่อสู้และระบบ RPG**: ระหว่างที่ Agent ทำงาน สไลม์จะต่อสู้กับมอนสเตอร์ (Swee, Ghost, Golem, Bat Beastman, Dragon) บนพื้นป่า ด้วยสกิลที่ปลดล็อกตามเลเวล งานที่สำเร็จให้ XP เลเวล ภารกิจรายวัน สตรีค และ achievement 46 รายการ (เมนู `/achievements`)
+- **ผู้ช่วยตอนว่าง (Companion)**: แนะนำเรื่อง git ที่ค้าง งานที่ล้มเหลว พักสายตา และ error ที่คัดลอกไว้ (ปิดไว้ก่อน ต้องเปิดเอง) ตั้งได้ด้วย `/companion`
+- **Memory ข้ามแชทและภาพหน้าจอเป็น context**: จำเฉพาะสิ่งที่ผู้ใช้บอกเอง (`/memory`) และแนบภาพหน้าจอด้วย `Ctrl+Alt+S` หรือวางรูปจากคลิปบอร์ด
+- **เปิด/ปิดแชทแบบ wobbly**: แชทเด้งออกจากตัวสไลม์ ส่ายตอนหยุด และถูกดูดกลับตอนปิด
 - **3D Translucent Glossy Slime (Three.js)**: ตัวสไลม์โปร่งแสงเงา ๆ พร้อมฟองอากาศด้านใน มีตาที่มองตามเมาส์ได้ทั่วทั้งหน้าจอ (global cursor tracking) และฟิสิกส์ยืดหดเด้งดึ๋ง (Squash & Stretch)
 - **ลากวางได้ทุกที่ + จำค่าใน Local SQLite**: ลากสไลม์ไปวางตรงไหนของหน้าจอก็ได้ พื้นที่โปร่งใสคลิกทะลุไปยังหน้าต่าง/Tab อื่นได้ และจำตำแหน่งสไลม์ การตั้งค่า และประวัติแชทไว้ในฐานข้อมูล SQLite (`slime-pet.sqlite`)
 - **UI แชทแบบย่อได้ + Auto-detect CLI**: คลิกที่ตัวสไลม์เพื่อเปิด/ย่อกล่องแชท มี Dropdown เลือก:
@@ -35,6 +39,9 @@ npm run build
 npm run electron
 ```
 
+## โครงโค้ด
+เขียนด้วย TypeScript แบบ strict ทั้งฝั่ง main (`src/main/`), หน้าเว็บ (`src/renderer/`) และสัญญาร่วม (`src/shared/types/`) โครงโฟลเดอร์และกฎการเขียนอยู่ใน [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md) และ [CODE_STYLE.md](CODE_STYLE.md)
+
 ## Playbook และเอกสารโปรเจกต์
 ปุ่ม **Playbook** ในแถบพิมพ์ (หรือพิมพ์ `/playbook`) พา Mochi ทำฟีเจอร์ตามลำดับ: ถามให้เข้าใจ → ร่างแผนรออนุมัติ → mock-up → อัปเดตเอกสาร → implement (server ก่อน) → สรุป ตัวเลือกที่ผู้ใช้ต้องตัดสินใจแสดงเป็นปุ่ม/ช่องติ๊ก และ mock-up แสดงใน canvas ในแชท
 เมนูเดียวกันสร้างเอกสารที่ขั้นตอนนี้ต้องใช้ (`AGENTS.md`, `WORKFLOW.md`, `SECURITY.md`, `CODE_STYLE.md`, `ARCHITECTURE.md`, `DESIGN.md`, `FEATURE.md`, `ROADMAP.md`, `CHANGELOG.md` และ `CLAUDE.md`/`GEMINI.md` ที่ชี้ไป `AGENTS.md`) โดยไม่เขียนทับไฟล์เดิม อ่านขั้นตอนเต็มที่ [WORKFLOW.md](WORKFLOW.md) และกฎที่ [AGENTS.md](AGENTS.md)
@@ -45,13 +52,16 @@ npm run lint          # ESLint (ตรวจบั๊กและความเ
 npm run lint:fix      # แก้ที่แก้อัตโนมัติได้
 npm run format        # Prettier เขียนทับให้เป็นสไตล์เดียวกัน
 npm run format:check  # ตรวจสไตล์เฉย ๆ (ใช้เป็น gate)
-npm run check         # lint + format:check + test
+npm run typecheck     # tsc strict (main, renderer, tests)
+npm run check         # lint + format:check + typecheck + test + test:matrix
 ```
 ค่าอยู่ที่ `eslint.config.mjs` และ `.prettierrc.json` (single quote, semicolon, ความกว้าง 120) ส่วนไฟล์ `.md` และไฟล์ 3D ไม่ถูกจัดรูปแบบ
 
 ## เทส
 ```bash
-npm test          # unit test (node:test) ไม่ใช้ CLI จริง ไม่เสียโควต้า ~1 นาที
+npm test             # unit test (node:test + tsx) ไม่ใช้ CLI จริง ไม่เสียโควต้า
+npm run test:matrix  # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก ([happy] [edge] [error] [notfound] [perf] [sec:..] [llm:..])
+npm run test:e2e     # build แล้วเปิดแอป Electron จริงด้วย Playwright (ข้อมูลชั่วคราว + CLI ปลอม ไม่เสียโควต้า ราว 5 นาที)
 ```
 ครอบ: `snapshots` (list/diff/undo, ไฟล์ใหญ่, conflict, path ออกนอกโปรเจกต์), `tools` (MCP/skills/commands, ไม่หลุด secret), `database` (migration, changes, นับไฟล์), `cli-runner` (parse JSON ของโมเดล, prompt, ไฟล์แนบ, npm shim, โมเดลของ agy), `layout` (ตำแหน่งหน้าต่างและการสลับด้าน) และตัว parse diff
 
