@@ -68,8 +68,8 @@ ach('first_words', 'journey', 'คำแรก', 'ส่งข้อความ
 ach('talk_25', 'journey', 'คู่หูคุยเก่ง', 'ส่งงานสำเร็จ 25 ครั้ง', (s) => s.counters.prompts, 25, 40);
 ach('talk_100', 'journey', 'ผู้ใช้ประจำ', 'ส่งงานสำเร็จ 100 ครั้ง', (s) => s.counters.prompts, 100, 90);
 ach('talk_500', 'journey', 'คู่หูตลอดกาล', 'ส่งงานสำเร็จ 500 ครั้ง', (s) => s.counters.prompts, 500, 250);
-ach('first_edit', 'journey', 'ช่างฝีมือ', 'ให้ Mochi แก้ไฟล์เป็นครั้งแรก', (s) => s.counters.edits, 1, 20);
-ach('edit_25', 'journey', 'มือแก้โค้ด', 'งานแก้ไฟล์สำเร็จ 25 ครั้ง', (s) => s.counters.edits, 25, 70);
+ach('first_edit', 'journey', 'ช่างฝีมือ', 'ให้ Mochi แก้ไฟล์เป็นครั้งแรก', (s) => s.counters.fileEdits, 1, 20);
+ach('edit_25', 'journey', 'มือแก้โค้ด', 'งานแก้ไฟล์สำเร็จ 25 ครั้ง', (s) => s.counters.fileEdits, 25, 70);
 ach('files_50', 'journey', 'นักเปลี่ยนแปลง', 'แก้ไฟล์สะสม 50 ไฟล์', (s) => s.counters.filesChanged, 50, 60);
 ach('files_250', 'journey', 'ผู้ปรับโครงสร้าง', 'แก้ไฟล์สะสม 250 ไฟล์', (s) => s.counters.filesChanged, 250, 150);
 ach('listener', 'journey', 'ผู้ฟังที่ดี', 'กดปุ่มจากคำแนะนำของ Mochi เป็นครั้งแรก', (s) => s.counters.insights, 1, 15);

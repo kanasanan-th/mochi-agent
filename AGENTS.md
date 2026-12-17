@@ -47,7 +47,7 @@ src/
     ipc/                  *.ipc.ts handler แยกตามเรื่อง + ตรวจ input ทุกตัว
     services/             logic ธุรกิจ: chat/ (prompt, parser, providers, runners), snapshots,
                           tools, progression, achievements, layout, capture, git-insights,
-                          window, playbook/ (scaffold + templates/)
+                          window/ (state, geometry, create-window, tray), playbook/ (scaffold + templates/)
     repositories/         sessions, messages, settings, memories, projects (+ SlimeDatabase facade)
     libs/                 sqlite-store, process (spawn CLI), provider-cache
     types/ validation/ utils/
@@ -58,7 +58,7 @@ src/
     logic/                กฎบริสุทธิ์: companion, companion-runtime, playbook, model-format, diff-parse
     scene/                three.js: slime3d, monsters3d, slime/ (builders, materials, idle, battle, particles, camera-rig), vfx/ (effects)
     libs/ utils/ types/   markdown, icons, sound, api (slimeAPI) และ type ของหน้าเว็บ
-    sandbox.html, sandbox.ts   หน้าเล่นแอนิเมชันสำหรับนักพัฒนา
+    sandbox.html, sandbox.ts + sandbox/   หน้าเล่นแอนิเมชันสำหรับนักพัฒนา
 test/e2e/                 เทสเปิดแอป Electron จริงด้วย Playwright (helpers/ มี CLI ปลอม)
 test/unit/                เทสหน่วยทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)

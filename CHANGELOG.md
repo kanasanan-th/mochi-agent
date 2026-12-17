@@ -5,11 +5,13 @@
 ## [Unreleased]
 
 ### Fixed
+- achievement "ช่างฝีมือ" และ "มือแก้โค้ด" นับเฉพาะงานโหมด Edit ที่มีไฟล์เปลี่ยนจริง (ตัวนับใหม่ `fileEdits`) เดิมนับทุกงาน Edit แม้ไม่มีไฟล์เปลี่ยน
 - ส่งข้อความก่อนที่แอปตรวจหา CLI เสร็จจะไม่ไปที่ provider `demo` อีก แอปแจ้งให้รอแล้วเก็บข้อความไว้ในช่องพิมพ์
 - บล็อกโค้ด/ข้อมูลแบบ ``` ในแชทตัดบรรทัดลงมาแทนการเลื่อนแนวนอน
 - คำถามแบบเลือกข้อเดียวของ Playbook เลือกได้ข้อเดียวจริง (เดิมแต่ละตัวเลือกมีชื่อ radio ไม่ซ้ำกัน จึงติ๊กได้หลายข้อ) และการพิมพ์ "อื่นๆ" จะล้างตัวเลือกที่เลือกไว้
 
 ### Changed
+- แตก `window.service.ts` (604 บรรทัด) เป็น `services/window/{state,geometry,create-window,tray}.ts` โดยไฟล์เดิมเหลือเป็นจุดนำเข้าเดียว และแตก `sandbox.ts` (813 บรรทัด) เป็น `sandbox/{time-control,lab-items,battle-lab,cosmetics}.ts`
 - แตก `scene/slime3d.ts` (1,853 → 1,220 บรรทัด): ย้าย 27 เมธอดไปเป็นฟังก์ชันใน `scene/slime/` (`particles`, `camera-rig`, `idle`, `battle`, `battle-update`, `meadow-update`) คลาส `SlimeScene` ยังมีเมธอดชื่อเดิมครบและส่งต่อไปยังฟังก์ชันเหล่านั้น พฤติกรรมไม่เปลี่ยน
 - comment ที่เป็น `//` ต่อเนื่องหลายบรรทัด (อธิบายเหตุผลของ logic) ในโค้ด 44 ไฟล์ เปลี่ยนเป็นบล็อก `/* */` ตาม CODE_STYLE.md (ตรวจแล้วว่าโค้ดที่คอมไพล์ออกมาเหมือนเดิมทุกไฟล์)
 - ชื่อไฟล์ renderer และเทสที่เป็น camelCase เปลี่ยนเป็น kebab-case ให้ตรงกับฝั่ง main (เช่น `playbook-ui.ts`, `companion-runtime.ts`, `diff-parse.ts`, `model-format.ts`, `vfx/effects/black-hole.ts`) ชื่อฟังก์ชันที่ export ไม่เปลี่ยน

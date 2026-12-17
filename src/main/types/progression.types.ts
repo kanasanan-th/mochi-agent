@@ -23,6 +23,8 @@ export interface Stats {
 export interface Counters {
   prompts: number;
   edits: number;
+  /* Edit-mode tasks that really changed at least one file (what the editing achievements count). */
+  fileEdits: number;
   filesChanged: number;
   herbs: number;
   battlesWon: number;

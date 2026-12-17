@@ -51,6 +51,16 @@ test('[happy] edit tasks and file counts unlock the editing achievements', () =>
   assert.ok(ids.includes('first_edit') && ids.includes('files_50'));
 });
 
+test('[edge] an Edit task that changed no file does not count as editing a file', () => {
+  const r = prog.recordTaskResult(null, { mode: 'edit', filesChanged: 0, now: T0 });
+  const ids = (r.achievements ?? []).map((a) => a.id);
+  assert.ok(!ids.includes('first_edit'), 'no file was edited');
+  assert.equal(r.state.counters.fileEdits, 0);
+  assert.equal(r.state.counters.edits, 1, 'the task itself is still counted');
+  const r2 = prog.recordTaskResult(r.state, { mode: 'edit', filesChanged: 1, now: T0 + 1000 });
+  assert.ok((r2.achievements ?? []).some((a) => a.id === 'first_edit'));
+});
+
 test('[happy] monster, skill and food events fill the bestiary', () => {
   let s = prog.recordEvents(
     null,
@@ -163,7 +173,7 @@ test('[happy] achievement XP can level the slime up and chain into level achieve
 test('[edge] an old save that already qualifies is settled by an empty event list', () => {
   const old = {
     ...prog.normalizeState(null, T0),
-    counters: { ...prog.normalizeState(null, T0).counters, prompts: 120, edits: 30 }
+    counters: { ...prog.normalizeState(null, T0).counters, prompts: 120, edits: 30, fileEdits: 30 }
   };
   const r = prog.recordEvents(old, [], T0);
   const ids = r.achievements.map((a) => a.id);

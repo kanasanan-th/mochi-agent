@@ -99,6 +99,7 @@ function createDefaultState(now = Date.now()): ProgressState {
     counters: {
       prompts: 0,
       edits: 0,
+      fileEdits: 0,
       filesChanged: 0,
       herbs: 0,
       battlesWon: 0,
@@ -201,6 +202,7 @@ function normalizeState(raw: unknown, now = Date.now()): ProgressState {
     counters: {
       prompts: Math.max(0, Math.floor(Number(srcCounters.prompts) || 0)),
       edits: Math.max(0, Math.floor(Number(srcCounters.edits) || 0)),
+      fileEdits: Math.max(0, Math.floor(Number(srcCounters.fileEdits) || 0)),
       filesChanged: Math.max(0, Math.floor(Number(srcCounters.filesChanged) || 0)),
       herbs: Math.max(0, Math.floor(Number(srcCounters.herbs) || 0)),
       battlesWon: Math.max(0, Math.floor(Number(srcCounters.battlesWon) || 0)),
@@ -363,6 +365,7 @@ function recordTaskResult(
   state.counters.battlesWon += 1;
   if (isEdit) {
     state.counters.edits += 1;
+    if (changed > 0) state.counters.fileEdits += 1;
     state.counters.filesChanged += changed;
     state.stats.dex += 1 + Math.min(3, changed);
   } else {
