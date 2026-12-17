@@ -106,3 +106,145 @@ export function clearWobbly(panel: HTMLElement): void {
   running = null;
   panel.style.transformOrigin = '';
 }
+
+/* ---------------------------------------------------------------------------
+   Wobble while the pet is dragged with the chat open. The whole window moves, so the chat would travel stiffly;
+   instead two springs lag behind the drag speed: one sways the chat sideways (a small skew about the slime) and
+   one stretches it up and down. They settle with a few jiggles when the drag stops.
+   The room around the chat inside the window is small, so the motion is kept subtle on purpose.
+   ------------------------------------------------------------------------ */
+
+export interface DragSpring {
+  /* position and velocity of the sideways sway and of the vertical stretch, each in -1..1 units */
+  sway: number;
+  swayV: number;
+  stretch: number;
+  stretchV: number;
+}
+
+export const DRAG_WOBBLE = {
+  /* Drag speed (px/s) that moves a spring all the way. */
+  fullSpeed: 1600,
+  /* Spring constants: higher stiffness = quicker, lower damping = more jiggle. */
+  stiffness: 170,
+  damping: 11,
+  /* How far a full spring moves the chat: skew in degrees and stretch as a fraction. */
+  maxSkewDeg: 1.1,
+  maxStretch: 0.02,
+  /* Overshoot cap so a violent flick cannot throw the chat out of the window. */
+  limit: 1.25
+} as const;
+
+export const newDragSpring = (): DragSpring => ({ sway: 0, swayV: 0, stretch: 0, stretchV: 0 });
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+/* One physics step. (vx, vy) is the drag velocity in px/s; the chat lags opposite to it. Mutates `s`. */
+export function stepDragSpring(s: DragSpring, vxIn: number, vyIn: number, dtSeconds: number): DragSpring {
+  /* A bad number (NaN, Infinity) from an odd pointer event is ignored, and a spring that already went bad is reset. */
+  const vx = Number.isFinite(vxIn) ? vxIn : 0;
+  const vy = Number.isFinite(vyIn) ? vyIn : 0;
+  if (![s.sway, s.swayV, s.stretch, s.stretchV].every(Number.isFinite)) Object.assign(s, newDragSpring());
+  const dt = clamp(Number.isFinite(dtSeconds) ? dtSeconds : 0, 0, 1 / 30);
+  const { fullSpeed, stiffness, damping, limit } = DRAG_WOBBLE;
+  const targetSway = clamp(-vx / fullSpeed, -1, 1);
+  const targetStretch = clamp(-vy / fullSpeed, -1, 1);
+  s.swayV += (-stiffness * (s.sway - targetSway) - damping * s.swayV) * dt;
+  s.sway = clamp(s.sway + s.swayV * dt, -limit, limit);
+  s.stretchV += (-stiffness * (s.stretch - targetStretch) - damping * s.stretchV) * dt;
+  s.stretch = clamp(s.stretch + s.stretchV * dt, -limit, limit);
+  return s;
+}
+
+export const isSettled = (s: DragSpring): boolean =>
+  Math.abs(s.sway) < 0.004 && Math.abs(s.swayV) < 0.02 && Math.abs(s.stretch) < 0.004 && Math.abs(s.stretchV) < 0.02;
+
+export function dragTransform(s: DragSpring): string {
+  const skew = (s.sway * DRAG_WOBBLE.maxSkewDeg).toFixed(3);
+  const sy = (1 + s.stretch * DRAG_WOBBLE.maxStretch).toFixed(4);
+  const sx = (1 - s.stretch * DRAG_WOBBLE.maxStretch * 0.5).toFixed(4);
+  return `scale(${sx}, ${sy}) skewX(${skew}deg)`;
+}
+
+export interface DragWobble {
+  /* The window moved by (dx, dy) screen pixels since the last call. */
+  feed(dx: number, dy: number, now?: number): void;
+  /* The drag ended: let the springs settle. */
+  release(): void;
+  /* Drop any wobble at once (chat closed, page left). */
+  stop(): void;
+}
+
+/* Applies the drag springs to `panel` on every animation frame while there is motion, then clears itself. It never
+   fights the open/close animation: while one runs it only keeps the physics going. */
+export function createDragWobble(panel: HTMLElement, slime: HTMLElement): DragWobble {
+  const spring = newDragSpring();
+  let vx = 0;
+  let vy = 0;
+  let lastFeed = 0;
+  let held = false;
+  let raf = 0;
+  let lastFrame = 0;
+
+  const clear = (): void => {
+    panel.style.transform = '';
+    panel.style.transformOrigin = '';
+    Object.assign(spring, newDragSpring());
+    vx = vy = 0;
+  };
+
+  const frame = (t: number): void => {
+    raf = 0;
+    const dt = lastFrame ? (t - lastFrame) / 1000 : 1 / 60;
+    lastFrame = t;
+    /* No new movement for a moment means the drag is paused or over: the target speed falls back to zero. */
+    if (!held || t - lastFeed > 70) {
+      vx *= 0.6;
+      vy *= 0.6;
+    }
+    stepDragSpring(spring, vx, vy, dt);
+    const busy = panel.getAnimations().length > 0 || panel.classList.contains('hidden');
+    if (!held && isSettled(spring) && Math.abs(vx) < 1 && Math.abs(vy) < 1) {
+      clear();
+      lastFrame = 0;
+      return;
+    }
+    if (!busy) {
+      /* the origin is measured once, before the first transform, so the transformed box does not feed back into it */
+      if (!panel.style.transformOrigin) {
+        panel.style.transformOrigin = originFor(panel.getBoundingClientRect(), slime.getBoundingClientRect());
+      }
+      panel.style.transform = dragTransform(spring);
+    }
+    raf = requestAnimationFrame(frame);
+  };
+
+  const wake = (): void => {
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+
+  return {
+    feed(dx, dy, now = performance.now()) {
+      if (reducedMotion() || panel.classList.contains('hidden')) return;
+      const dt = lastFeed ? Math.max(8, now - lastFeed) / 1000 : 1 / 60;
+      /* smooth the speed a little so single noisy events do not make it twitch */
+      vx = vx * 0.5 + (dx / dt) * 0.5;
+      vy = vy * 0.5 + (dy / dt) * 0.5;
+      lastFeed = now;
+      held = true;
+      wake();
+    },
+    release() {
+      held = false;
+      lastFeed = 0;
+      wake();
+    },
+    stop() {
+      held = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      lastFrame = 0;
+      clear();
+    }
+  };
+}

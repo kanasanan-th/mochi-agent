@@ -17,7 +17,7 @@
 - ข้อมูล: sql.js (SQLite ในหน่วยความจำ บันทึกลงไฟล์), snapshot ผ่าน git object store แยก
 - แสดงผลข้อความ: `marked` + `DOMPurify`
 - เครื่องมือ: TypeScript (`tsc --noEmit` เป็น gate), typescript-eslint, tsx (รันเทส `.test.ts`), esbuild, ESLint 9, Prettier 3, `node:test`, electron-builder
-- โมเดล 3D: ไฟล์ `.glb` ใน `src/renderer/models/` (ดู `CREDITS.md` เรื่องสัญญาอนุญาต)
+- โมเดล 3D: ไฟล์ `.glb` ใน `src/renderer/models/` (ดู `src/renderer/models/CREDITS.md` เรื่องสัญญาอนุญาต)
 
 ## Commands
 
@@ -30,7 +30,9 @@ npm run test:e2e       # build แล้วเปิดแอป Electron จร
 npm run test:matrix    # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก
 npm run typecheck      # tsc strict ทั้งฝั่ง main และ renderer
 npm run build:main     # esbuild bundle ฝั่ง main ไป dist-electron/
-npm run check          # lint + format:check + typecheck + test + test:matrix (CI รันคำสั่งนี้)
+npm run docs:check     # ตรวจเอกสารกับโค้ด (พาธ ลิงก์ สคริปต์ npm ตารางฟีเจอร์)
+npm run design:check   # ตรวจ CSS กับ design token (สีหลุด token, contrast, focus, reduced-motion)
+npm run check          # lint + format:check + typecheck + docs:check + design:check + test + test:matrix (CI รันคำสั่งนี้)
 npm run lint:fix       # แก้ lint ที่แก้อัตโนมัติได้
 npm run format         # Prettier เขียนทับ
 npm run skills:validate
@@ -62,7 +64,8 @@ src/
 test/e2e/                 เทสเปิดแอป Electron จริงด้วย Playwright (helpers/ มี CLI ปลอม)
 test/unit/                เทสหน่วยทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)
-.agents/skills/           skills ของโปรเจกต์ (project-map, plan-build-verify, test-matrix, doc-workflow)
+.agents/skills/           skills ของโปรเจกต์ (project-map, plan-build-verify, test-matrix, doc-workflow,
+                          ui-ux-design, design-check, doc-check)
 docs/                     เอกสารเสริมของ ARCHITECTURE.md
 ```
 

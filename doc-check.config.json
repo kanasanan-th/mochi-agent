@@ -1,0 +1,4 @@
+{
+  "ignore": [".claude/", "docs/mockups/"],
+  "featureDoc": "FEATURE.md"
+}

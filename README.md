@@ -53,6 +53,8 @@ npm run lint:fix      # แก้ที่แก้อัตโนมัติ�
 npm run format        # Prettier เขียนทับให้เป็นสไตล์เดียวกัน
 npm run format:check  # ตรวจสไตล์เฉย ๆ (ใช้เป็น gate)
 npm run typecheck     # tsc strict (main, renderer, tests)
+npm run docs:check    # เอกสารตรงกับโค้ดไหม (พาธ ลิงก์ สคริปต์ npm)
+npm run design:check  # CSS ตรงกับ design token ไหม (สี contrast focus reduced-motion)
 npm run check         # lint + format:check + typecheck + test + test:matrix
 ```
 ค่าอยู่ที่ `eslint.config.mjs` และ `.prettierrc.json` (single quote, semicolon, ความกว้าง 120) ส่วนไฟล์ `.md` และไฟล์ 3D ไม่ถูกจัดรูปแบบ

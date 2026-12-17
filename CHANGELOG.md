@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Fixed
+- scrollbar ทุกที่เป็นสีเข้มตามธีม (ตั้ง `color-scheme: dark` และ `scrollbar-color` ทั่วทั้งแอป) เดิมเมนูรายการยาวได้ scrollbar สีขาวของระบบ
+- CSS: แทนสีที่ซ้ำกับ token 28 จุดด้วย `var(--token)` (ค่าเท่าเดิม), เพิ่ม `@media (prefers-reduced-motion: reduce)`, ปรับ `--faint` เป็น `#7a8393` ให้ contrast ผ่านขั้นต่ำ 3:1 ทุกพื้นผิว และเอกสารที่ชี้พาธเก่า (`SECURITY.md`, `AGENTS.md`) ให้ตรงกับไฟล์จริง
 - เมนู Playbook (และเมนูแบบรายการยาวอื่นๆ) แถวไม่ซ้อนกันอีก: แถวถูกบีบให้เตี้ยลงเมื่อเมนูสูงเกินกรอบ ข้อความรองจึงล้นทับแถวถัดไป ตอนนี้แถวคงความสูงและเมนูเลื่อนได้
 - `/swarm` และ skill ที่ผู้ใช้เรียกเองของ agy (Antigravity) ทำงานแล้ว: Mochi ส่ง `/ชื่อ` เป็นบรรทัดแรกของ prompt ให้ agy ขยายเอง (เดิมถูกห่อไว้กลาง prompt จึงถูกมองเป็นข้อความธรรมดา) และอ่าน skill ของ agy (`~/.gemini/config/skills`, built-in) เข้าเมนู `/` พร้อมแจ้งในแชทเมื่อ agy ไม่ได้ขยายคำสั่ง รายละเอียดใน `docs/agent-skills.md`
 - เทส e2e ของฉาก 3D ไม่เทียบขนาดไฟล์ภาพอีก (ขึ้นกับเนื้อหาภาพ ทำให้ล้มเป็นบางรอบ) ตรวจว่าภาพไม่ว่างและเปลี่ยนเมื่อเริ่มต่อสู้ และเก็บ fps หลายช่วง
@@ -27,6 +29,8 @@
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 
 ### Added
+- skill ใหม่ 3 ตัวใน `.agents/skills`: `ui-ux-design` (หลักการและ checklist ออกแบบ/รีวิว UI-UX จาก NN/g, WCAG 2.2, motion, Thai, แอปลอยบนจอ), `design-check` (สคริปต์ตรวจ CSS เทียบ `DESIGN.md`) และ `doc-check` (สคริปต์ตรวจเอกสารเทียบโค้ด) พร้อม `npm run design:check` / `docs:check` ใน `npm run check` และ CI
+- wobbly ตอนลากสไลม์ขณะเปิดแชทค้างไว้: แชทหน่วงและเอียง/ยืดตามแรงลากแล้วนิ่งลงแบบสปริง (นุ่มในขอบที่หน้าต่างมี) เคารพ `prefers-reduced-motion`
 - Activity ของ agy (`stream-json`: tool call, เวลา, คำสั่งที่ขยาย) และ Codex (`exec --json`) นอกจาก Claude; คำอธิบาย skill แบบหลายบรรทัด (`description: >-`) อ่านได้แล้ว
 - ปุ่ม **Activity** ใต้คำตอบของ Mochi (พับไว้ตั้งต้น): รายการ tool/skill/MCP/คำสั่ง/ค้นหาที่ Agent เรียก พร้อมสถานะและเวลา, ไฟล์ที่แก้ และ log ของ job เก็บไว้กับข้อความ (คอลัมน์ใหม่ `messages.activity`, migration อัตโนมัติ) Claude อ่านด้วย `stream-json` จึงเห็นความคืบหน้าของ job ระหว่างทำงานด้วย CLI อื่นมีเฉพาะ log ดิบ ข้อความที่มาจาก tool ถูกตัดความยาว ลบ secret และแสดงเป็นข้อความล้วนเท่านั้น
 - เทส e2e ที่เปิดแอป Electron จริงด้วย Playwright (`npm run test:e2e`): บูต, แชทกับ CLI ปลอม, Edit/Undo และ Ask/Edit, ไฟล์แนบ, memory, sessions, ยกเลิกงาน, Playbook (ask/plan/canvas), ความปลอดภัยของ preload/CSP/IPC, เปิดแอปซ้ำ, hotkey, ฉาก 3D ระหว่างงาน, หน้า Achievements, วางรูปจากคลิปบอร์ด รวม 34 ข้อ ใช้โฟลเดอร์ข้อมูลชั่วคราวผ่านตัวแปร `MOCHI_USER_DATA`

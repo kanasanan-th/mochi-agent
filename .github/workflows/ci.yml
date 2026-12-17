@@ -49,6 +49,12 @@ jobs:
       - name: Type check (TypeScript strict)
         run: npm run typecheck
 
+      - name: Documents match the code
+        run: npm run docs:check
+
+      - name: CSS follows the design tokens
+        run: npm run design:check
+
       - name: Unit tests
         run: npm test
 

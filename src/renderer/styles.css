@@ -1,4 +1,6 @@
 :root {
+  /* Tells the browser this is a dark UI, so built-in controls (scrollbars, form fields) are dark too. */
+  color-scheme: dark;
   --bg: #15171c;
   --surface: #1f232b;
   --surface-2: #1d2027;
@@ -10,7 +12,7 @@
   --text: #e6e9ef;
   --text-2: #cfd5df;
   --muted: #9aa3b2;
-  --faint: #6f7887;
+  --faint: #7a8393;
   --accent: #7cc4f2;
   --accent-ink: #0f2238;
   --user: #2a3a4f;
@@ -22,6 +24,7 @@
   --danger: #c95b4f;
   --danger-soft: rgba(240, 133, 122, 0.14);
   --radius: 12px;
+  --scroll-thumb: #3a404c;
 
   --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', 'Consolas', 'Leelawadee UI', monospace;
@@ -32,6 +35,12 @@
   margin: 0;
   padding: 0;
   user-select: none;
+}
+
+/* Every scrollable area gets the same slim dark scrollbar; an element can still set its own (or "none"). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 html,
@@ -1026,7 +1035,7 @@ button {
 .meter i {
   width: 4px;
   border-radius: 1px;
-  background: #3a404c;
+  background: var(--scroll-thumb);
 }
 
 .meter i:nth-child(1) {
@@ -1148,7 +1157,7 @@ button {
 .diff-body,
 .ch-list {
   scrollbar-width: thin;
-  scrollbar-color: #3a404c transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 .chat-messages {
@@ -1887,7 +1896,7 @@ button {
   height: 3px;
   margin-top: 8px;
   border-radius: 999px;
-  background: #2a2f3a;
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -2415,7 +2424,7 @@ button {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #3a404c;
+  background: var(--scroll-thumb);
   position: relative;
   transition: background 0.15s ease;
 }
@@ -2428,7 +2437,7 @@ button {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #cfd5df;
+  background: var(--text-2);
   transition: transform 0.15s ease;
 }
 
@@ -2963,7 +2972,7 @@ button {
   background: var(--del);
 }
 .job-dot.cancelled {
-  background: #6f7887;
+  background: var(--faint);
 }
 
 .jobs-list {
@@ -3083,7 +3092,7 @@ button {
 .toast-btn {
   border: 1px solid var(--line);
   background: transparent;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   border-radius: 999px;
   padding: 3px 10px;
   font: inherit;
@@ -3092,10 +3101,10 @@ button {
 }
 .toast-btn:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--line-soft);
 }
 .toast-btn.primary {
-  background: var(--accent, #7cc4f2);
+  background: var(--accent, var(--accent));
   color: #08131d;
   border-color: transparent;
   font-weight: 600;
@@ -3156,7 +3165,7 @@ button {
   align-items: baseline;
   gap: 8px;
   font-size: 12px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
 }
 .ach-sum-top b {
   font-size: 18px;
@@ -3164,13 +3173,13 @@ button {
 }
 .ach-pct {
   margin-left: auto;
-  color: var(--accent, #7cc4f2);
+  color: var(--accent, var(--accent));
   font-weight: 600;
 }
 .ach-bar {
   height: 5px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--line);
   overflow: hidden;
   margin-top: 6px;
 }
@@ -3196,7 +3205,7 @@ button {
   font-weight: 600;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   padding: 0 2px;
 }
 .ach-bestiary {
@@ -3228,7 +3237,7 @@ button {
   place-items: center;
   font-weight: 700;
   font-size: 14px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--line);
 }
 .ach-mon-name {
   font-size: 10.5px;
@@ -3236,7 +3245,7 @@ button {
 }
 .ach-mon-n {
   font-size: 10px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   min-height: 12px;
 }
 .ach-skills {
@@ -3249,11 +3258,11 @@ button {
   border-radius: 999px;
   font-size: 11px;
   border: 1px solid rgba(124, 196, 242, 0.4);
-  color: var(--accent, #7cc4f2);
+  color: var(--accent, var(--accent));
 }
 .ach-skill.locked {
   border-color: var(--line);
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   opacity: 0.6;
 }
 .ach-row {
@@ -3289,7 +3298,7 @@ button {
 }
 .ach-desc {
   font-size: 11.5px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   line-height: 1.4;
 }
 .ach-side {
@@ -3297,11 +3306,11 @@ button {
   flex-direction: column;
   align-items: flex-end;
   font-size: 11px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   gap: 2px;
 }
 .ach-side b {
-  color: var(--accent, #7cc4f2);
+  color: var(--accent, var(--accent));
   font-weight: 600;
 }
 .ach-when {
@@ -3310,7 +3319,7 @@ button {
 
 /* Playbook: step bar and the interactive blocks in replies */
 .chip.playbook.on {
-  color: var(--accent, #7cc4f2);
+  color: var(--accent, var(--accent));
   border-color: rgba(124, 196, 242, 0.5);
 }
 .playbook-bar {
@@ -3327,7 +3336,7 @@ button {
   flex: none;
   border: 1px solid var(--line);
   background: transparent;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
   border-radius: 999px;
   padding: 2px 10px;
   font: inherit;
@@ -3340,7 +3349,7 @@ button {
 }
 .pb-step.now {
   color: #08131d;
-  background: var(--accent, #7cc4f2);
+  background: var(--accent, var(--accent));
   border-color: transparent;
   font-weight: 600;
 }
@@ -3363,7 +3372,7 @@ button {
 }
 .mw-summary {
   font-size: 12.5px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
 }
 .mw-steps {
   margin: 0;
@@ -3378,7 +3387,7 @@ button {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: var(--muted, #9aa3b2);
+  color: var(--muted, var(--muted));
 }
 .mw-doc,
 .mw-risk {
@@ -3419,7 +3428,7 @@ button {
 }
 .mw-opt input {
   margin-top: 2px;
-  accent-color: #7cc4f2;
+  accent-color: var(--accent);
 }
 .mw-text {
   width: 100%;
@@ -3451,7 +3460,7 @@ button {
   background: rgba(255, 255, 255, 0.07);
 }
 .mw-btn.primary {
-  background: var(--accent, #7cc4f2);
+  background: var(--accent, var(--accent));
   color: #08131d;
   border-color: transparent;
   font-weight: 600;
@@ -3466,7 +3475,7 @@ button {
 }
 .mw-btn.tab.on {
   border-color: rgba(124, 196, 242, 0.6);
-  color: var(--accent, #7cc4f2);
+  color: var(--accent, var(--accent));
 }
 .mw-status {
   font-size: 12px;
@@ -3568,7 +3577,7 @@ button {
   color: #c9a6f5;
 }
 .act-kind.k-mcp {
-  color: #7cc4f2;
+  color: var(--accent);
 }
 .act-kind.k-command {
   color: #e8b77a;
@@ -3617,4 +3626,22 @@ button {
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------------
+   Reduced motion: decorative motion is off for people who ask the OS for less of it. The status indicators
+   (pulse, progress bar) stay: they are the only sign that work is running.
+   ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .caret,
+  .spotlight,
+  .jobcopy {
+    animation: none;
+  }
+  .jobcopy {
+    transition-duration: 0.01ms;
+  }
 }

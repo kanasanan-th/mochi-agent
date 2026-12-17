@@ -9,17 +9,17 @@
 | ฟีเจอร์ | สถานะ | คำอธิบาย | เกณฑ์สำเร็จ |
 | --- | --- | --- | --- |
 | แชทกับ CLI ของ Agent | done | ส่งงานหา Claude Code/Codex/Ollama พร้อมไฟล์แนบ, โหมด Ask/Edit, effort | เทส `cli-runner`; Ask ไม่แก้ไฟล์ |
-| ขอบเขตโปรเจกต์และ scope | done | Agent ทำงานเฉพาะโฟลเดอร์ที่เลือก | เทสพาธออกนอกโปรเจกต์ถูกปฏิเสธ |
+| ขอบเขตโปรเจกต์และ scope | done | Agent ทำงานเฉพาะโฟลเดอร์ที่เลือก | เทส `snapshots` และ e2e `workspace` (พาธออกนอกโปรเจกต์ถูกปฏิเสธ) |
 | Snapshot / diff / undo | done | ดูและย้อนการแก้ไขของ Agent | เทส `snapshots` |
 | Memory ข้ามแชท | done | จำสิ่งที่ผู้ใช้บอกเอง ลบได้ (`/memory`) | เทส `database`, `cli-runner` |
 | ภาพหน้าจอเป็น context | done | แคปจอ/วางรูปเป็นไฟล์แนบ (Ctrl+Alt+S) | เทส `capture` |
-| สไลม์ 3 มิติและฉากต่อสู้ | done | สไลม์โปร่งแสง, มอนสเตอร์ 5 ชนิด, พื้นป่า, intro วาร์ป | ตรวจใน sandbox |
+| สไลม์ 3 มิติและฉากต่อสู้ | done | สไลม์โปร่งแสง, มอนสเตอร์ 5 ชนิด, พื้นป่า, intro วาร์ป | ตรวจใน sandbox + e2e `system` |
 | เอฟเฟกต์สกิล (VFX) | done | fireball, slime bullet, black hole, lightning, ice shards + สกิลเดิม | ตรวจใน sandbox (Battle Lab) |
 | ระบบ RPG: เลเวล ภารกิจ สตรีค | done | XP, rank, ปลดล็อกสกิลและของตกแต่ง | เทส `progression` |
 | Achievement และตำรามอนสเตอร์ | done | 46 รายการ, หน้า Achievements, แจ้งเตือนตอนปลดล็อก | เทส `achievements` |
 | Companion (ผู้ช่วยตอนว่าง) | done | แนะนำเรื่อง git, พักสายตา, ภารกิจ, error ในคลิปบอร์ด (opt-in) | เทส `companion*`, `git-insights` |
 | ท่าตอนว่าง ซ้อมสกิล ของกิน | done | fidget 4 ท่า, ซ้อมกับเป้าฝึก, ของกิน 4 ชนิด | ตรวจใน sandbox |
-| Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow | `npm run skills:validate` + เทส |
+| Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow, ui-ux-design, design-check, doc-check | `npm run skills:validate` + เทส |
 | Lint/format gate และ CI | in-progress | ESLint + Prettier + GitHub Actions | CI ผ่านบน push |
 | Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |
 | แอนิเมชันเปิด/ปิดแชทแบบ wobbly | done | แชทเด้งออกจากสไลม์และถูกดูดกลับ | เทส `wobbly` + e2e `ui` |

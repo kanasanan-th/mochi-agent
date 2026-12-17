@@ -6,6 +6,7 @@ import { slime } from '../store/slime';
 import { api } from '../libs/api';
 import { hideSpotlight } from '../components/spotlight';
 import { setChatOpen, setVisualStatus } from './shell';
+import { createDragWobble } from '../libs/wobbly';
 
 // ---------------------------------------------------------------------------
 // Slime: click toggles chat, drag moves the window
@@ -15,6 +16,8 @@ export let dragMoved = false;
 export const start = { sx: 0, sy: 0, wx: 0, wy: 0 };
 export const last = { sx: 0, sy: 0 };
 export function bindZone(): void {
+  /* The chat lags and jiggles behind the slime while it is dragged (it is part of the same window). */
+  const dragWobble = createDragWobble(els.chatPanel, els.slimeZone);
   els.slimeZone.addEventListener('pointerdown', async (e) => {
     if (e.button !== 0 || !overSlimeBody(e.clientX, e.clientY)) return;
     pointerDown = true;
@@ -43,6 +46,7 @@ export function bindZone(): void {
     }
 
     if (dragMoved) {
+      dragWobble.feed(e.screenX - last.sx, e.screenY - last.sy);
       slime.setDragVelocity(e.screenX - last.sx, e.screenY - last.sy);
       last.sx = e.screenX;
       last.sy = e.screenY;
@@ -57,6 +61,7 @@ export function bindZone(): void {
     } catch {}
 
     if (dragMoved) {
+      dragWobble.release();
       state.isDragging = false;
       els.slimeZone.classList.remove('dragging');
       soundEngine.playDragEnd();

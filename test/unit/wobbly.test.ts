@@ -79,3 +79,83 @@ test('[perf] building the keyframes is instant', () => {
   }
   assert.ok(performance.now() - t0 < 1000);
 });
+
+/* ---- wobble while dragging ---- */
+import { DRAG_WOBBLE, dragTransform, isSettled, newDragSpring, stepDragSpring } from '../../src/renderer/libs/wobbly';
+
+const run = (vx: number, vy: number, seconds: number, dt = 1 / 60) => {
+  const s = newDragSpring();
+  const trace: number[] = [];
+  for (let t = 0; t < seconds; t += dt) {
+    stepDragSpring(s, vx, vy, dt);
+    trace.push(s.sway);
+  }
+  return { s, trace };
+};
+
+test('[happy] the chat lags opposite to the drag direction and builds up with speed', () => {
+  const right = run(1200, 0, 0.5).s;
+  const left = run(-1200, 0, 0.5).s;
+  assert.ok(right.sway < -0.2, `dragging right sways left, got ${right.sway}`);
+  assert.ok(left.sway > 0.2);
+  assert.ok(Math.abs(run(400, 0, 0.5).s.sway) < Math.abs(right.sway), 'a slower drag sways less');
+  assert.ok(run(0, 1200, 0.5).s.stretch < -0.2, 'dragging down stretches the other way');
+});
+
+test('[happy] after the drag stops it jiggles (overshoots) and then settles by itself', () => {
+  const s = newDragSpring();
+  for (let i = 0; i < 40; i++) stepDragSpring(s, 1400, 0, 1 / 60);
+  const signs: number[] = [];
+  let settledAt = -1;
+  for (let i = 0; i < 240; i++) {
+    stepDragSpring(s, 0, 0, 1 / 60);
+    signs.push(Math.sign(s.sway));
+    if (settledAt < 0 && isSettled(s)) settledAt = i;
+  }
+  assert.ok(
+    signs.some((v, i) => i > 0 && v !== 0 && signs[i - 1] !== 0 && v !== signs[i - 1]),
+    'it swings past the middle at least once'
+  );
+  assert.ok(settledAt >= 0 && settledAt < 180, `settles within 3 s (took ${settledAt} frames)`);
+});
+
+test('[edge] the motion never leaves the safe range, even for a violent flick, a tiny step or a huge pause', () => {
+  const s = newDragSpring();
+  for (let i = 0; i < 300; i++) stepDragSpring(s, i % 2 ? 90000 : -90000, i % 3 ? 90000 : -90000, 1 / 60);
+  assert.ok(Math.abs(s.sway) <= DRAG_WOBBLE.limit && Math.abs(s.stretch) <= DRAG_WOBBLE.limit);
+  const t = newDragSpring();
+  stepDragSpring(t, 1000, 0, 0);
+  assert.deepEqual([t.sway, t.swayV], [0, 0], 'no time passed, nothing moved');
+  stepDragSpring(t, 1000, 0, 5); /* a long stall is treated as one short step */
+  assert.ok(Number.isFinite(t.sway) && Math.abs(t.sway) < 0.2);
+  /* the picture itself stays inside the room the window leaves around the chat */
+  const extreme = dragTransform({ sway: DRAG_WOBBLE.limit, swayV: 0, stretch: DRAG_WOBBLE.limit, stretchV: 0 });
+  assert.match(extreme, /skewX\(1\.375deg\)/);
+  assert.match(extreme, /scale\(0\.9875, 1\.0250\)/);
+});
+
+test('[edge] a spring at rest is settled and draws no transform change', () => {
+  assert.equal(isSettled(newDragSpring()), true);
+  assert.equal(dragTransform(newDragSpring()), 'scale(1.0000, 1.0000) skewX(0.000deg)');
+  assert.equal(isSettled({ sway: 0.3, swayV: 0, stretch: 0, stretchV: 0 }), false);
+});
+
+test('[error] bad numbers (NaN, Infinity) are ignored and cannot poison the springs', () => {
+  const s = newDragSpring();
+  stepDragSpring(s, 800, 0, 1 / 60);
+  stepDragSpring(s, Number.NaN, Number.POSITIVE_INFINITY, Number.NaN);
+  assert.ok([s.sway, s.swayV, s.stretch, s.stretchV].every(Number.isFinite));
+  const bad = { sway: Number.NaN, swayV: 1, stretch: 0, stretchV: 0 };
+  stepDragSpring(bad, 500, 0, 1 / 60);
+  assert.ok(
+    [bad.sway, bad.swayV, bad.stretch, bad.stretchV].every(Number.isFinite),
+    'a spring that already went bad recovers'
+  );
+});
+
+test('[perf] ten thousand physics steps take no time', () => {
+  const s = newDragSpring();
+  const t0 = performance.now();
+  for (let i = 0; i < 10_000; i++) stepDragSpring(s, 500, 300, 1 / 60);
+  assert.ok(performance.now() - t0 < 200);
+});
