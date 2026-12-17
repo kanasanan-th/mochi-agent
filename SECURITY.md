@@ -65,5 +65,6 @@ Mochi เป็นแอปที่ให้ AI Agent แก้ไฟล์ใ�
 | Secret และข้อมูลส่วนบุคคล (LLM02) | ไม่ส่งพาธไฟล์ให้หน้าเว็บ; ไฟล์ secret (`.env`, key) ไม่ถูกอ่านโดย project-map; คลิปบอร์ดอ่านเฉพาะเมื่อผู้ใช้เปิดเอง ไม่เก็บ ไม่ส่งออก | `electron/tools.cjs`, `electron/main.cjs` (`companion:snapshot`) |
 | Memory (LLM04) | จำเฉพาะสิ่งที่ผู้ใช้พูดเอง ไม่สร้างจากไฟล์แนบหรือผลเครื่องมือ มีจำนวนและความยาวจำกัด ลบได้ | `electron/database.cjs`, `electron/main.cjs` |
 | การสร้างไฟล์เอกสาร (A01) | Playbook สร้างเอกสารจากแม่แบบเฉพาะชื่อไฟล์ที่กำหนด ไม่เขียนทับของเดิม และปฏิเสธการเขียนผ่าน link ที่ออกนอกโปรเจกต์ | `electron/playbook/scaffold.cjs` |
+| ผลของ tool ใน Activity (LLM05, LLM02) | สิ่งที่ tool/โมเดลส่งกลับ (คำสั่ง, คำค้น, URL) ถูกตัดความยาว ลบรูปแบบ secret (`sk-`, `ghp_`, Bearer, JWT, key=value ฯลฯ) ก่อนเก็บ ตรวจซ้ำตอนอ่านจากฐานข้อมูล และแสดงด้วย `textContent` เท่านั้น |
 | ปริมาณการใช้ (LLM10) | จำกัดไฟล์แนบ (จำนวนและขนาดรูป), ยกเลิก job ได้, เหตุการณ์ progression ส่งเป็นชุดและมีเพดานต่อชุด | `electron/cliRunner.cjs`, `electron/progression.cjs` |
 | Supply chain (A03) | lockfile, `npm audit` ใน CI, ปักเวอร์ชัน action; skill ที่ติดตั้งจากภายนอกต้องอ่านเนื้อหาก่อน | `.github/workflows/ci.yml`, `.agents/skills/` |

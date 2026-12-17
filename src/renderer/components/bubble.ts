@@ -4,6 +4,7 @@ import { decorateMochiBlocks, lockOldWidgets } from './playbook-ui';
 import { decorateCodeBlocks, renderMarkdown } from '../libs/markdown';
 import { soundEngine } from '../libs/sound';
 import { createChangesUI } from './changes';
+import { activityCard, hasActivity } from './activity';
 import { state } from '../store/state';
 import { els } from '../store/elements';
 import { autoGrowInput } from './composer';
@@ -146,6 +147,7 @@ export function bubbleNode(msg: ChatMessage, { collapsed = true }: { collapsed?:
   makeCollapsible(div, body, collapsed);
   if (msg.role === 'assistant') {
     if (hasChanges(msg)) div.appendChild(changesUI.card(msg));
+    if (hasActivity(msg)) div.appendChild(activityCard(msg));
     div.appendChild(metaNode(msg));
   }
   return div;

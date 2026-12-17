@@ -94,6 +94,10 @@ export class SqliteStore {
     if (!colNames.includes('changes')) {
       this.run('ALTER TABLE messages ADD COLUMN changes TEXT');
     }
+    // What the agent did while answering (tool calls, job log), shown on demand as "Activity".
+    if (!colNames.includes('activity')) {
+      this.run('ALTER TABLE messages ADD COLUMN activity TEXT');
+    }
   }
 
   private requireDb(): Database {

@@ -3,6 +3,9 @@
  * (`window.slimeAPI`, exposed by the preload script).
  */
 
+import type { Activity } from './activity';
+export type { Activity, ActivityItem, ActivityKind, ActivityStatus, ActivityLogLine } from './activity';
+
 export type Effort = 'low' | 'medium' | 'high';
 export type ChatMode = 'ask' | 'edit';
 export type Unsubscribe = () => void;
@@ -58,6 +61,8 @@ export interface ChatMessage {
   model?: string | null;
   effort?: string | null;
   changes?: MessageChanges | null;
+  /* What the agent did while answering; shown on demand under the reply. */
+  activity?: Activity | null;
   created_at?: number;
   /* Page-only: files whose next Undo click forces an overwrite (kept by the change viewer). */
   _armed?: Set<string>;

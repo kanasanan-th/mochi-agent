@@ -9,6 +9,8 @@ import { emitJobsToRenderer, emitLogToRenderer, notifyIfHidden } from '../servic
 import { asId, asNames, asRecord, asString, errorMessage } from '../validation/ipc-input';
 import type { MessageChanges } from '../types/database.types';
 import type { HistoryMessage } from '../types/chat.types';
+import { sanitizeActivity } from '../validation/activity';
+import type { Activity } from '../../shared/types/activity';
 
 /* Changes an agent run attached to its error (so the work done before failing can still be reviewed). */
 function changesOfError(err: unknown): MessageChanges | null {
@@ -16,6 +18,13 @@ function changesOfError(err: unknown): MessageChanges | null {
     const changes = (err as Error & { changes?: unknown }).changes;
     return changes ? (changes as MessageChanges) : null;
   }
+  return null;
+}
+
+/* What the run did before it failed, so the error message can still show its Activity. */
+function activityOfError(err: unknown): Activity | null {
+  if (err instanceof Error && 'activity' in err)
+    return sanitizeActivity((err as Error & { activity?: unknown }).activity);
   return null;
 }
 
@@ -115,7 +124,8 @@ export function registerChatIpc({ db }: IpcDeps): void {
         provider,
         model,
         effort,
-        changes: aiRes.changes as MessageChanges | null | undefined
+        changes: aiRes.changes as MessageChanges | null | undefined,
+        activity: aiRes.activity
       });
       /* Only the user's own words may create memories: not when files or tools
          fed the model outside text, which could smuggle instructions in. */
@@ -169,7 +179,8 @@ export function registerChatIpc({ db }: IpcDeps): void {
         provider,
         model,
         effort,
-        changes: changesOfError(err)
+        changes: changesOfError(err),
+        activity: activityOfError(err)
       });
       const progFail = progression.recordTaskResult(db.getSetting('progression', null), {
         mode,

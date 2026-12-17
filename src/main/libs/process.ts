@@ -195,7 +195,8 @@ export function runProcess({
   jobId,
   onLog,
   label,
-  timeoutMs = 15 * 60 * 1000
+  timeoutMs = 15 * 60 * 1000,
+  onStdout
 }: RunProcessOptions): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const shown = args.map((a) => (a.length > 48 ? `${a.slice(0, 45)}…` : a)).join(' ');
@@ -258,7 +259,13 @@ export function runProcess({
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString();
+      const text = chunk.toString();
+      stdout += text;
+      try {
+        onStdout?.(text);
+      } catch {
+        /* a faulty listener must not break the run */
+      }
     });
 
     child.stderr?.on('data', (chunk: Buffer) => {

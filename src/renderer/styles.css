@@ -3496,3 +3496,119 @@ button {
   color: #ffb27a;
   margin-top: 6px;
 }
+
+/* ------------------------------------------------------------------------
+   Activity: what the agent did while it answered, folded under the reply
+   ------------------------------------------------------------------------ */
+.act-card {
+  margin-top: 8px;
+}
+.act-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.act-toggle:hover,
+.act-toggle:focus-visible {
+  color: var(--text);
+}
+.act-chev {
+  width: 8px;
+  text-align: center;
+}
+.act-panel {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  font-size: 12px;
+}
+.act-section + .act-section {
+  margin-top: 10px;
+}
+.act-sub {
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 11px;
+}
+.act-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 0;
+}
+.act-kind {
+  flex: none;
+  min-width: 38px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 17px;
+  text-align: center;
+}
+.act-kind.k-skill {
+  color: #c9a6f5;
+}
+.act-kind.k-mcp {
+  color: #7cc4f2;
+}
+.act-kind.k-command {
+  color: #e8b77a;
+}
+.act-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.act-name {
+  color: var(--text);
+}
+.act-detail {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+.act-right {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.act-row.ok .act-status {
+  color: #7fd6a2;
+}
+.act-row.error .act-status {
+  color: #f08a8a;
+}
+.act-more {
+  padding-top: 2px;
+  color: var(--faint);
+}
+.act-log {
+  margin: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,8 +1,10 @@
 import * as snapshots from '../snapshots.service';
 import { clip, errorMessage } from '../../libs/process';
-import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload } from '../../types/chat.types';
+import { ACTIVITY_LIMITS, type Activity, type ActivityLogLine } from '../../../shared/types/activity';
+import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload, ToolActivity } from '../../types/chat.types';
 import { buildConversationPrompt } from './prompt.service';
 import { parseSlimeJson } from './reply-parser.service';
+import { redactSecrets } from './stream-parser.service';
 import { getJobsSnapshot, jobsList, nextJobId } from './jobs.service';
 import { resolveWorkspace } from './workspace.service';
 import { runAgy, runClaude, runCodex, runDemo, runGemini, runOllama, runOpenCode } from './runners.service';
@@ -48,7 +50,23 @@ export async function askAI({
   jobsList.unshift(job);
   if (jobsList.length > 25) jobsList.length = 25;
 
+  /* The job log is kept with the reply, so the chat can show it on demand. */
+  const logLines: ActivityLogLine[] = [];
+  let toolActivity: ToolActivity | null = null;
+  const buildActivity = (): Activity => ({
+    items: toolActivity?.items ?? [],
+    truncated: toolActivity?.truncated ?? 0,
+    log: logLines.slice(-ACTIVITY_LIMITS.log),
+    ms: toolActivity?.ms ?? (job.endedAt ? job.endedAt - job.startedAt : Date.now() - job.startedAt)
+  });
+
   const emit = (entry: JobLog) => {
+    logLines.push({
+      level: entry.level,
+      text: redactSecrets(clip(entry.text, ACTIVITY_LIMITS.logText)),
+      time: entry.time
+    });
+    if (logLines.length > ACTIVITY_LIMITS.log * 2) logLines.splice(0, logLines.length - ACTIVITY_LIMITS.log);
     job.lastLog = entry.text;
     onLog?.(entry);
     onJobsChange?.(getJobsSnapshot());
@@ -121,7 +139,10 @@ export async function askAI({
     cwd: workspace.cwd,
     providerInfo,
     jobId,
-    onLog: emit
+    onLog: emit,
+    recordActivity: (outcome) => {
+      toolActivity = outcome;
+    }
   };
 
   try {
@@ -163,6 +184,7 @@ export async function askAI({
       text: `Done in ${((job.endedAt - job.startedAt) / 1000).toFixed(1)}s (${parsed.emotion}/${parsed.effect})`,
       time: Date.now()
     });
+    parsed.activity = buildActivity();
     return parsed;
   } catch (err) {
     if (job.status !== 'cancelled') {
@@ -171,8 +193,9 @@ export async function askAI({
       emit({ jobId, level: 'err', text: clip(errorMessage(err), 200), time: Date.now() });
     }
     // A failed or stopped job may still have changed files.
-    const failure = err as Error & { changes?: ChangeSet | null };
+    const failure = err as Error & { changes?: ChangeSet | null; activity?: Activity | null };
     failure.changes = await collectChanges();
+    failure.activity = buildActivity();
     job.filesChanged = failure.changes?.total || 0;
     throw err;
   }

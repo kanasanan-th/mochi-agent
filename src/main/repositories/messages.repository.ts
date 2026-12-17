@@ -1,14 +1,26 @@
 import type { Row, SqliteStore } from '../libs/sqlite-store';
 import { asNullableString, asNumber, asString } from '../libs/sqlite-store';
 import type { Message, MessageChanges, NewMessageInput } from '../types/database.types';
+import { sanitizeActivity } from '../validation/activity';
+import type { Activity } from '../../shared/types/activity';
 
-const MESSAGE_COLUMNS = 'id, session_id, role, content, emotion, effect, provider, model, effort, changes, created_at';
+const MESSAGE_COLUMNS =
+  'id, session_id, role, content, emotion, effect, provider, model, effort, changes, activity, created_at';
 
 function parseChanges(raw: string | null): MessageChanges | null {
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as MessageChanges) : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseActivity(raw: string | null): Activity | null {
+  if (!raw) return null;
+  try {
+    return sanitizeActivity(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -26,6 +38,7 @@ function toMessage(row: Row): Message {
     model: asNullableString(row.model),
     effort: asNullableString(row.effort),
     changes: parseChanges(asNullableString(row.changes)),
+    activity: parseActivity(asNullableString(row.activity)),
     created_at: asNumber(row.created_at)
   };
 }
@@ -42,13 +55,15 @@ export class MessagesRepository {
     provider = null,
     model = null,
     effort = null,
-    changes = null
+    changes = null,
+    activity = null
   }: NewMessageInput): Message | null {
     if (!this.store.isOpen) return null;
     const createdAt = Date.now();
+    const cleanActivity = sanitizeActivity(activity);
     this.store.run(
-      `INSERT INTO messages (session_id, role, content, emotion, effect, provider, model, effort, changes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO messages (session_id, role, content, emotion, effect, provider, model, effort, changes, activity, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         session_id,
         role,
@@ -59,6 +74,7 @@ export class MessagesRepository {
         model,
         effort,
         changes ? JSON.stringify(changes) : null,
+        cleanActivity ? JSON.stringify(cleanActivity) : null,
         createdAt
       ]
     );
@@ -78,6 +94,7 @@ export class MessagesRepository {
       model,
       effort,
       changes,
+      activity: cleanActivity,
       created_at: createdAt
     };
   }

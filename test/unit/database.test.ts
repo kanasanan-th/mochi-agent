@@ -75,6 +75,49 @@ test('[happy] changes are stored as JSON and come back as objects', async () => 
   assert.equal(db.getMessages(s.id)[1].changes, null);
 });
 
+test('[happy] [sec:A08] a reply keeps its activity; it is checked when stored and again when read back', async () => {
+  const { db, file } = await newDb();
+  const s = db.createSession();
+  const activity = {
+    items: [
+      {
+        id: 't1',
+        kind: 'command' as const,
+        name: 'Bash',
+        detail: 'npm test',
+        status: 'ok' as const,
+        startedAt: 5,
+        ms: 1200
+      }
+    ],
+    truncated: 0,
+    log: [{ level: 'tool', text: 'Bash: npm test', time: 5 }],
+    ms: 3000
+  };
+  const saved = db.addMessage({ session_id: s.id, role: 'assistant', content: 'done', activity });
+  assert.ok(saved);
+  assert.deepEqual(db.getMessage(saved.id)?.activity, activity);
+  assert.deepEqual(db.getMessages(s.id)[0].activity, activity);
+  assert.equal(db.addMessage({ session_id: s.id, role: 'user', content: 'x' })?.activity, null);
+  /* nothing usable is not stored as an empty shell */
+  const empty = db.addMessage({
+    session_id: s.id,
+    role: 'assistant',
+    content: 'y',
+    activity: { items: [], truncated: 0, log: [], ms: null }
+  });
+  assert.equal(empty?.activity, null);
+  /* a damaged value in the file reads back as no activity, not an error */
+  db.db!.run("UPDATE messages SET activity = '{broken' WHERE id = ?", [saved.id]);
+  assert.equal(db.getMessage(saved.id)?.activity, null);
+  db.db!.run('UPDATE messages SET activity = ? WHERE id = ?', [
+    JSON.stringify({ items: [{ kind: 'nope', name: 9 }], log: 'x' }),
+    saved.id
+  ]);
+  assert.equal(db.getMessage(saved.id)?.activity?.items[0].kind, 'tool');
+  assert.ok(file);
+});
+
 test("[happy] updating a message's changes persists (undo marks files as reverted)", async () => {
   const { db } = await newDb();
   const s = db.createSession();
@@ -89,7 +132,7 @@ test('[error] [sec:A10] corrupt changes JSON reads as null instead of throwing',
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x' });
   assert.ok(m && db.db);
-  db.db.run('UPDATE messages SET changes = ? WHERE id = ?', ['{not json', m.id]);
+  db.db!.run('UPDATE messages SET changes = ? WHERE id = ?', ['{not json', m.id]);
   assert.equal(db.getMessage(m.id)?.changes, null);
   assert.equal(db.getMessages(s.id)[0].changes, null);
 });
@@ -182,6 +225,7 @@ test('[edge] an old database (no session_id, no changes column) is migrated and 
   const msgs = db.getMessages(sessions[0].id);
   assert.equal(msgs[0].content, 'before the upgrade');
   assert.equal(msgs[0].changes, null);
+  assert.equal(msgs[0].activity, null, 'the new activity column is added to an old database');
   db.addMessage({ session_id: sessions[0].id, role: 'assistant', content: 'new', changes: { files: [] } });
   assert.equal(db.getMessages(sessions[0].id).length, 2);
 });

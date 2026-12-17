@@ -1,3 +1,5 @@
+import type { Activity } from '../../shared/types/activity';
+
 /** A file an agent changed during a turn (stored as JSON on the message). */
 export interface FileChange {
   path?: string;
@@ -52,6 +54,7 @@ export interface Message {
   model: string | null;
   effort: string | null;
   changes: MessageChanges | null;
+  activity: Activity | null;
   created_at: number;
 }
 
@@ -65,6 +68,7 @@ export interface NewMessageInput {
   model?: string | null;
   effort?: string | null;
   changes?: MessageChanges | null;
+  activity?: Activity | null;
 }
 
 export interface Memory {

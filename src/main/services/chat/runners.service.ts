@@ -3,7 +3,15 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as tools from '../tools.service';
-import { SHELL_UNSAFE, clip, requireOutput, resolveBinary, runProcess, stripAnsi } from '../../libs/process';
+import {
+  SHELL_UNSAFE,
+  clip,
+  meaningfulStderr,
+  requireOutput,
+  resolveBinary,
+  runProcess,
+  stripAnsi
+} from '../../libs/process';
 import type {
   Attachment,
   Effort,
@@ -37,6 +45,7 @@ interface DemoParams {
 }
 import { SYSTEM_PROMPT, formatMemories, imagePaths, ollamaImages } from './prompt.service';
 import { resolveAgyModelId } from './providers.service';
+import { ClaudeStreamParser } from './stream-parser.service';
 
 export function callOllamaApi({
   model,
@@ -142,7 +151,9 @@ export async function runClaude(ctx: RunContext): Promise<string> {
   const bin = await resolveBinary('claude');
   if (!bin) throw new Error('claude CLI not found in PATH');
 
-  const args = ['-p', '--output-format', 'json', '--no-session-persistence', '--restricted'];
+  /* stream-json prints every tool call as it happens, so the job can show what the agent is doing and the chat can
+     list it afterwards; the reply comes from the final "result" event. */
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--restricted'];
   // Ask mode: edits are refused (in print mode nothing can be approved).
   if (ctx.mode === 'ask') args.push('--permission-mode', 'default');
   else args.push('--permission-mode', 'acceptEdits');
@@ -154,20 +165,36 @@ export async function runClaude(ctx: RunContext): Promise<string> {
   for (const dir of new Set(imagePaths(ctx.attachments).map((p) => path.dirname(p)))) args.push('--add-dir', dir);
   if (ctx.mode === 'ask') args.push('--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit');
 
+  const parser = new ClaudeStreamParser({
+    onItem: (item, phase) => {
+      if (phase !== 'start') return;
+      const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+    }
+  });
   let run: RunResult;
   try {
-    run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'claude' });
+    run = await runProcess({
+      bin,
+      args,
+      stdinText: prompt,
+      cwd,
+      jobId,
+      onLog,
+      label: 'claude',
+      onStdout: (chunk) => parser.push(chunk)
+    });
   } finally {
     mcp.cleanup();
   }
 
-  let parsed: { is_error?: boolean; result?: unknown } | null = null;
-  try {
-    parsed = JSON.parse(run.stdout.trim()) as { is_error?: boolean; result?: unknown } | null;
-  } catch {}
-  if (parsed && typeof parsed === 'object') {
-    if (parsed.is_error) throw new Error(clip(parsed.result || 'Claude returned an error', 300));
-    if (typeof parsed.result === 'string') return parsed.result;
+  const outcome = parser.end();
+  ctx.recordActivity?.({ items: outcome.items, truncated: outcome.truncated, ms: outcome.ms });
+  if (outcome.isError) throw new Error(clip(outcome.text || 'Claude returned an error', 300));
+  if (outcome.text !== null) return outcome.text;
+  if (outcome.sawEvents) {
+    /* It was working but ended without a reply (killed, out of quota, crashed). */
+    throw new Error(meaningfulStderr(run.stderr) || 'Claude stopped before it gave a reply');
   }
   return requireOutput(run, 'claude');
 }

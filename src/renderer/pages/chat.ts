@@ -3,6 +3,7 @@ import { stripBlocks } from '../logic/playbook';
 import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
 import { els } from '../store/elements';
+import { activityCard, hasActivity } from '../components/activity';
 import {
   bubbleNode,
   changesUI,
@@ -110,6 +111,7 @@ export function streamAssistantReply(msg: ChatMessage): Promise<void> {
       div.classList.remove('typing');
       fillBody(body, 'assistant', content);
       if (hasChanges(msg)) div.insertBefore(changesUI.card(msg), meta);
+      if (hasActivity(msg)) div.insertBefore(activityCard(msg), meta);
       meta.style.opacity = '1';
       slime.setSpeaking(false);
       els.chatMessages.scrollTop = els.chatMessages.scrollHeight;

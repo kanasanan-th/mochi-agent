@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'child_process';
 import type { ChangedFile } from './snapshots.types';
+import type { Activity, ActivityItem } from '../../shared/types/activity';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
 export type ChatMode = 'ask' | 'edit';
@@ -105,6 +106,8 @@ export interface SlimePayload {
   effect: string;
   remember?: string[];
   changes?: ChangeSet | null;
+  /* What the agent did while answering (tool calls and the job log). */
+  activity?: Activity | null;
 }
 
 export interface AskParams {
@@ -144,6 +147,8 @@ export interface RunContext {
   providerInfo: Provider | null;
   jobId: number;
   onLog: LogHandler;
+  /* A CLI that reports its tool calls hands them over here when it finishes. */
+  recordActivity?: (outcome: ToolActivity) => void;
 }
 
 export interface RunProcessOptions {
@@ -155,6 +160,8 @@ export interface RunProcessOptions {
   onLog?: LogHandler;
   label?: string;
   timeoutMs?: number;
+  /* Called with each piece of stdout as it arrives (the whole output is still returned at the end). */
+  onStdout?: (chunk: string) => void;
 }
 
 export interface RunResult {
@@ -164,3 +171,10 @@ export interface RunResult {
 }
 
 export type ActiveProcess = ChildProcess;
+
+/* The tool calls a CLI reported during one job. */
+export interface ToolActivity {
+  items: ActivityItem[];
+  truncated: number;
+  ms: number | null;
+}

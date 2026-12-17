@@ -171,6 +171,61 @@ test('[edge] toggling the chat quickly never leaves it stuck hidden or half-shru
   assert.ok(state.transform === 'none' || state.transform === 'matrix(1, 0, 0, 1, 0, 0)', state.transform);
 });
 
+test('[happy] [llm:LLM05] a reply that used tools has a folded Activity: tool calls, secrets removed, markup shown as text', async () => {
+  const { page } = mochi;
+  await idle();
+  await page.fill('#chat-input', 'tools-test');
+  await page.press('#chat-input', 'Enter');
+  await page.waitForSelector('.act-toggle', { timeout: 30_000 });
+  const toggle = page.locator('.act-toggle').last();
+  assert.match(await toggle.innerText(), /Activity · 6 ขั้น/);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.locator('.act-panel').count(), 0, 'nothing is built until it is opened');
+
+  await toggle.click();
+  const panel = page.locator('.act-panel').last();
+  await panel.waitFor({ timeout: 5000 });
+  const rows = await panel
+    .locator('.act-row')
+    .evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ')));
+  assert.match(rows[0], /skill swarm/);
+  assert.match(rows[1], /cmd Bash/);
+  assert.match(rows[2], /✕/, 'a failed call is marked');
+  assert.match(rows[3], /mcp github\.search_code/);
+  assert.match(rows[4], /web WebSearch/);
+  const text = await panel.innerText();
+  assert.doesNotMatch(text, /abcdefghijklmnop1234567890/, 'the token is not shown');
+  assert.match(text, /\[secret\]/);
+  assert.match(text, /<img src=x onerror=alert\(1\)>/, 'markup from a tool is shown as characters');
+  assert.equal(await panel.locator('img').count(), 0, 'and is never turned into an element');
+  assert.match(text, /log ของงาน/);
+
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await panel.isHidden(), true);
+});
+
+test('[happy] the Activity is saved with the reply and is still there after the page reloads', async () => {
+  const { page } = mochi;
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('dd-provider-val')?.textContent?.includes('Claude'), null, {
+    timeout: 60_000
+  });
+  await page.click('#slime-zone');
+  await page.waitForSelector('.act-toggle', { timeout: 15_000 });
+  assert.match(await page.locator('.act-toggle').last().innerText(), /Activity · 6 ขั้น/);
+});
+
+test('[happy] a plain reply with no tool calls still shows the job log in an Activity', async () => {
+  const { page } = mochi;
+  await idle();
+  await page.fill('#chat-input', 'just talk');
+  await page.press('#chat-input', 'Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.act-toggle').length >= 2, null, { timeout: 30_000 });
+  const label = await page.locator('.act-toggle').last().innerText();
+  assert.match(label, /Activity · log/);
+});
+
 test('[error] no page errors happened during the UI checks', () => {
   assert.deepEqual(mochi.errors, []);
 });

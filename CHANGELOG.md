@@ -25,6 +25,7 @@
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 
 ### Added
+- ปุ่ม **Activity** ใต้คำตอบของ Mochi (พับไว้ตั้งต้น): รายการ tool/skill/MCP/คำสั่ง/ค้นหาที่ Agent เรียก พร้อมสถานะและเวลา, ไฟล์ที่แก้ และ log ของ job เก็บไว้กับข้อความ (คอลัมน์ใหม่ `messages.activity`, migration อัตโนมัติ) Claude อ่านด้วย `stream-json` จึงเห็นความคืบหน้าของ job ระหว่างทำงานด้วย CLI อื่นมีเฉพาะ log ดิบ ข้อความที่มาจาก tool ถูกตัดความยาว ลบ secret และแสดงเป็นข้อความล้วนเท่านั้น
 - เทส e2e ที่เปิดแอป Electron จริงด้วย Playwright (`npm run test:e2e`): บูต, แชทกับ CLI ปลอม, Edit/Undo และ Ask/Edit, ไฟล์แนบ, memory, sessions, ยกเลิกงาน, Playbook (ask/plan/canvas), ความปลอดภัยของ preload/CSP/IPC, เปิดแอปซ้ำ, hotkey, ฉาก 3D ระหว่างงาน, หน้า Achievements, วางรูปจากคลิปบอร์ด รวม 34 ข้อ ใช้โฟลเดอร์ข้อมูลชั่วคราวผ่านตัวแปร `MOCHI_USER_DATA`
 - Playbook: ปุ่มใน Mochi พร้อมแถบขั้นตอน 6 ขั้น, บล็อก `mochi-ask` / `mochi-plan` / `mochi-canvas` ที่แสดงเป็นคำถาม แผน และ mock-up ให้ผู้ใช้เลือกด้วยปุ่ม
 - สร้างเอกสารโปรเจกต์จากแม่แบบ (AGENTS, WORKFLOW, SECURITY, CODE_STYLE, ARCHITECTURE, DESIGN, FEATURE, ROADMAP, CHANGELOG) และไฟล์ที่ Agent อื่นโหลด (CLAUDE.md, GEMINI.md, Copilot, Cursor) ซึ่งชี้ไปที่ AGENTS.md โดยไม่เขียนทับของเดิม

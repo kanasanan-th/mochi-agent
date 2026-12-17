@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=62c9ade dirty=true files=269 generated=2026-12-17T03:34:50.282Z -->
+<!-- project-map: head=382ff5f dirty=true files=275 generated=2026-12-17T04:14:43.616Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (182), Markdown (46), JavaScript (12), HTML (4), CSS (1)
+- Languages: TypeScript (188), Markdown (46), JavaScript (12), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 32 test file(s) in test/e2e, test, .
+- 34 test file(s) in test, test/e2e, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -31,10 +31,10 @@
 - tsconfig.json
 
 ## Layout (files per folder)
-src/ (173, ts/md/glb)
-  renderer/ (106, ts/glb/html)
+src/ (177, ts/md/glb)
+  renderer/ (107, ts/glb/html)
     scene/ (38, ts/tmp)
-    components/ (15, ts)
+    components/ (16, ts)
     pages/ (11, ts)
     types/ (8, ts)
     models/ (7, glb/md)
@@ -44,19 +44,19 @@ src/ (173, ts/md/glb)
     store/ (4, ts)
     context/ (2, ts)
     utils/ (2, ts)
-  main/ (66, ts/md)
-    services/ (31, ts/md)
+  main/ (68, ts/md)
+    services/ (32, ts/md)
     ipc/ (13, ts)
     types/ (9, ts)
     repositories/ (6, ts)
     libs/ (3, ts)
+    validation/ (2, ts)
     preload/ (1, ts)
     utils/ (1, ts)
-    validation/ (1, ts)
-  shared/ (1, ts)
-    types/ (1, ts)
-test/ (31, ts/cjs/mjs)
-  unit/ (19, ts)
+  shared/ (2, ts)
+    types/ (2, ts)
+test/ (33, ts/cjs/mjs)
+  unit/ (21, ts)
     helpers/ (1, ts)
   e2e/ (11, ts/cjs)
     helpers/ (3, ts/cjs)
@@ -77,10 +77,10 @@ Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGE
 
 ## Recently changed (45 days)
 - electron/main.cjs (14)
+- CHANGELOG.md (13)
+- README.md (13)
 - src/renderer/main.js (13)
-- README.md (12)
-- CHANGELOG.md (11)
 - src/renderer/styles.css (11)
 - src/renderer/index.html (11)
 - electron/cliRunner.cjs (10)
-- package.json (9)
+- AGENTS.md (9)

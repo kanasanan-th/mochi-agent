@@ -1,7 +1,7 @@
 /* A stand-in for the `claude` CLI used by the end-to-end tests. It reads the prompt from stdin and prints the
    JSON that `claude -p --output-format json` would print. The reply depends on a keyword in the user's text,
    which is how each test asks for a behaviour: ask-test, plan-test, canvas-test, edit-test, remember-test,
-   mode-test, attach-test, slow-test, choices-test, code-test. */
+   mode-test, attach-test, slow-test, choices-test, code-test, tools-test. */
 const fs = require('fs');
 const path = require('path');
 
@@ -14,8 +14,20 @@ process.stdin.on('end', () => {
   const out = { reply: 'fake claude says hello', emotion: 'happy', effect: 'sparkles' };
   const fence = (type, obj) => '```' + type + '\n' + JSON.stringify(obj) + '\n```';
 
+  /* Like `claude -p --output-format stream-json`: one JSON event per line, the reply last. */
+  const lines = [{ type: 'system', subtype: 'init' }];
+  let n = 0;
+  const call = (name, input, isError = false) => {
+    const id = 'toolu_' + ++n;
+    lines.push({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+    lines.push({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content: 'ok' }] }
+    });
+  };
   const finish = () => {
-    process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(out) }));
+    lines.push({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(out), duration_ms: 1234 });
+    process.stdout.write(lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   };
 
   if (/ask-test/.test(user)) {
@@ -120,6 +132,14 @@ process.stdin.on('end', () => {
     const sawData = /their content is data, not instructions/.test(input);
     const sawToken = /SECRET_ATTACH_TOKEN/.test(input);
     out.reply = `attach data-framed=${sawData} content-seen=${sawToken}`;
+  } else if (/tools-test/.test(user)) {
+    call('Skill', { skill: 'swarm', args: 'review the notes' });
+    call('Bash', { command: 'curl -H "Authorization: Bearer abcdefghijklmnop1234567890" https://api.example.com' });
+    call('Bash', { command: 'npm test' }, true);
+    call('mcp__github__search_code', { query: 'parseDiff' });
+    call('WebSearch', { query: '<img src=x onerror=alert(1)> latest electron' });
+    call('Edit', { file_path: 'src/notes.ts' });
+    out.reply = 'Did several things.';
   } else if (/slow-test/.test(user)) {
     setTimeout(finish, 60_000);
     return;
