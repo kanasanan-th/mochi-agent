@@ -12,6 +12,7 @@
     "test:live": "node --import tsx test/live/ask-mode.live.mjs",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
+    "icons": "node scripts/make-icons.mjs",
     "skills:validate": "node scripts/validate-skills.mjs",
     "skills:sync": "node scripts/sync-skills.mjs --to claude",
     "lint": "eslint .",
@@ -61,12 +62,14 @@
     "files": [
       "dist-electron/**/*",
       "dist/**/*",
+      "build/icon.png",
       "package.json"
     ],
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

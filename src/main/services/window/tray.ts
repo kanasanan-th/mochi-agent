@@ -1,8 +1,12 @@
 import { app, Tray, Menu, nativeImage, globalShortcut, Notification, type NativeImage } from 'electron';
 import { getDb, HOTKEY, SHOT_HOTKEY, state, getLiveWindow } from './state';
 import { resetWindowPosition } from './geometry';
+import { appIcon } from './app-icon';
 
 export function createTrayIcon(): NativeImage {
+  const icon = appIcon(32);
+  if (icon) return icon;
+  /* no icon file: draw a small pixel slime */
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
     <path d="M6 24h20v-4h2v-6h-2V10h-4V6h-4V4H14v2h-4v4H6v4H4v6h2z" fill="#8fd0f4"/>
     <path d="M10 10h4v2h-4z" fill="#ffffff"/>

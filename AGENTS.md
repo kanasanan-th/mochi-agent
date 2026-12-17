@@ -35,6 +35,7 @@ npm run design:check   # ตรวจ CSS กับ design token (สีหล�
 npm run check          # lint + format:check + typecheck + docs:check + design:check + test + test:matrix (CI รันคำสั่งนี้)
 npm run lint:fix       # แก้ lint ที่แก้อัตโนมัติได้
 npm run format         # Prettier เขียนทับ
+npm run icons          # สร้าง build/icon.png และ build/icon.ico จาก scripts/icon/mochi.svg (ใช้ Electron ที่ติดตั้งอยู่)
 npm run skills:validate
 ```
 

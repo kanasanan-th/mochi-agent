@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#27384f"/>
+      <stop offset="1" stop-color="#121a27"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9e0fa"/>
+      <stop offset="1" stop-color="#6fbbe8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="54.5" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="3"/>
+  <g transform="translate(32 40) scale(6)" shape-rendering="crispEdges">
+    <path d="M7 27h18v1H7z" fill="#000000" fill-opacity="0.28"/>
+    <path d="M6 25h20v-4h2v-6h-2V11h-4V7h-4V5H14v2h-4v4H6v4H4v6h2z" fill="url(#body)"/>
+    <path d="M6 25h20v-1H6z" fill="#4f9fd0"/>
+    <path d="M10 10h4v2h-4zM8 12h2v2H8z" fill="#ffffff" fill-opacity="0.9"/>
+    <path d="M10 18h3v3h-3zM19 18h3v3h-3z" fill="#1f3f66"/>
+    <path d="M10 18h1v1h-1zM19 18h1v1h-1z" fill="#ffffff"/>
+    <path d="M14 22h4v1h-4z" fill="#1f3f66"/>
+  </g>
+</svg>

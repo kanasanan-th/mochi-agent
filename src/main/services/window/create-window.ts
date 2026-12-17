@@ -2,6 +2,7 @@ import { BrowserWindow, screen } from 'electron';
 import path from 'path';
 import type { JobLog } from '../../types/chat.types';
 import type { JobSnapshot } from '../../types/chat.types';
+import { appIcon } from './app-icon';
 import { getDb, WINDOW_WIDTH, state } from './state';
 import { windowHeight, repaintTransparentWindow, getDefaultPosition, clampToDisplays, resolveLayout } from './geometry';
 
@@ -52,6 +53,7 @@ export function createWindow(): void {
     fullscreenable: false,
     focusable: true,
     alwaysOnTop: true,
+    icon: appIcon(),
     skipTaskbar: getDb().getSetting<boolean>('skip_taskbar', true) !== false,
     show: false,
     backgroundColor: '#00000000',

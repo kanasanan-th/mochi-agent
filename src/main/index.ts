@@ -37,6 +37,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', showRunningInstance);
+  /* the same id as the installer's, so the taskbar groups Mochi's windows under its own icon */
+  app.setAppUserModelId('com.mochi.slimepet');
   app.whenReady().then(startApp);
 }
 

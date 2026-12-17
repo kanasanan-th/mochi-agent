@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=e44ca46 dirty=true files=317 generated=2026-12-17T06:07:13.600Z -->
+<!-- project-map: head=3e556e0 dirty=true files=327 generated=2026-12-17T06:19:21.502Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (212), Markdown (58), JavaScript (14), HTML (4), CSS (1)
+- Languages: TypeScript (215), Markdown (58), JavaScript (18), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 44 test file(s) in test, test/e2e, .
+- 46 test file(s) in test, test/e2e, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -31,8 +31,8 @@
 - tsconfig.json
 
 ## Layout (files per folder)
-src/ (191, ts/md/glb)
-  renderer/ (113, ts/glb/html)
+src/ (193, ts/md/glb)
+  renderer/ (114, ts/glb/html)
     scene/ (38, ts/tmp)
     components/ (20, ts)
     pages/ (11, ts)
@@ -44,8 +44,8 @@ src/ (191, ts/md/glb)
     store/ (4, ts)
     context/ (2, ts)
     utils/ (2, ts)
-  main/ (75, ts/md)
-    services/ (37, ts/md)
+  main/ (76, ts/md)
+    services/ (38, ts/md)
     ipc/ (15, ts)
     types/ (9, ts)
     repositories/ (6, ts)
@@ -55,6 +55,12 @@ src/ (191, ts/md/glb)
     utils/ (1, ts)
   shared/ (3, ts)
     types/ (2, ts)
+test/ (45, ts/cjs/mjs)
+  unit/ (32, ts)
+    helpers/ (1, ts)
+  e2e/ (12, ts/cjs)
+    helpers/ (3, ts/cjs)
+  live/ (1, mjs)
 .agents/ (45, md/txt/mjs)
   skills/ (45, md/txt/mjs)
     doc-workflow/ (10, md/txt/html)
@@ -64,14 +70,10 @@ src/ (191, ts/md/glb)
     project-map/ (5, md/txt/mjs)
     design-check/ (4, md/txt/mjs)
     doc-check/ (4, md/txt/mjs)
-test/ (43, ts/cjs/mjs)
-  unit/ (30, ts)
-    helpers/ (1, ts)
-  e2e/ (12, ts/cjs)
-    helpers/ (3, ts/cjs)
-  live/ (1, mjs)
+scripts/ (8, mjs/svg/cjs)
+  icon/ (3, mjs/svg/cjs)
 docs/ (5, md)
-scripts/ (4, mjs)
+build/ (2, ico/png)
 .github/ (2, md/yml)
   workflows/ (1, yml)
 .cursor/ (1, mdc)
@@ -79,11 +81,11 @@ scripts/ (4, mjs)
 Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, doc-check.config.json, eslint.config.mjs, package-lock.json, package.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, tsconfig.test.json
 
 ## Recently changed (45 days)
-- CHANGELOG.md (18)
-- src/renderer/styles.css (15)
+- CHANGELOG.md (20)
+- src/renderer/styles.css (17)
+- src/renderer/index.html (14)
 - README.md (14)
 - electron/main.cjs (14)
+- PROJECT_MAP.md (13)
 - src/renderer/main.js (13)
-- PROJECT_MAP.md (12)
-- src/renderer/index.html (12)
-- AGENTS.md (10)
+- FEATURE.md (10)
