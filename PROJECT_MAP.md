@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=5779daa dirty=true files=254 generated=2026-12-16T17:28:08.149Z -->
+<!-- project-map: head=01a0af4 dirty=true files=260 generated=2026-12-17T03:12:43.470Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (167), Markdown (46), JavaScript (12), HTML (4), CSS (1)
+- Languages: TypeScript (173), Markdown (46), JavaScript (12), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -31,9 +31,9 @@
 - tsconfig.json
 
 ## Layout (files per folder)
-src/ (158, ts/md/glb)
-  renderer/ (95, ts/glb/html)
-    scene/ (31, ts/tmp)
+src/ (164, ts/md/glb)
+  renderer/ (101, ts/glb/html)
+    scene/ (37, ts/tmp)
     components/ (15, ts)
     pages/ (11, ts)
     types/ (8, ts)
@@ -77,9 +77,9 @@ Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGE
 ## Recently changed (45 days)
 - electron/main.cjs (14)
 - src/renderer/main.js (13)
+- README.md (12)
 - src/renderer/styles.css (11)
 - src/renderer/index.html (11)
-- README.md (11)
 - electron/cliRunner.cjs (10)
-- electron/preload.cjs (9)
-- package.json (8)
+- CHANGELOG.md (9)
+- package.json (9)

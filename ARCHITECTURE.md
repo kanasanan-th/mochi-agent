@@ -35,7 +35,7 @@
 | `src/main/services/playbook/scaffold.service.ts` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
 | `src/shared/types/slime-api.ts` | สัญญา `window.slimeAPI` (type เดียวที่ main และ renderer ใช้ร่วมกัน) | ไม่มี |
 | `src/renderer/main.ts` + `pages/` + `components/` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | store, logic, scene |
-| `src/renderer/scene/slime3d.ts` + `monsters3d.ts` + `slime/` + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
+| `src/renderer/scene/slime3d.ts` (คลาส `SlimeScene`) + `monsters3d.ts` + `slime/` (builders, idle, battle, particles, camera-rig) + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
 | `src/renderer/logic/companion.ts` + `companion-runtime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
 | `src/renderer/logic/playbook.ts` + `components/playbook-ui.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
 

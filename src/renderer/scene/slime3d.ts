@@ -1,15 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ROSTER, buildMonster3D, pickMonster, loadForest3D } from './monsters3d';
+import { loadForest3D } from './monsters3d';
 import { VfxSystem } from './vfx';
 import { PALETTES, toColor } from './slime/palettes';
 import {
   BATTLE_SLIME_SCALE,
-  BOSS_X,
-  FIDGET_DURATIONS,
   FOREST_POS,
   FOREST_WIDTH,
-  HEAVY_CAST_SKILLS,
   INTRO_FOREST,
   INTRO_MONSTER,
   INTRO_MONSTER_DELAY,
@@ -19,16 +16,12 @@ import {
   LOOK_HOME,
   LOOK_TMP,
   MONSTER_X,
-  SKILLS_BY_EFFORT,
-  SKILL_HIT_DELAY,
   SLEEP_AFTER,
   SLIME_BATTLE_X
 } from './slime/constants';
 import { easeOutBack, easeOutCubic } from './slime/math';
 import { PIXEL_SPRITES, makePixelTexture } from './slime/sprites';
-import { makeFlameMaterial, makeFxMaterial, setFxOpacity } from './slime/materials';
 import { drawFace } from './slime/face';
-import { computeCameraShot } from './slime/camera';
 import { buildSlimeBody } from './slime/builders/body';
 import { buildSlimeInterior } from './slime/builders/interior';
 import { buildMeadowParts, buildRing, buildAura, buildWarp, createRingUniforms } from './slime/builders/stage';
@@ -36,14 +29,11 @@ import { buildFoodGroups } from './slime/builders/foods';
 import { buildDummy } from './slime/builders/dummy';
 import { buildCosmetics } from './slime/builders/cosmetics';
 import type {
-  ImpactSpec,
   BattleState,
   BodyUniforms,
   BubbleState,
-  CamKickDelta,
   CamKickState,
   CamRig,
-  CastTarget,
   Cosmetics,
   Fidget,
   FoodFx,
@@ -56,10 +46,43 @@ import type {
   RpgPrefs,
   SetStateOptions,
   ShaderMesh,
-  SkillFx,
-  StartBattleOptions
+  SkillFx
 } from '../types/scene.types';
 
+import { emitParticles as emitParticles$fn, _updateParticles as _updateParticles$fn } from './slime/particles';
+import { _camKick as _camKick$fn, _updateCamera as _updateCamera$fn } from './slime/camera-rig';
+import {
+  forceFidget as forceFidget$fn,
+  _startFidget as _startFidget$fn,
+  _startPractice as _startPractice$fn,
+  _endPractice as _endPractice$fn,
+  _updatePractice as _updatePractice$fn,
+  castIdleMagic as castIdleMagic$fn,
+  setIdleSkills as setIdleSkills$fn,
+  eat as eat$fn,
+  _spawnFood as _spawnFood$fn,
+  dropFood as dropFood$fn,
+  _eatFood as _eatFood$fn
+} from './slime/idle';
+import {
+  startBattle as startBattle$fn,
+  _skillPool as _skillPool$fn,
+  _pickSkill as _pickSkill$fn,
+  _spawnSkillFx as _spawnSkillFx$fn,
+  _castKick as _castKick$fn,
+  _castAt as _castAt$fn,
+  finishBattle as finishBattle$fn,
+  _monsterModel as _monsterModel$fn
+} from './slime/battle';
+import {
+  _updateBattle as _updateBattle$fn,
+  _updateSkillFx as _updateSkillFx$fn,
+  _updateBattleOrbs as _updateBattleOrbs$fn
+} from './slime/battle-update';
+import { _updateMeadow as _updateMeadow$fn } from './slime/meadow-update';
+
+/* helper: the parameters of a moved function without the scene */
+type SceneArgs<F> = F extends (s: SlimeScene, ...r: infer R) => unknown ? R : never;
 // Colours are authored in plain sRGB and written straight to the canvas, so
 // colour management is switched off (what you pick is what you get).
 THREE.ColorManagement.enabled = false;
@@ -338,158 +361,40 @@ export class SlimeScene {
   }
 
   // The thing on the grass right now; reuses the herb slot and its stroll logic.
-  _spawnFood(kind: string) {
-    if (!this.foods[kind]) kind = 'herb';
-    this.pendingFood = null;
-    this.foodKind = kind;
-    for (const [k, g] of Object.entries(this.foods)) g.visible = k === kind;
-    this.herb = this.foods[kind];
-    this.herbVisible = true;
-    this.grazingTuft = null;
-    this.herbX = Math.random() < 0.5 ? -0.96 : 0.96;
-    this.herb.position.x = this.herbX;
-    this.herb.visible = true;
-    this.strollTarget = this.herbX * 0.68;
-    if (kind === 'crystal') this.emitParticles('sparkles', 4);
+  _spawnFood(...args: SceneArgs<typeof _spawnFood$fn>) {
+    return _spawnFood$fn(this, ...args);
   }
 
   // Puts a treat on the grass (e.g. a data crystal after a finished job). If the
   // slime is busy or asleep it appears as soon as it is free.
-  dropFood(kind = 'crystal') {
-    if (!this.foods[kind]) return;
-    this.pendingFood = kind;
-    this.herbTimer = 0;
-    if (this.herbVisible && kind === 'crystal') this._spawnFood(kind);
+  dropFood(...args: SceneArgs<typeof dropFood$fn>) {
+    return dropFood$fn(this, ...args);
   }
 
-  _eatFood(kind: string) {
-    switch (kind) {
-      case 'berry':
-        this.eat('bubbles');
-        this.emitParticles('sparkles', 4);
-        this._bounce(0.3, 1.4);
-        this.foodFx = { color: '#c58cff', amt: 0.5, t: 1.6, dur: 1.6 };
-        break;
-      case 'mushroom':
-        this.eat('exclaim');
-        this._bounce(0.55, 3.1);
-        this.foodFx = { color: '#ffb27a', amt: 0.35, t: 1.2, dur: 1.2 };
-        break;
-      case 'crystal':
-        this.eat('sparkles');
-        this.emitParticles('lightning', 3);
-        this.runePulse = 1;
-        this._camKick({ z: -0.6, shake: 0.25 });
-        this.foodFx = { color: '#8ff3ff', amt: 0.9, t: 2.2, dur: 2.2 };
-        // A burst of power: it wants to try a skill right away.
-        this.forcePractice = true;
-        this.fidgetTimer = 1.4;
-        break;
-      default:
-        this.eat('sparkles');
-    }
-    this.onFoodEaten?.(kind);
-    if (kind === 'herb') this.onHerbEaten?.();
+  _eatFood(...args: SceneArgs<typeof _eatFood$fn>) {
+    return _eatFood$fn(this, ...args);
   }
 
   // Which skills the slime may practise on its own (the ones it has unlocked).
-  setIdleSkills(list: string[] | null | undefined) {
-    this.idleSkills = Array.isArray(list) && list.length ? list.slice() : ['water_blade'];
+  setIdleSkills(...args: SceneArgs<typeof setIdleSkills$fn>) {
+    return setIdleSkills$fn(this, ...args);
   }
 
   // Plays a named fidget now (used by the sandbox and for testing).
-  forceFidget(type: string, opts: { skill?: string } = {}) {
-    this.finishBattle(false, true);
-    this.setState('idle');
-    this.sleeping = false;
-    this.practice = null;
-    if (type === 'practice') {
-      this._startPractice(opts.skill);
-      return;
-    }
-    if (type === 'magic') {
-      this.castIdleMagic();
-      return;
-    }
-    this._startFidget(type);
+  forceFidget(...args: SceneArgs<typeof forceFidget$fn>) {
+    return forceFidget$fn(this, ...args);
   }
 
-  _startPractice(skill?: string): boolean {
-    if (this.battle.active || !this.idleSkills.length) return false;
-    const pick = skill || this.idleSkills[Math.floor(Math.random() * this.idleSkills.length)];
-    const heavy = pick === 'black_hole' || pick === 'megiddo';
-    this.practice = { skill: pick, phase: 'walk', t: 0, casts: 0, maxCasts: heavy ? 1 : 2, wait: 1 };
-    this.herbVisible = false;
-    for (const g of Object.values(this.foods)) g.visible = false;
-    this.strollTimer = 99;
-    this.onIdleEvent?.({ type: 'practice', skill: pick });
-    return true;
+  _startPractice(...args: SceneArgs<typeof _startPractice$fn>) {
+    return _startPractice$fn(this, ...args);
   }
 
-  _endPractice() {
-    this.practice = null;
-    this.strollTimer = 2 + Math.random() * 2;
+  _endPractice(...args: SceneArgs<typeof _endPractice$fn>) {
+    return _endPractice$fn(this, ...args);
   }
 
-  _updatePractice(dt: number, t: number) {
-    const pr = this.practice;
-    // Dummy grows in and out like the arena does.
-    const want = pr ? 1 : 0;
-    this.dummyS += (want - this.dummyS) * Math.min(1, dt * 7);
-    const sc = Math.max(0.001, easeOutBack(this.dummyS));
-    this.dummy.visible = this.dummyS > 0.02;
-    this.dummy.scale.setScalar(sc);
-    this.dummyHit = Math.max(0, this.dummyHit - dt * 1.8);
-    this.dummy.rotation.z = Math.sin(t * 34) * 0.16 * this.dummyHit;
-    this.dummy.userData.board.scale.setScalar(1 + this.dummyHit * 0.12);
-    if (!pr) return;
-    if (this.state !== 'idle' || this.battle.active || this.sleeping) {
-      this._endPractice();
-      return;
-    }
-    pr.t += dt;
-    this.strollTimer = 99;
-    const homeX = -0.55;
-    if (pr.phase === 'walk') {
-      this.strollTarget = homeX;
-      if (Math.abs(this.strollX - homeX) < 0.12 && this.hopY < 0.01) {
-        pr.phase = 'aim';
-        pr.t = 0;
-        this.runePulse = 1;
-        this.emitParticles('sparkles', 3);
-      } else if (pr.t > 9) {
-        this._endPractice();
-      }
-    } else if (pr.phase === 'aim') {
-      this.strollTarget = this.strollX;
-      if (pr.t > 0.6) {
-        const from = new THREE.Vector3(this.strollX + 0.25, -0.3, 0.14);
-        const to = new THREE.Vector3(0.88, -0.1, 0.12);
-        const hits = this._castAt(pr.skill, { from, to, groundY: -0.5 });
-        this.vfx.schedule(hits[0] ?? 0.3, () => {
-          this.dummyHit = 1;
-        });
-        this._castKick(pr.skill);
-        pr.wait = (hits[hits.length - 1] ?? 0.4) + (pr.skill === 'black_hole' ? 0.6 : 0.8);
-        pr.phase = 'watch';
-        pr.t = 0;
-      }
-    } else if (pr.phase === 'watch') {
-      if (pr.t > pr.wait) {
-        pr.casts += 1;
-        if (pr.casts < pr.maxCasts) {
-          pr.phase = 'aim';
-          pr.t = 0;
-        } else {
-          pr.phase = 'cheer';
-          pr.t = 0;
-          this._bounce(0.4, 2.8);
-          this.emitParticles('sparkles', 6);
-        }
-      }
-    } else if (pr.phase === 'cheer' && pr.t > 1.1) {
-      this._endPractice();
-    }
+  _updatePractice(...args: SceneArgs<typeof _updatePractice$fn>) {
+    return _updatePractice$fn(this, ...args);
   }
 
   // Unlockable 3D accessories: Dual Radiant Halo, Demon Lord Dark Aura, Orbiting Mana Orbs & Mini Crown.
@@ -507,13 +412,8 @@ export class SlimeScene {
   }
 
   // Special idle behavior: Mochi levitates, spins arcane orbs & unleashes a magic pulse!
-  castIdleMagic() {
-    this._poke();
-    if (this.magicShowT >= 0) return; // already mid-cast: don't snap the lift back to 0
-    this.magicShowT = 0;
-    this.runePulse = 1;
-    this.rippleAmp = Math.max(this.rippleAmp, 0.7);
-    this.onSkillCast?.('megiddo');
+  castIdleMagic(...args: SceneArgs<typeof castIdleMagic$fn>) {
+    return castIdleMagic$fn(this, ...args);
   }
 
   // 3D battle stage: a roster of monsters (built on first use) on a forest arena.
@@ -570,199 +470,40 @@ export class SlimeScene {
   }
 
   // The monster model for `id`, built the first time it is needed.
-  _monsterModel(id: string): THREE.Group {
-    if (!this.monsters[id]) {
-      const g = buildMonster3D(id);
-      g.visible = false;
-      this.monster.add(g);
-      this.monsters[id] = g;
-    }
-    return this.monsters[id];
+  _monsterModel(...args: SceneArgs<typeof _monsterModel$fn>) {
+    return _monsterModel$fn(this, ...args);
   }
 
-  startBattle({
-    mode = 'ask',
-    effort = 'medium',
-    unlockedSkills = ['water_blade'],
-    monster,
-    skill
-  }: StartBattleOptions = {}) {
-    if (!this.battleEnabled) return;
-    const pool = skill ? [skill] : this._skillPool(unlockedSkills, mode, effort);
-    const firstSkill = pool[Math.floor(Math.random() * pool.length)];
-
-    const id = monster && ROSTER[monster] ? monster : pickMonster({ mode, effort });
-    const isBoss = ROSTER[id].tier === 'boss';
-    for (const g of Object.values(this.monsters)) g.visible = false;
-    this.monsterId = id;
-    this._monsterModel(id).visible = true;
-    this.battle.isBoss = isBoss;
-
-    this.monsterX = ROSTER[id].x ?? (isBoss ? BOSS_X : MONSTER_X);
-    // Stand on the forest floor wherever this monster is placed.
-    this.groundY = this.forest ? this._sampleGround(this.monsterX, 0.06) : 0;
-    const scale = 1;
-    this.monster.scale.setScalar(scale);
-    this.monster.position.set(this.monsterX ?? MONSTER_X, 0, 0.06);
-    this.monster.visible = true;
-    this.battle.baseScale = scale;
-    this.battle.hits.length = 0;
-    this.battle.recoil = 0;
-    this.battle.charged = false;
-
-    // Warp the slime straight onto its spot; arena and monster grow in.
-    this.intro = { t: 0 };
-    this.introW = { forest: 0, monster: 0 };
-    this.strollX = SLIME_BATTLE_X;
-    this.prevStrollX = SLIME_BATTLE_X;
-    this.strollTarget = SLIME_BATTLE_X;
-    this.sizeMul = BATTLE_SLIME_SCALE;
-    this.hopY = 0;
-    this.hopVel = 0;
-    this.runePulse = 1;
-    this.warpSparked = false;
-
-    this.battle.active = true;
-    this.battle.skill = firstSkill;
-    this.battle.pool = pool;
-    this.battle.lastSkill = null;
-    this.battle.castTimer = 0.5;
-    this.battle.hitFlash = 0;
+  startBattle(...args: SceneArgs<typeof startBattle$fn>) {
+    return startBattle$fn(this, ...args);
   }
 
   // Skills the slime can cast, by tier of work.
-  _skillPool(unlocked: string[], mode: string, effort: string): string[] {
-    const kind = effort === 'high' ? 'high' : mode === 'edit' ? 'edit' : 'default';
-    const pool = SKILLS_BY_EFFORT[kind].filter((id) => unlocked.includes(id));
-    return pool.length ? pool : ['water_blade'];
+  _skillPool(...args: SceneArgs<typeof _skillPool$fn>) {
+    return _skillPool$fn(this, ...args);
   }
 
-  _pickSkill() {
-    const pool = this.battle.pool;
-    if (!pool || pool.length <= 1) return this.battle.skill;
-    let id: string;
-    do {
-      id = pool[Math.floor(Math.random() * pool.length)];
-    } while (id === this.battle.lastSkill);
-    return id;
+  _pickSkill(...args: SceneArgs<typeof _pickSkill$fn>) {
+    return _pickSkill$fn(this, ...args);
   }
 
-  _spawnSkillFx(skill: string) {
-    this.battle.lastSkill = skill;
-    const spec = ROSTER[this.monsterId];
-    const gy = this.groundY ?? 0;
-    const targetX = this.monster.position.x;
-    const targetY = gy + Math.max(0.34, (spec?.height ?? 1.2) * 0.45);
-    const hits = this._castAt(skill, {
-      from: new THREE.Vector3(this.strollX + 0.25, (this.groundSlimeY ?? 0) + 0.2, 0.14),
-      to: new THREE.Vector3(targetX - 0.1, targetY, 0.12),
-      groundY: gy
-    });
-    // The hit lands when the projectile arrives, not when it is cast.
-    for (const d of hits) this.battle.hits.push(d);
-    this.battle.charged = false;
-    this._castKick(skill);
+  _spawnSkillFx(...args: SceneArgs<typeof _spawnSkillFx$fn>) {
+    return _spawnSkillFx$fn(this, ...args);
   }
 
   // Slime's recoil and camera nudge when a skill leaves it.
-  _castKick(skill: string) {
-    this.squashVel += 3.0; // release of the wind-up
-    const heavy = HEAVY_CAST_SKILLS.includes(skill);
-    this._camKick({ z: 0.35, x: -0.2, shake: heavy ? 0.5 : 0.15 });
-    this.inertiaVel.x -= 2.4;
-    this.rippleAmp = Math.max(this.rippleAmp, 0.85);
-    this.onSkillCast?.(skill);
+  _castKick(...args: SceneArgs<typeof _castKick$fn>) {
+    return _castKick$fn(this, ...args);
   }
 
   // Plays one skill from `from` to `to` (battle or practice) and returns the
   // delays, in seconds, at which each hit lands.
-  _castAt(skill: string, { from, to, groundY }: CastTarget): number[] {
-    const startX = from.x;
-    const targetX = to.x + 0.1;
-    const targetY = to.y;
-    const gy = groundY;
-    const hitAt = (delay: number, fn: () => void) => this.vfx.schedule(delay, fn);
-    const HIT_DELAY = SKILL_HIT_DELAY;
-    if (skill === 'fireball') {
-      this.vfx.fireball(from, to);
-      return [0.6];
-    }
-    if (skill === 'slime_bullet') {
-      this.vfx.slimeBullet(from, to);
-      return [0.5];
-    }
-    if (skill === 'black_hole') {
-      this.vfx.blackHole(new THREE.Vector3(targetX - 0.15, targetY, 0.25));
-      return [0.8, 1.1, 1.4, 1.75];
-    }
-    if (skill === 'lightning') {
-      this.vfx.lightning(to);
-      return [0.12, 0.2];
-    }
-    if (skill === 'ice_shards') {
-      this.vfx.iceShards(from, to);
-      return [0.4, 0.52, 0.64];
-    }
-    // The older skills keep their sprite and now land with a shared impact burst.
-    const IMPACT: Record<string, ImpactSpec> = {
-      water_blade: { color: 0x4fc3ff, color2: 0xe8fbff, power: 0.9, sparks: 20, drops: true },
-      steel_thread: { color: 0xbfdcff, color2: 0xffffff, power: 0.8, sparks: 18 },
-      megiddo: { color: 0x7fe6ff, color2: 0xffffff, power: 1.6, sparks: 30, ground: true, groundY: gy },
-      black_flame: { color: 0x8a4dff, color2: 0xd9c2ff, power: 1.3, sparks: 24, smoke: true }
-    };
-    if (IMPACT[skill]) {
-      hitAt(HIT_DELAY[skill] ?? 0.2, () => this.vfx.impact(to, IMPACT[skill]));
-    }
-    if (skill === 'megiddo') {
-      for (let i = 0; i < 3; i++) {
-        const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.7), makeFxMaterial(1, 0x7fe6ff, 0xffffff, i * 2.3));
-        beam.position.set(targetX + (i - 1) * 0.14, 1.05, 0.08);
-        this.scene.add(beam);
-        this.skillFx.push({ mesh: beam, kind: 'megiddo', age: 0, maxAge: 0.42 });
-      }
-    } else if (skill === 'black_flame') {
-      const orb = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.62, 0.9),
-        makeFlameMaterial(Math.random() * 10, 0x0b0716, 0x8a4dff, { opacity: 1 })
-      );
-      orb.position.set(targetX, targetY + 0.22, 0.14);
-      this.scene.add(orb);
-      this.skillFx.push({ mesh: orb, kind: 'flame', age: 0, maxAge: 0.55 });
-    } else if (skill === 'steel_thread') {
-      const len = Math.max(0.4, targetX - startX);
-      const thread = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.12), makeFxMaterial(2, 0xbfdcff, 0xffffff, 0));
-      thread.position.set((startX + targetX) / 2, targetY, 0.12);
-      this.scene.add(thread);
-      this.skillFx.push({ mesh: thread, kind: 'thread', age: 0, maxAge: 0.35 });
-    } else {
-      const blade = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), makeFxMaterial(0, 0x4fc3ff, 0xe8fbff, 0));
-      blade.position.set(startX, targetY, 0.12);
-      this.scene.add(blade);
-      this.skillFx.push({ mesh: blade, kind: 'blade', startX, targetX, age: 0, maxAge: 0.34 });
-    }
-    return [HIT_DELAY[skill] ?? 0.2];
+  _castAt(...args: SceneArgs<typeof _castAt$fn>) {
+    return _castAt$fn(this, ...args);
   }
 
-  finishBattle(won = true, silent = false) {
-    if (!this.battle.active) return;
-    this.battle.active = false;
-    this.battle.hits.length = 0;
-    this.battle.recoil = 0;
-    this.monster.visible = false;
-    this.monster.rotation.z = 0;
-    if (won && !silent) {
-      for (let i = 0; i < 6; i++) {
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 10, 10),
-          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x9fe3ff : 0xffe49e, transparent: true, opacity: 0.95 })
-        );
-        orb.position.set(0.88 + (Math.random() - 0.5) * 0.25, 0.3 + Math.random() * 0.25, 0.1);
-        this.scene.add(orb);
-        this.battle.orbs.push({ mesh: orb, age: 0, maxAge: 0.55 + i * 0.06, sx: orb.position.x, sy: orb.position.y });
-      }
-      this._bounce(0.32, 2.2);
-      this._camKick({ z: -1.0, y: -0.1 });
-    }
+  finishBattle(...args: SceneArgs<typeof finishBattle$fn>) {
+    return finishBattle$fn(this, ...args);
   }
 
   _buildRing() {
@@ -793,12 +534,8 @@ export class SlimeScene {
   }
 
   // Swallow a file, herb, or grass tuft: mouth opens, gulp, body bulges.
-  eat(particle = 'file') {
-    this._poke();
-    this.eatT = 0;
-    this.eatGulped = false;
-    this.rippleAmp = Math.max(this.rippleAmp, 0.75);
-    if (particle) this.emitParticles(particle, particle === 'file' ? 1 : 3);
+  eat(...args: SceneArgs<typeof eat$fn>) {
+    return eat$fn(this, ...args);
   }
 
   setSpeaking(speaking: unknown) {
@@ -842,25 +579,8 @@ export class SlimeScene {
     if (hop > 0) this.hopVel = Math.max(this.hopVel, Math.min(hop, 3.4));
   }
 
-  _startFidget(forced?: string) {
-    const pool = ['stretch', 'bubbles', 'magic', 'wiggle', 'peek', 'hop2', 'sneeze'];
-    if (this.cursorStill > 2.5) pool.push('look', 'look');
-    if (this.idleFor > 20) pool.push('yawn', 'yawn');
-    if (this.meadowEnabled && !this.battle.active && this.idleSkills.length) pool.push('practice', 'practice');
-    let type = forced || pool[Math.floor(Math.random() * pool.length)];
-    if (!forced && this.forcePractice && pool.includes('practice')) type = 'practice';
-    if (type === 'practice') {
-      this.forcePractice = false;
-      if (!this._startPractice()) type = 'wiggle';
-      else return;
-    }
-    if (type === 'magic') {
-      this.castIdleMagic();
-      return;
-    }
-    const dur = FIDGET_DURATIONS[type] ?? 1.5;
-    this.fidget = { type, age: 0, dur, flag: false, flag2: false };
-    if (type === 'bubbles') this.emitParticles('bubbles', 3);
+  _startFidget(...args: SceneArgs<typeof _startFidget$fn>) {
+    return _startFidget$fn(this, ...args);
   }
 
   setDragVelocity(vx: number, vy: number) {
@@ -907,85 +627,8 @@ export class SlimeScene {
     }
   }
 
-  emitParticles(type = 'sparkles', count = 6) {
-    if (!type || type === 'none') return;
-
-    if (type === 'runes') {
-      this.runePulse = 1;
-      return;
-    }
-
-    const sprite = this.sprites[type];
-    if (!sprite) return;
-    if (this.particles.length > 48) return;
-
-    const isSign = type === 'exclaim' || type === 'question';
-
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({ map: sprite.tex, transparent: true, depthTest: false });
-      const s = new THREE.Sprite(mat);
-
-      let size = 0.034 * sprite.pixels;
-      let x;
-      let y;
-      let vx;
-      let vy;
-      let maxAge;
-      let gravity;
-
-      if (type === 'zzz') {
-        size = 0.04 * sprite.pixels * (0.8 + Math.random() * 0.4);
-        x = 0.42 + Math.random() * 0.12;
-        y = 0.85;
-        vx = 0.16;
-        vy = 0.2;
-        maxAge = 2.4;
-        gravity = 0;
-      } else if (type === 'file') {
-        // A file flying into the mouth.
-        size = 0.05 * sprite.pixels;
-        x = 1.1;
-        y = 1.05;
-        vx = -2.4;
-        vy = -1.55;
-        maxAge = 0.46;
-        gravity = 0;
-      } else if (isSign) {
-        size = 0.05 * sprite.pixels;
-        x = (Math.random() - 0.5) * 0.2;
-        y = 1.15;
-        vx = 0;
-        vy = 0.25;
-        maxAge = 1.5;
-        gravity = 0;
-      } else {
-        const ang = Math.PI * (0.12 + Math.random() * 0.76);
-        const r = 0.7 + Math.random() * 0.5;
-        x = Math.cos(ang) * r;
-        y = 0.1 + Math.sin(ang) * r * 0.75;
-        vx = Math.cos(ang) * (0.15 + Math.random() * 0.3);
-        vy = 0.25 + Math.random() * 0.45;
-        maxAge = 0.9 + Math.random() * 0.7;
-        gravity = type === 'bubbles' ? 0.05 : -0.18;
-        size *= 0.8 + Math.random() * 0.5;
-      }
-
-      s.position.set(x + this.strollX, y, 0.8);
-      s.scale.set(size * sprite.aspect, size, 1);
-      s.renderOrder = 6;
-      this.scene.add(s);
-      this.particles.push({
-        sprite: s,
-        vx,
-        vy,
-        gravity,
-        age: 0,
-        maxAge,
-        baseW: size * sprite.aspect,
-        baseH: size,
-        sign: isSign
-      });
-    }
+  emitParticles(...args: SceneArgs<typeof emitParticles$fn>) {
+    return emitParticles$fn(this, ...args);
   }
 
   _targetPalette() {
@@ -1425,319 +1068,32 @@ export class SlimeScene {
   // Camera work: every behaviour gets its own framing, and moments of impact
   // add kicks. The rig eases toward a target each frame, so cuts never snap.
   // -------------------------------------------------------------------------
-  _camKick({ z = 0, x = 0, y = 0, roll = 0, shake = 0 }: CamKickDelta = {}) {
-    const k = this.camKickState;
-    k.z += z;
-    k.x += x;
-    k.y += y;
-    k.roll += roll;
-    k.shake = Math.min(1.2, k.shake + shake);
+  _camKick(...args: SceneArgs<typeof _camKick$fn>) {
+    return _camKick$fn(this, ...args);
   }
 
-  _updateCamera(dt: number, t: number) {
-    const k = this.camKickState;
-    const T = this.camTarget;
-    const shot = computeCameraShot(
-      {
-        strollX: this.strollX,
-        effort: this.effort,
-        state: this.state,
-        sleeping: this.sleeping,
-        isSpeaking: this.isSpeaking,
-        eatT: this.eatT,
-        magicShowT: this.magicShowT,
-        battle: this.battle,
-        monsterVisible: this.monster.visible,
-        monsterX: this.monsterX,
-        skillFxCount: this.skillFx.length
-      },
-      t
-    );
-    const { rate, jitter } = shot;
-    T.px = shot.px;
-    T.py = shot.py;
-    T.pz = shot.pz;
-    T.lx = shot.lx;
-    T.ly = shot.ly;
-    T.roll = shot.roll;
-    T.fov = shot.fov;
-    const a = 1 - Math.exp(-rate * dt);
-    const c = this.camCur;
-    c.px += (T.px - c.px) * a;
-    c.py += (T.py - c.py) * a;
-    c.pz += (T.pz - c.pz) * a;
-    c.lx += (T.lx - c.lx) * a;
-    c.ly += (T.ly - c.ly) * a;
-    c.roll += (T.roll - c.roll) * a;
-    c.fov += (T.fov - c.fov) * a;
-
-    // Kicks decay quickly; shake is a sum of incommensurate sines (handheld feel).
-    const decay = Math.exp(-6.5 * dt);
-    k.z *= decay;
-    k.x *= decay;
-    k.y *= decay;
-    k.roll *= decay;
-    k.shake *= Math.exp(-4.2 * dt);
-    const sh = Math.max(k.shake, jitter);
-    const shx = (Math.sin(t * 43) + Math.sin(t * 27.3 + 1.7)) * 0.5 * 0.05 * sh;
-    const shy = (Math.sin(t * 37 + 0.6) + Math.sin(t * 21.1)) * 0.5 * 0.05 * sh;
-
-    this.camera.position.set(c.px + k.x + shx, c.py + k.y + shy, c.pz + k.z);
-    this.camera.lookAt(c.lx, c.ly, 0);
-    this.camera.rotateZ(c.roll + k.roll + shx * 0.1);
-    if (Math.abs(this.camera.fov - c.fov) > 0.01) {
-      this.camera.fov = c.fov;
-      this.camera.updateProjectionMatrix();
-    }
+  _updateCamera(...args: SceneArgs<typeof _updateCamera$fn>) {
+    return _updateCamera$fn(this, ...args);
   }
 
-  _updateParticles(dt: number) {
-    // Particles -------------------------------------------------------------------
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const q = this.particles[i];
-      q.age += dt;
-      if (q.age >= q.maxAge) {
-        this.scene.remove(q.sprite);
-        q.sprite.material.dispose();
-        this.particles.splice(i, 1);
-        continue;
-      }
-      q.vy += q.gravity * dt;
-      q.sprite.position.x += q.vx * dt;
-      q.sprite.position.y += q.vy * dt;
-
-      const life = 1 - q.age / q.maxAge;
-      let alpha = Math.min(1, life * 2.2);
-      if (q.sign) alpha = Math.min(1, q.age * 8, life * 2.5);
-      // Fade out before reaching the edge of the canvas.
-      const ex = Math.max(0, 1 - Math.max(0, Math.abs(q.sprite.position.x) - 1.1) / 0.4);
-      const ey = Math.max(0, 1 - Math.max(0, q.sprite.position.y - 1.15) / 0.4);
-      q.sprite.material.opacity = alpha * ex * ey;
-      const pop = q.sign ? Math.min(1, q.age * 6) : 0.7 + life * 0.3;
-      q.sprite.scale.set(q.baseW * pop, q.baseH * pop, 1);
-    }
+  _updateParticles(...args: SceneArgs<typeof _updateParticles$fn>) {
+    return _updateParticles$fn(this, ...args);
   }
 
-  _updateMeadow(dt: number, t: number) {
-    // Meadow sway, grass-eating tufts, Hipokute herb & idle strolling --------
-    if (this.meadow) {
-      this.meadow.visible = this.meadowEnabled;
-      if (this.meadowEnabled) {
-        if (this.meadowBackdrop) {
-          this.meadowBackdrop.rotation.z = Math.sin(t * 1.3) * 0.015;
-        }
-        // Regrow any nibbled grass tufts smoothly
-        for (const tuft of this.edibleTufts || []) {
-          if (tuft.userData.regrow < 1) {
-            tuft.userData.regrow = Math.min(1, tuft.userData.regrow + dt * 0.12);
-          }
-          const s = 0.22 + tuft.userData.regrow * 0.78;
-          tuft.scale.set(1, s, 1);
-          tuft.position.y = 0.22 * s;
-          tuft.rotation.z = Math.sin(t * 2.0 + tuft.userData.phase) * 0.06;
-        }
-        if (this.state === 'idle' && !this.sleeping && !this.battle.active) {
-          this.herbTimer -= dt;
-          if (!this.herbVisible && !this.practice && this.herbTimer <= 0) {
-            const r = Math.random();
-            this._spawnFood(this.pendingFood || (r < 0.5 ? 'herb' : r < 0.78 ? 'berry' : 'mushroom'));
-          }
-          if (this.herbVisible) {
-            this.herb.scale.setScalar((this.herb.userData.base ?? 1) * (1 + Math.sin(t * 4) * 0.07));
-            if (this.foodKind === 'crystal') {
-              this.herb.position.y = 0.1 + Math.sin(t * 3) * 0.05;
-              if (this.herb.userData.spin) this.herb.userData.spin.rotation.y = t * 2.2;
-            } else {
-              this.herb.position.y = 0.02;
-            }
-          }
-          this.strollTimer -= dt;
-          if (!this.herbVisible && !this.practice && this.strollTimer <= 0) {
-            // 55% chance to ooze over and munch a fresh grass tuft, 45% free stroll
-            const readyTufts = (this.edibleTufts || []).filter((tf) => tf.userData.regrow > 0.92);
-            if (readyTufts.length && Math.random() < 0.55) {
-              this.grazingTuft = readyTufts[Math.floor(Math.random() * readyTufts.length)];
-              this.strollTarget = THREE.MathUtils.clamp(this.grazingTuft.userData.x * 0.65, -0.76, 0.76);
-            } else {
-              this.grazingTuft = null;
-              this.strollTarget = (Math.random() - 0.5) * 1.25;
-            }
-            this.strollTimer = 3.8 + Math.random() * 4.2;
-          }
-          const dx = this.strollTarget - this.strollX;
-          const wantsHop = Math.abs(dx) > 0.04 && this.magicShowT < 0;
-          this.hopCooldown = Math.max(0, this.hopCooldown - dt);
-          this.crawlAmt = Math.max(0, this.crawlAmt - dt * 6);
-          if (this.hopWindup > 0) {
-            this.hopWindup -= dt;
-            if (this.hopWindup <= 0) {
-              this.hopWindup = 0;
-              if (wantsHop) {
-                // Release the crouch: stretch upward and launch.
-                this.hopVel = 2.1;
-                this.squashVel += 3.4;
-                this.rippleAmp = Math.max(this.rippleAmp, 0.45);
-                this.hopCooldown = 0.36;
-              }
-            }
-          }
-          if (wantsHop) {
-            // Crisp elastic slime hopping (moves along X while airborne!)
-            this.crawlDir = Math.sign(dx);
-            if (this.hopY === 0 && this.hopVel === 0 && this.hopCooldown <= 0 && this.hopWindup <= 0) {
-              this.hopWindup = 0.14; // crouch first, then jump
-              this.rippleAmp = Math.max(this.rippleAmp, 0.3);
-            }
-            if (this.hopY > 0.01) {
-              this.strollX += this.crawlDir * Math.min(Math.abs(dx), dt * 0.95);
-            }
-          } else {
-            if (this.magicShowT >= 0) {
-              // Hovering mid-spell: no snacking.
-            } else if (this.herbVisible && Math.abs(this.strollX - this.herbX * 0.68) < 0.1) {
-              const eaten = this.foodKind;
-              this.herbVisible = false;
-              this.herb.visible = false;
-              this.herbTimer = 28 + Math.random() * 18;
-              this._eatFood(eaten);
-            } else if (this.grazingTuft && this.grazingTuft.userData.regrow > 0.9) {
-              this.grazingTuft.userData.regrow = 0.05;
-              this.grazingTuft = null;
-              this.eat('grass');
-            }
-          }
-        } else {
-          this.grazingTuft = null;
-          const goalX = this.battle.active ? SLIME_BATTLE_X : 0;
-          const dx = goalX - this.strollX;
-          if (Math.abs(dx) > 0.03) {
-            this.crawlDir = Math.sign(dx);
-            this.crawlPhase += dt * 9.0;
-            this.crawlAmt += (0.85 - this.crawlAmt) * Math.min(1, dt * 8);
-          } else {
-            this.crawlAmt = Math.max(0, this.crawlAmt - dt * 6);
-          }
-          this.strollX += dx * Math.min(1, dt * 5);
-        }
-      } else {
-        const goalX = this.battle.active ? SLIME_BATTLE_X : 0;
-        this.crawlAmt = Math.max(0, this.crawlAmt - dt * 6);
-        this.strollX += (goalX - this.strollX) * Math.min(1, dt * 5);
-      }
-    }
+  _updateMeadow(...args: SceneArgs<typeof _updateMeadow$fn>) {
+    return _updateMeadow$fn(this, ...args);
   }
 
-  _updateBattle(dt: number, t: number) {
-    if (this.forest) {
-      this.forest.visible = this.battle.active && this.monster.visible;
-      this.forest.scale.setScalar(Math.max(0.001, this.introW.forest));
-    }
-    // 3D RPG Battle animation (Swee minion / animated Dragon boss + hit recoil)
-    if (this.battle.active && this.monster.visible) {
-      // The .glb models arrive asynchronously, so their joints are read each frame.
-      const bounce = this.battle.recoil;
-      // They stay put, facing the slime; a skill hit makes them flinch back and shake.
-      const gY = this.groundY ?? 0;
-      const active = this.monsters[this.monsterId];
-      this.monster.position.y = gY;
-      this.monster.rotation.z = -bounce * 0.22; // lean away from the slime (+x)
-      const u = active?.userData || {};
-      if (u.mixer) {
-        u.mixer.timeScale = 0.4 + bounce * 1.6; // calm breathing, thrashes when hurt
-        u.mixer.update(dt);
-      } else if (u.body) {
-        const breathe = Math.sin(t * 2.2) * 0.02;
-        u.body.scale.set(1 + breathe + bounce * 0.1, 1 - breathe - bounce * 0.16, 1 + breathe + bounce * 0.1);
-        u.body.rotation.z = Math.sin(t * 40) * 0.08 * bounce;
-      }
-      for (let i = this.battle.hits.length - 1; i >= 0; i--) {
-        this.battle.hits[i] -= dt;
-        if (this.battle.hits[i] <= 0) {
-          this.battle.hits.splice(i, 1);
-          this.battle.hitFlash = 0.25;
-          this.battle.recoil = 1;
-          this._camKick({ z: -0.55, x: 0.35, shake: 0.7 });
-        }
-      }
-      this.battle.castTimer -= dt;
-      if (this.battle.castTimer <= 0) {
-        const sk = this._pickSkill();
-        this._spawnSkillFx(sk);
-        const slow = sk === 'black_hole' ? 1.6 : sk === 'ice_shards' || sk === 'lightning' ? 0.5 : 0;
-        this.battle.castTimer = (this.effort === 'high' ? 1.15 : 1.75) + slow;
-      }
-      const mats = active?.userData?.materials || [];
-      // Knock-back + squash on impact, then it settles back.
-      const rc = this.battle.recoil;
-      this.battle.recoil = Math.max(0, rc - dt * 3.2);
-      const bs = this.battle.baseScale;
-      const mi = Math.max(0.001, this.introW.monster);
-      this.monster.scale.set(bs * mi * (1 + rc * 0.05), bs * mi * (1 - rc * 0.08), bs * mi * (1 + rc * 0.05));
-      if (this.battle.hitFlash > 0) {
-        this.battle.hitFlash = Math.max(0, this.battle.hitFlash - dt);
-        this.monster.position.x =
-          (this.monsterX ?? MONSTER_X) + rc * 0.1 + Math.sin(this.battle.hitFlash * 55) * 0.05 * rc;
-        const flashOn = this.battle.hitFlash > 0.12;
-        for (const m of mats) m.emissive?.setHex(flashOn ? 0x662222 : 0x000000);
-      } else {
-        this.monster.position.x = (this.monsterX ?? MONSTER_X) + rc * 0.1;
-        for (const m of mats) m.emissive?.setHex(0x000000);
-      }
-    }
+  _updateBattle(...args: SceneArgs<typeof _updateBattle$fn>) {
+    return _updateBattle$fn(this, ...args);
   }
 
-  _updateSkillFx(dt: number) {
-    for (let i = this.skillFx.length - 1; i >= 0; i--) {
-      const fx = this.skillFx[i];
-      fx.age += dt;
-      // Skills burst out of the gel, so they must draw over the slime body.
-      fx.mesh.renderOrder = 5;
-      const p = fx.age / fx.maxAge;
-      if (p >= 1) {
-        this.scene.remove(fx.mesh);
-        fx.mesh.geometry.dispose();
-        fx.mesh.material.dispose();
-        this.skillFx.splice(i, 1);
-        continue;
-      }
-      if (fx.kind === 'blade') {
-        const e = Math.pow(p, 1.5); // accelerates toward the target
-        const { startX = 0, targetX = 0 } = fx;
-        fx.mesh.position.x = startX + (targetX - startX) * e;
-        // Crescent stays edge-on to the flight path and stretches with speed.
-        fx.mesh.scale.set(0.8 + e * 0.5, 1, 1);
-        setFxOpacity(fx.mesh, 1 - p * 0.4);
-      } else if (fx.kind === 'megiddo') {
-        const w = 1 + Math.sin(p * Math.PI) * 0.7;
-        fx.mesh.scale.set(w, 1, 1);
-        setFxOpacity(fx.mesh, (1 - p) * (p < 0.1 ? p * 10 : 1));
-      } else if (fx.kind === 'flame') {
-        fx.mesh.scale.setScalar(1 + p * 0.9);
-        setFxOpacity(fx.mesh, 1 - p * p);
-      } else {
-        setFxOpacity(fx.mesh, 1 - p);
-      }
-      if (fx.mesh.material.uniforms) fx.mesh.material.uniforms.uTime.value = fx.age;
-    }
+  _updateSkillFx(...args: SceneArgs<typeof _updateSkillFx$fn>) {
+    return _updateSkillFx$fn(this, ...args);
   }
 
-  _updateBattleOrbs(dt: number) {
-    for (let i = this.battle.orbs.length - 1; i >= 0; i--) {
-      const o = this.battle.orbs[i];
-      o.age += dt;
-      const p = Math.min(1, o.age / o.maxAge);
-      if (p >= 1) {
-        this.scene.remove(o.mesh);
-        o.mesh.geometry.dispose();
-        o.mesh.material.dispose();
-        this.battle.orbs.splice(i, 1);
-        continue;
-      }
-      const ease = p * p;
-      o.mesh.position.x = o.sx + (this.strollX - o.sx) * ease;
-      o.mesh.position.y = o.sy + (0.28 - o.sy) * ease + Math.sin(p * Math.PI) * 0.25;
-      o.mesh.scale.setScalar(1 - p * 0.6);
-    }
+  _updateBattleOrbs(...args: SceneArgs<typeof _updateBattleOrbs$fn>) {
+    return _updateBattleOrbs$fn(this, ...args);
   }
 
   _updateCosmetics(
