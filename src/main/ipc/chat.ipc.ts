@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import type { IpcDeps } from './types';
-import { detectProviders, askAI, cancelJob, getJobsSnapshot } from '../services/cli-runner.service';
+import { detectProviders, askAI, cancelJob, getJobsSnapshot, resolveWorkspace } from '../services/cli-runner.service';
+import { describeMentions } from '../services/workspace-files.service';
 import * as tools from '../services/tools.service';
 import * as progression from '../services/progression.service';
 import { getLastProviders, setLastProviders } from '../libs/provider-cache';
@@ -95,13 +96,17 @@ export function registerChatIpc({ db }: IpcDeps): void {
           text: `${expanded.used.kind} /${expanded.used.name}`,
           time: Date.now()
         });
+      /* "@src/a.ts" names a file or folder of the working folder: tell the agent what each one is (the chat keeps what
+         the user typed). */
+      const ws = resolveWorkspace(projectPath, scopePath);
+      const mentionNote = ws.root ? describeMentions(ws.cwd, cleanText) : '';
       const aiRes = await askAI({
         provider,
         model,
         effort,
         projectPath,
         scopePath,
-        text: expanded.text,
+        text: mentionNote ? `${expanded.text}\n\n${mentionNote}` : expanded.text,
         slashFirst: expanded.native === true,
         sessionId,
         title: cleanText,

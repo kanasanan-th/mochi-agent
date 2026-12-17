@@ -32,6 +32,8 @@ const slimeAPI = {
   pickProjectFolder: () => invoke('project:pick-folder'),
   setProjectFolder: (folderPath) => invoke('project:set-folder', folderPath),
   setProjectScope: (payload) => invoke('project:set-scope', payload),
+  searchPaths: (payload) => invoke('project:search-paths', payload),
+  resolvePaths: (payload) => invoke('project:resolve-paths', payload),
 
   // Chat sessions & history
   listSessions: () => invoke('sessions:list'),

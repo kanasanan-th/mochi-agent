@@ -29,6 +29,8 @@
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 
 ### Added
+- พิมพ์ `@` ในแชทเพื่ออ้างอิงไฟล์หรือโฟลเดอร์ของโปรเจกต์ (ตาม scope): เมนูค้นแบบ fuzzy ข้าม `node_modules`/`dist`/`.git` และ symlink เลือกด้วย ↑↓ Enter/Tab โฟลเดอร์เปิดลงไปทีละชั้นได้ ส่งเป็น path ไม่แนบเนื้อหา และบอก Agent ในท้ายข้อความว่าแต่ละ `@` คือไฟล์หรือโฟลเดอร์ (หรือไม่พบ) พาธนอกโปรเจกต์ถูกปฏิเสธฝั่ง main
+- ช่องพิมพ์ใส่สีตอนพิมพ์: `/คำสั่ง` ตามชนิด (Mochi, command, skill, ไม่รู้จัก) และ `@พาธ` ตามที่ชี้ไป (ไฟล์, โฟลเดอร์, ไม่พบ) ผ่านชั้นสีด้านหลังช่องพิมพ์ ใช้เฉพาะเมื่อมีสิ่งที่ต้องใส่สี
 - skill ใหม่ 3 ตัวใน `.agents/skills`: `ui-ux-design` (หลักการและ checklist ออกแบบ/รีวิว UI-UX จาก NN/g, WCAG 2.2, motion, Thai, แอปลอยบนจอ), `design-check` (สคริปต์ตรวจ CSS เทียบ `DESIGN.md`) และ `doc-check` (สคริปต์ตรวจเอกสารเทียบโค้ด) พร้อม `npm run design:check` / `docs:check` ใน `npm run check` และ CI
 - wobbly ตอนลากสไลม์ขณะเปิดแชทค้างไว้: แชทหน่วงและเอียง/ยืดตามแรงลากแล้วนิ่งลงแบบสปริง (นุ่มในขอบที่หน้าต่างมี) เคารพ `prefers-reduced-motion`
 - Activity ของ agy (`stream-json`: tool call, เวลา, คำสั่งที่ขยาย) และ Codex (`exec --json`) นอกจาก Claude; คำอธิบาย skill แบบหลายบรรทัด (`description: >-`) อ่านได้แล้ว

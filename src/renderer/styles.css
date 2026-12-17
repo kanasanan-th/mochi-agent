@@ -25,6 +25,12 @@
   --danger-soft: rgba(240, 133, 122, 0.14);
   --radius: 12px;
   --scroll-thumb: #3a404c;
+  /* Colours of what the user types in the message box and of the kinds shown in Activity. */
+  --syn-skill: #c9a6f5;
+  --syn-command: #e8b77a;
+  --syn-file: #7fd6a2;
+  --syn-folder: #8ec9ee;
+  --syn-bad: #f08a8a;
 
   --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', 'Consolas', 'Leelawadee UI', monospace;
@@ -1438,7 +1444,7 @@ button {
   background: #232832;
   font-family: var(--font-mono);
   font-size: 12px;
-  color: #e8b77a;
+  color: var(--syn-command);
 }
 
 .md pre {
@@ -3574,13 +3580,13 @@ button {
   text-align: center;
 }
 .act-kind.k-skill {
-  color: #c9a6f5;
+  color: var(--syn-skill);
 }
 .act-kind.k-mcp {
   color: var(--accent);
 }
 .act-kind.k-command {
-  color: #e8b77a;
+  color: var(--syn-command);
 }
 .act-main {
   flex: 1;
@@ -3607,10 +3613,10 @@ button {
   font-size: 11px;
 }
 .act-row.ok .act-status {
-  color: #7fd6a2;
+  color: var(--syn-file);
 }
 .act-row.error .act-status {
-  color: #f08a8a;
+  color: var(--syn-bad);
 }
 .act-more {
   padding-top: 2px;
@@ -3644,4 +3650,76 @@ button {
   .jobcopy {
     transition-duration: 0.01ms;
   }
+}
+
+/* ------------------------------------------------------------------------
+   Message box colours: "/command" and "@path" are drawn in colour by a layer behind the (then transparent) text.
+   Both layers must lay the text out identically, so they share the same font, size, line height and wrapping.
+   ------------------------------------------------------------------------ */
+.input-wrap {
+  position: relative;
+}
+
+.input-hl {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.composer-input.hl-on {
+  position: relative;
+  z-index: 1;
+  color: transparent;
+  caret-color: var(--text);
+}
+
+.composer-input.hl-on::selection {
+  background: rgba(124, 196, 242, 0.32);
+  color: transparent;
+}
+
+.tk {
+  border-radius: 3px;
+}
+.tk-slash-builtin,
+.tk-slash-typing {
+  color: var(--accent);
+}
+.tk-slash-skill {
+  color: var(--syn-skill);
+}
+.tk-slash-command {
+  color: var(--syn-command);
+}
+.tk-file {
+  color: var(--syn-file);
+}
+.tk-folder {
+  color: var(--syn-folder);
+}
+.tk-mention {
+  color: var(--text-2);
+}
+.tk-slash-unknown,
+.tk-missing {
+  color: var(--syn-bad);
+  text-decoration: underline wavy var(--syn-bad);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.mi.mention .nm.mention-file {
+  color: var(--syn-file);
+}
+.mi.mention .nm.mention-dir {
+  color: var(--syn-folder);
 }

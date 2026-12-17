@@ -354,6 +354,16 @@ export interface ProjectResult {
 export type PickProjectResult = { canceled: true } | ({ canceled: false } & ProjectResult);
 export type SetProjectResult = ProjectResult | { error: string };
 
+export interface PathEntry {
+  path: string;
+  kind: 'file' | 'dir';
+}
+
+export interface ResolvedPath {
+  path: string;
+  kind: 'file' | 'dir' | 'missing' | 'outside';
+}
+
 export interface ScopeResult {
   scopePath: string;
 }
@@ -501,6 +511,14 @@ export interface SlimeAPI {
   pickProjectFolder(): Promise<PickProjectResult>;
   setProjectFolder(folderPath: string): Promise<SetProjectResult>;
   setProjectScope(payload: { projectPath: string; scopePath: string }): Promise<ScopeResult>;
+  /* Files and folders of the working folder, for the "@" menu (relative paths; folders end with "/"). */
+  searchPaths(payload: { projectPath: string; scopePath: string; query: string }): Promise<{ items: PathEntry[] }>;
+  /* What each typed @path is: a file, a folder, missing, or outside the working folder. */
+  resolvePaths(payload: {
+    projectPath: string;
+    scopePath: string;
+    paths: string[];
+  }): Promise<{ items: ResolvedPath[] }>;
 
   listSessions(): Promise<Session[]>;
   createSession(opts?: NewSessionOptions): Promise<CreateSessionResult>;

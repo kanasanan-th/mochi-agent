@@ -33,6 +33,8 @@
 | `src/main/services/progression.service.ts` / `achievements.service.ts` | XP, เลเวล, ภารกิจ, สตรีค, ความสำเร็จ, ตำรามอนสเตอร์ | ไม่มี (บริสุทธิ์) |
 | `src/main/services/git-insights.service.ts` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
 | `src/main/services/playbook/scaffold.service.ts` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
+| `src/main/services/workspace-files.service.ts` + `ipc/paths.ipc.ts` | ค้นและตรวจพาธไฟล์/โฟลเดอร์ในโฟลเดอร์ทำงานให้เมนู `@` และบรรทัดบอก Agent (ไม่ตาม symlink, พาธนอกขอบเขตถูกปฏิเสธ) | fs |
+| `src/shared/mentions.ts` + `renderer/logic/input-tokens.ts` | กฎตัดคำ `@พาธ` และ `/คำสั่ง` ใช้ร่วมกันทั้งหน้าเว็บ (สี, เมนู) และ main | ไม่มี |
 | `src/shared/types/slime-api.ts` | สัญญา `window.slimeAPI` (type เดียวที่ main และ renderer ใช้ร่วมกัน) | ไม่มี |
 | `src/renderer/main.ts` + `pages/` + `components/` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | store, logic, scene |
 | `src/renderer/scene/slime3d.ts` (คลาส `SlimeScene`) + `monsters3d.ts` + `slime/` (builders, idle, battle, particles, camera-rig, animate) + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |

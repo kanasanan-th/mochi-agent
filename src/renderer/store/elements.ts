@@ -41,6 +41,8 @@ export const els = {
   minis: $('minis'),
   toolsMenu: $('tools-menu'),
   slashMenu: $('slash-menu'),
+  mentionMenu: $('mention-menu'),
+  inputHighlight: $('chat-input-hl'),
 
   viewChat: $('view-chat'),
   viewJobs: $('view-jobs'),

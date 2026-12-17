@@ -6,7 +6,7 @@ import type { Workspace } from '../../types/chat.types';
 // ---------------------------------------------------------------------------
 // Project scope. The agent may only work inside <project>/<scope>.
 // ---------------------------------------------------------------------------
-const IGNORED_DIRS = new Set([
+export const IGNORED_DIRS = new Set([
   'node_modules',
   'dist',
   'build',

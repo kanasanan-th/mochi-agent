@@ -8,6 +8,7 @@
    2. โหมด Edit: สร้าง snapshot ก่อนเริ่ม (`snapshots`)
    3. ดึง memory ที่เปิดไว้ (`database.listMemories`) ถ้าเปิดใช้
    4. `askAI` (`services/chat/ask.service.ts`) ประกอบ prompt (system prompt + memory + ประวัติ + ไฟล์แนบ) แล้วเรียก CLI หรือ Ollama เป็นโพรเซสลูกที่มีเวลาจำกัดและยกเลิกได้
+   3a. ถ้าข้อความมี `@พาธ` (`src/shared/mentions.ts`) `describeMentions` (`services/workspace-files.service.ts`) ตรวจพาธกับโฟลเดอร์ทำงาน (ไม่ตาม symlink ปฏิเสธ `..` และพาธนอกโฟลเดอร์) แล้วต่อบรรทัดสั้นๆ ท้ายข้อความว่าแต่ละ `@` คือไฟล์/โฟลเดอร์หรือไม่พบ แชทยังแสดงข้อความตามที่พิมพ์
    4a. Claude: รันด้วย `--output-format stream-json --verbose` และ `ClaudeStreamParser` (`services/chat/stream-parser.service.ts`) อ่านทีละบรรทัดระหว่างทำงาน: ทุกการเรียก tool/skill/MCP/คำสั่งกลายเป็นรายการ activity (ตัดความยาว ลบ secret) และเป็น log สดให้ ticker ของ job คำตอบสุดท้ายมาจากเหตุการณ์ `result` ส่วน CLI อื่นมีเฉพาะ log ดิบ
    5. parse คำตอบเป็น JSON ของ Mochi (`normalizeSlimePayload`: reply, emotion, effect, remember ≤3 รายการ) ถ้า parse ไม่ได้ใช้ข้อความดิบ
 3. **หลังโมเดลตอบ**

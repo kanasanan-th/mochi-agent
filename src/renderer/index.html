@@ -152,18 +152,22 @@
 
           <form id="chat-form" class="composer">
             <div id="slash-menu" class="pop menu wide hidden" role="listbox" aria-label="Commands"></div>
+            <div id="mention-menu" class="pop menu wide hidden" role="listbox" aria-label="Files and folders"></div>
             <div id="tools-menu" class="pop menu wide hidden" role="menu" aria-label="Tools for Mochi"></div>
             <div id="playbook-menu" class="pop menu wide hidden" role="menu" aria-label="Playbook"></div>
             <div id="attachments" class="attachments hidden" aria-label="Files given to Mochi"></div>
-            <textarea
-              id="chat-input"
-              class="composer-input"
-              rows="1"
-              placeholder="Give Mochi a task..."
-              title="Enter to send, Shift+Enter for a new line, Esc to minimise"
-              autocomplete="off"
-              spellcheck="false"
-            ></textarea>
+            <div class="input-wrap">
+              <div id="chat-input-hl" class="input-hl hidden" aria-hidden="true"></div>
+              <textarea
+                id="chat-input"
+                class="composer-input"
+                rows="1"
+                placeholder="Give Mochi a task..."
+                title="Enter to send, Shift+Enter for a new line, Esc to minimise"
+                autocomplete="off"
+                spellcheck="false"
+              ></textarea>
+            </div>
             <div class="composer-bar">
               <div class="menu-anchor">
                 <button

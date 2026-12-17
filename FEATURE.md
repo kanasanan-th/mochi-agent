@@ -24,6 +24,7 @@
 | Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |
 | แอนิเมชันเปิด/ปิดแชทแบบ wobbly | done | แชทเด้งออกจากสไลม์และถูกดูดกลับ | เทส `wobbly` + e2e `ui` |
 | เทส e2e ใน Electron จริง | in-progress | Playwright เปิดแอปจริงด้วยข้อมูลชั่วคราว + CLI ปลอม | `npm run test:e2e` ผ่าน 34 ข้อ; ยังไม่ครอบภาพของสกิล VFX รายตัว, tray, CI |
+| `@` อ้างอิงไฟล์/โฟลเดอร์ และสีของ `/คำสั่ง` `@พาธ` ในช่องพิมพ์ | done | พิมพ์ `@` เลือกไฟล์/โฟลเดอร์ในขอบเขตโปรเจกต์ (ส่งเป็น path) และช่องพิมพ์ใส่สีตามชนิด (skill, command, ไฟล์, โฟลเดอร์, ไม่พบ) | เทส `workspace-files`, `mentions`, `input-tokens`; e2e `mention` (ยังไม่ได้รัน) |
 | Activity ใต้คำตอบ | done | ปุ่มพับไว้ใต้คำตอบแต่ละครั้ง: tool/skill/MCP/คำสั่งที่เรียก (Claude, agy, Codex), ไฟล์ที่แก้, log ของ job | เทส `stream-parser`, `activity`, `database`; e2e `ui` (ยังไม่ได้รัน) |
 | คำสั่งเสียง | dropped | Windows ไม่รองรับภาษาไทยในตัวรู้จำเสียง | - |
 | MCP server ของ project-map | planned | ให้ CLI เรียกแผนที่โปรเจกต์/กฎได้โดยตรง | ดู ROADMAP.md |
