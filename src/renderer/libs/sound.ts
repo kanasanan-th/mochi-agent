@@ -5,6 +5,24 @@ type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 class SlimeSoundEngine {
   ctx: AudioContext | null = null;
   enabled = true;
+  /* 0-1: every sound goes through one master gain, so the volume setting needs no change in each sound. */
+  volume = 1;
+  master: GainNode | null = null;
+
+  setVolume(percent: unknown): void {
+    const n = typeof percent === 'number' && Number.isFinite(percent) ? percent : 100;
+    this.volume = Math.min(1, Math.max(0, n / 100));
+    if (this.master) this.master.gain.value = this.volume;
+  }
+
+  _out(ctx: AudioContext): AudioNode {
+    if (!this.master) {
+      this.master = ctx.createGain();
+      this.master.gain.value = this.volume;
+      this.master.connect(ctx.destination);
+    }
+    return this.master;
+  }
 
   setEnabled(enabled: unknown): void {
     this.enabled = Boolean(enabled);
@@ -42,7 +60,7 @@ class SlimeSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this._out(ctx));
     osc.start(now);
     osc.stop(now + 0.29);
   }
@@ -64,7 +82,7 @@ class SlimeSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this._out(ctx));
     osc.start(now);
     osc.stop(now + 0.15);
   }
@@ -87,7 +105,7 @@ class SlimeSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this._out(ctx));
     osc.start(now);
     osc.stop(now + 0.24);
   }
@@ -115,7 +133,7 @@ class SlimeSoundEngine {
       gain.gain.linearRampToValueAtTime(effort === 'high' ? 0.12 : 0.08, start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._out(ctx));
       osc.start(start);
       osc.stop(start + 0.2);
     });
@@ -140,7 +158,7 @@ class SlimeSoundEngine {
         gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._out(ctx));
         osc.start(t);
         osc.stop(t + 0.24);
       });
@@ -157,7 +175,7 @@ class SlimeSoundEngine {
         gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._out(ctx));
         osc.start(t);
         osc.stop(t + 0.22);
       });
@@ -175,7 +193,7 @@ class SlimeSoundEngine {
         gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._out(ctx));
         osc.start(t);
         osc.stop(t + 0.21);
       });
@@ -196,7 +214,7 @@ class SlimeSoundEngine {
     gain.gain.linearRampToValueAtTime(0.04, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this._out(ctx));
     osc.start(now);
     osc.stop(now + 0.05);
   }
@@ -217,7 +235,7 @@ class SlimeSoundEngine {
       gain.gain.linearRampToValueAtTime(0.13, t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._out(ctx));
       osc.start(t);
       osc.stop(t + 0.3);
     });
@@ -243,7 +261,7 @@ class SlimeSoundEngine {
       g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       src.connect(flt);
       flt.connect(g);
-      g.connect(ctx.destination);
+      g.connect(this._out(ctx));
       src.start(start);
       src.stop(start + dur + 0.02);
     };
@@ -257,7 +275,7 @@ class SlimeSoundEngine {
       g.gain.linearRampToValueAtTime(vol, start + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       o.connect(g);
-      g.connect(ctx.destination);
+      g.connect(this._out(ctx));
       o.start(start);
       o.stop(start + dur + 0.02);
     };
@@ -304,7 +322,7 @@ class SlimeSoundEngine {
     gain.gain.linearRampToValueAtTime(0.055, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this._out(ctx));
     osc.start(now);
     osc.stop(now + 0.18);
   }
@@ -324,7 +342,7 @@ class SlimeSoundEngine {
       gain.gain.linearRampToValueAtTime(0.06, t + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this._out(ctx));
       osc.start(t);
       osc.stop(t + 0.15);
     });

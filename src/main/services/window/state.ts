@@ -17,7 +17,7 @@ export const CHAT_EXTRA = 224; // window height minus chat height: slime area an
 export const CHAT_SIDE = 32; // window width minus chat width: the margins either side
 export const MAX_WINDOW_WIDTH = 1100;
 
-export const HOTKEY = 'CommandOrControl+Alt+M';
+export const HOTKEY = 'CommandOrControl+Alt+M'; /* the defaults */
 export const SHOT_HOTKEY = 'CommandOrControl+Alt+S';
 
 export interface ChatSizeInfo {
@@ -48,6 +48,10 @@ export interface WindowState {
   tray: Tray | null;
   cursorTimer: ReturnType<typeof setInterval> | null;
   petVisible: boolean;
+  /* The global shortcuts in force (the user can change them in Settings). */
+  hotkeys: { chat: string; shot: string };
+  /* Changes a preference the same way Settings does (set once the preferences are loaded). */
+  changePrefs: (patch: Record<string, unknown>) => void;
   layoutFlipped: boolean;
   /* The size the window is supposed to have. Windows can change a window's size
      by a few pixels when it crosses between displays with different scaling, so
@@ -66,6 +70,8 @@ export const state: WindowState = {
   tray: null,
   cursorTimer: null,
   petVisible: true,
+  hotkeys: { chat: HOTKEY, shot: SHOT_HOTKEY },
+  changePrefs: () => {},
   layoutFlipped: false,
   curHeight: null,
   curWidth: WINDOW_WIDTH,

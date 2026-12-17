@@ -28,6 +28,7 @@
 | Context และ usage ในแถบล่าง | done | วงแหวน % ที่แถบล่างเปิดการ์ด: context ที่ใช้ต่อหน้าต่างของโมเดลหลังคำตอบล่าสุด, token/ค่าใช้จ่ายของแชทนี้และวันนี้ (Claude Code รายงานให้; โควตา 5 ชั่วโมง/รายสัปดาห์ไม่มี CLI ใดเปิดให้ จึงไม่แสดง) | เทส `usage` |
 | Git branch ในแถบล่าง | done | แสดง branch ปัจจุบันและสลับไป branch ในเครื่องที่มีอยู่ (`git switch` ธรรมดา git ปฏิเสธเองเมื่อไฟล์ที่แก้จะถูกทับ ไม่สร้าง/ลบ/บังคับ) | เทส `git-branches` |
 | ไอคอนแอป | done | ไอคอนสไลม์ของ Mochi ที่หน้าต่าง, tray และตัวติดตั้ง สร้างใหม่ได้ด้วย `npm run icons` | เทส `app-icon` |
+| Settings (ปุ่มที่หัวแชท) | done | ธีม Dark/Light/Midnight/Auto, สี accent 5 สี, ขนาดตัวอักษรแชท, ความทึบของแชท, ลดแอนิเมชัน; ไอคอนบน taskbar, เปิดพร้อม Windows, เริ่มแบบซ่อน, always on top; เสียงและระดับเสียง; เปลี่ยน hotkey (ตรวจรูปแบบ ชนกัน และคืนค่าเดิมถ้าระบบปฏิเสธ) | เทส `prefs`, `prefs-service`, `hotkey-capture`, `themes`, `settings-wiring` |
 | Activity ใต้คำตอบ | done | ปุ่มพับไว้ใต้คำตอบแต่ละครั้ง: tool/skill/MCP/คำสั่งที่เรียก (Claude, agy, Codex), ไฟล์ที่แก้, log ของ job | เทส `stream-parser`, `activity`, `database`; e2e `ui` (ยังไม่ได้รัน) |
 | คำสั่งเสียง | dropped | Windows ไม่รองรับภาษาไทยในตัวรู้จำเสียง | - |
 | MCP server ของ project-map | planned | ให้ CLI เรียกแผนที่โปรเจกต์/กฎได้โดยตรง | ดู ROADMAP.md |

@@ -35,6 +35,7 @@ const ICONS: Record<string, string> = {
   send: `<path d="M8 13V3M4 7l4-4 4 4"/>`,
   trash: `<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8h5.8l.6-8"/>`,
   branch: `<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2-2 2.5-7 3.2"/>`,
+  settings: `<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>`,
   folder: `<path d="M2 4.5h4l1.2 1.3H14V12H2z"/>`,
   lock: `<rect x="3.5" y="7" width="9" height="6" rx="1.4"/><path d="M5.5 7V5.5a2.5 2.5 0 015 0V7"/>`,
   arrow: `<path d="M4 6l4 4 4-4"/>`,

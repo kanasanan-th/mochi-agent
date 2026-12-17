@@ -1,7 +1,8 @@
 import { app, Tray, Menu, nativeImage, globalShortcut, Notification, type NativeImage } from 'electron';
-import { getDb, HOTKEY, SHOT_HOTKEY, state, getLiveWindow } from './state';
+import { getDb, state, getLiveWindow } from './state';
 import { resetWindowPosition } from './geometry';
 import { appIcon } from './app-icon';
+import type { HotkeyResult } from '../prefs.service';
 
 export function createTrayIcon(): NativeImage {
   const icon = appIcon(32);
@@ -56,7 +57,7 @@ export function rebuildTrayMenu(): void {
       label: 'Show Mochi',
       type: 'checkbox',
       checked: state.petVisible,
-      accelerator: HOTKEY,
+      accelerator: state.hotkeys.chat,
       registerAccelerator: false,
       click: () => setPetVisible(!state.petVisible, { openChat: !state.petVisible })
     },
@@ -72,19 +73,13 @@ export function rebuildTrayMenu(): void {
       label: 'Start with Windows',
       type: 'checkbox',
       checked: startsWithWindows(),
-      click: (item) => {
-        app.setLoginItemSettings({ openAtLogin: item.checked, ...loginOptions() });
-        rebuildTrayMenu();
-      }
+      click: (item) => state.changePrefs({ openAtLogin: item.checked })
     },
     {
       label: 'Show in taskbar',
       type: 'checkbox',
       checked: getDb().getSetting<boolean>('skip_taskbar', true) === false,
-      click: (item) => {
-        getDb().setSetting('skip_taskbar', !item.checked);
-        state.mainWindow?.setSkipTaskbar(!item.checked);
-      }
+      click: (item) => state.changePrefs({ showInTaskbar: item.checked })
     },
     { label: 'Reset position', click: () => resetWindowPosition() },
     { type: 'separator' },
@@ -96,7 +91,7 @@ export function rebuildTrayMenu(): void {
 export function createTray(): void {
   const tray = new Tray(createTrayIcon());
   state.tray = tray;
-  tray.setToolTip(`Mochi (${HOTKEY.replace('CommandOrControl', 'Ctrl')} to show or hide)`);
+  tray.setToolTip(`Mochi (${state.hotkeys.chat.replace('CommandOrControl', 'Ctrl')} to show or hide)`);
   rebuildTrayMenu();
   // A click brings Mochi back, or opens / closes the chat when it is showing.
   tray.on('click', () => {
@@ -106,13 +101,17 @@ export function createTray(): void {
 }
 
 /** Show or hide Mochi from anywhere. If another app owns a shortcut, the tray still works. */
-export function registerHotkeys(): void {
+export function registerHotkeys(chat: string = state.hotkeys.chat, shot: string = state.hotkeys.shot): HotkeyResult {
+  globalShortcut.unregisterAll();
+  const result: HotkeyResult = { chat: false, shot: false };
   try {
-    globalShortcut.register(HOTKEY, () => setPetVisible(!state.petVisible, { openChat: !state.petVisible }));
+    result.chat = globalShortcut.register(chat, () =>
+      setPetVisible(!state.petVisible, { openChat: !state.petVisible })
+    );
   } catch {}
-  // Ctrl+Alt+S: attach a screenshot of this screen to the next message.
+  // Default Ctrl+Alt+S: attach a screenshot of this screen to the next message.
   try {
-    globalShortcut.register(SHOT_HOTKEY, async () => {
+    result.shot = globalShortcut.register(shot, async () => {
       const win = state.mainWindow;
       if (!win || win.isDestroyed()) return;
       const res = await state.captureForHotkey();
@@ -120,6 +119,10 @@ export function registerHotkeys(): void {
       win.webContents.send('capture:attached', res);
     });
   } catch {}
+  if (result.chat) state.hotkeys.chat = chat;
+  if (result.shot) state.hotkeys.shot = shot;
+  rebuildTrayMenu();
+  return result;
 }
 
 /** Brings the running window back (a second launch of the app). */

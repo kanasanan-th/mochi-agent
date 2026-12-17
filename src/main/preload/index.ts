@@ -96,6 +96,9 @@ const slimeAPI = {
   onCursorUpdate: (callback) => subscribe('cursor:update', callback),
   onLayoutFlip: (callback) => subscribe('layout:flip', callback),
   onPetVisibility: (callback) => subscribe<unknown>('pet:visibility', (visible) => callback(Boolean(visible))),
+  getPrefs: () => invoke('prefs:get'),
+  setPrefs: (patch) => invoke('prefs:set', patch),
+  onPrefsChanged: (callback) => subscribe('prefs:changed', callback),
   onTrayOpenChat: (callback) => subscribeSignal('tray:open-chat', callback),
   onTrayToggleChat: (callback) => subscribeSignal('tray:toggle-chat', callback),
   onTrayClearHistory: (callback) => subscribeSignal('tray:clear-history', callback)

@@ -82,6 +82,9 @@
             <button id="btn-sound" class="icon-btn" type="button" title="Sound on / off" aria-label="Sound">
               <span id="sound-icon" data-icon="sound"></span>
             </button>
+            <button id="btn-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+              <span data-icon="settings"></span>
+            </button>
             <button id="btn-size" class="icon-btn" type="button" title="Expand chat" aria-label="Expand chat">
               <span data-icon="expand"></span>
             </button>
@@ -144,6 +147,10 @@
               <input id="chat-search" type="search" placeholder="Search chats" autocomplete="off" spellcheck="false" />
             </label>
             <div id="sessions-list" class="sessions-list"></div>
+          </div>
+
+          <div id="view-settings" class="view hidden">
+            <div id="settings-root" class="settings-root"></div>
           </div>
 
           <div id="view-achievements" class="view hidden">

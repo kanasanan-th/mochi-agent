@@ -7,11 +7,11 @@ import {
   createTray,
   createWindow,
   initWindowService,
-  registerHotkeys,
   restoreWindowPreferences,
   showRunningInstance,
   watchDisplays
 } from './services/window.service';
+import { initPrefs } from './services/window/prefs-runtime';
 
 /* End-to-end tests point the app at a throw-away data folder so they never touch the real database. */
 const dataDirOverride = process.env.MOCHI_USER_DATA;
@@ -27,7 +27,7 @@ async function startApp(): Promise<void> {
   registerAllIpc({ db });
   createWindow();
   createTray();
-  registerHotkeys();
+  initPrefs(db);
   watchDisplays();
 }
 

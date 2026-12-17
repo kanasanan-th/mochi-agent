@@ -237,7 +237,10 @@ export function restoreWindowPreferences(): void {
   const savedChatW = getDb().getSetting('chat_width', null);
   if (typeof savedChatH === 'number') state.userChatHeight = savedChatH;
   if (typeof savedChatW === 'number') state.userChatWidth = savedChatW;
-  state.petVisible = getDb().getSetting<boolean>('pet_visible', true) !== false;
+  const stored = getDb().getSetting<unknown>('prefs', null);
+  const startHidden =
+    typeof stored === 'object' && stored !== null && (stored as { startHidden?: unknown }).startHidden === true;
+  state.petVisible = !startHidden && getDb().getSetting<boolean>('pet_visible', true) !== false;
 }
 
 /** Monitors added, removed or rescaled: pull the pet back on screen. */

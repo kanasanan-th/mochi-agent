@@ -72,8 +72,10 @@ export function originFor(panel: DOMRect, slime: DOMRect): string {
   return `${Math.round(x)}px ${Math.round(y)}px`;
 }
 
+/* The system asks for less motion, or the user turned "Reduce motion" on in Settings. */
 export const reducedMotion = (): boolean =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (typeof document !== 'undefined' && document.documentElement.classList.contains('reduce-motion')) ||
+  (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 let running: Animation | null = null;
 

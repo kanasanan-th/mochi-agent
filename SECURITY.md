@@ -67,4 +67,5 @@ Mochi เป็นแอปที่ให้ AI Agent แก้ไฟล์ใ�
 | การสร้างไฟล์เอกสาร (A01) | Playbook สร้างเอกสารจากแม่แบบเฉพาะชื่อไฟล์ที่กำหนด ไม่เขียนทับของเดิม และปฏิเสธการเขียนผ่าน link ที่ออกนอกโปรเจกต์ | `electron/playbook/scaffold.cjs` |
 | ผลของ tool ใน Activity (LLM05, LLM02) | สิ่งที่ tool/โมเดลส่งกลับ (คำสั่ง, คำค้น, URL) ถูกตัดความยาว ลบรูปแบบ secret (`sk-`, `ghp_`, Bearer, JWT, key=value ฯลฯ) ก่อนเก็บ ตรวจซ้ำตอนอ่านจากฐานข้อมูล และแสดงด้วย `textContent` เท่านั้น |
 | ปริมาณการใช้ (LLM10) | จำกัดไฟล์แนบ (จำนวนและขนาดรูป), ยกเลิก job ได้, เหตุการณ์ progression ส่งเป็นชุดและมีเพดานต่อชุด | `electron/cliRunner.cjs`, `electron/progression.cjs` |
+| การตั้งค่าและ hotkey (A05, A01) | ค่าจากหน้า Settings ผ่านช่อง `prefs:set` เท่านั้น ตรวจทีละค่าด้วย `sanitizePrefs` (ไม่รู้จัก key ทิ้ง ค่าผิดกลับเป็นค่าเดิม) hotkey ต้องมี Ctrl/Alt/Win อย่างน้อยหนึ่งตัวเพื่อไม่ให้แย่งการพิมพ์ปกติ ถ้าระบบปฏิเสธจะคืน hotkey เดิม | `src/shared/prefs.ts`, `prefs.service.ts`, เทส `prefs`, `prefs-service`, `settings-wiring` |
 | Supply chain (A03) | lockfile, `npm audit` ใน CI, ปักเวอร์ชัน action; skill ที่ติดตั้งจากภายนอกต้องอ่านเนื้อหาก่อน | `.github/workflows/ci.yml`, `.agents/skills/` |

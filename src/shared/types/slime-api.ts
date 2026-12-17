@@ -4,6 +4,7 @@
  */
 
 import type { Activity } from './activity';
+import type { Prefs } from '../prefs';
 export type { Activity, ActivityItem, ActivityKind, ActivityStatus, ActivityLogLine } from './activity';
 
 export type Effort = 'low' | 'medium' | 'high';
@@ -598,6 +599,11 @@ export interface SlimeAPI {
   onCursorUpdate(callback: (data: CursorUpdate) => void): Unsubscribe;
   onLayoutFlip(callback: (flipped: boolean) => void): Unsubscribe;
   onPetVisibility(callback: (visible: boolean) => void): Unsubscribe;
+  /* Settings: appearance, startup, sound and hotkeys (see shared/prefs.ts). setPrefs applies what it can and says why
+     it could not apply the rest. */
+  getPrefs(): Promise<Prefs>;
+  setPrefs(patch: Partial<Prefs>): Promise<{ prefs: Prefs; error: string | null }>;
+  onPrefsChanged(callback: (prefs: Prefs) => void): Unsubscribe;
   onTrayOpenChat(callback: () => void): Unsubscribe;
   onTrayToggleChat(callback: () => void): Unsubscribe;
   onTrayClearHistory(callback: () => void): Unsubscribe;

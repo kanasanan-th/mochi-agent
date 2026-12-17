@@ -12,6 +12,7 @@ export const els = {
   btnSend: byId('btn-send', HTMLButtonElement),
   btnClose: byId('btn-close', HTMLButtonElement),
   btnSound: byId('btn-sound', HTMLButtonElement),
+  btnSettings: byId('btn-settings', HTMLButtonElement),
   soundIcon: $('sound-icon'),
   btnRefreshCli: byId('btn-refresh-cli', HTMLButtonElement),
   btnNewSession: byId('btn-new-session', HTMLButtonElement),
@@ -48,6 +49,8 @@ export const els = {
   viewJobs: $('view-jobs'),
   viewHistory: $('view-history'),
   viewAch: $('view-achievements'),
+  viewSettings: $('view-settings'),
+  settingsRoot: $('settings-root'),
   achRoot: $('ach-root'),
 
   liveTicker: $('live-ticker'),

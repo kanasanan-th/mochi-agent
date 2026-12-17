@@ -15,6 +15,7 @@ import { updateWorkPill } from '../components/work-pill';
 import { api } from '../libs/api';
 import { rescanProviders } from '../context/project';
 import { renderMessages } from './chat';
+import { render as renderSettings } from './settings';
 import { slime } from '../store/slime';
 import { animateWobbly, clearWobbly } from '../libs/wobbly';
 import type { UiTab } from '../types/ui';
@@ -39,12 +40,21 @@ export function switchTab(tab: UiTab) {
   els.viewJobs.classList.toggle('hidden', tab !== 'jobs');
   els.viewHistory.classList.toggle('hidden', tab !== 'history');
   els.viewAch.classList.toggle('hidden', tab !== 'achievements');
+  els.viewSettings.classList.toggle('hidden', tab !== 'settings');
   // Chat is the home view; Jobs and Chats open on top of it with a back arrow.
   els.btnBack.classList.toggle('hidden', tab === 'chat');
   els.avatar.classList.toggle('hidden', tab !== 'chat');
   els.btnTabHistory.classList.toggle('hidden', tab !== 'chat');
   els.viewTitle.textContent =
-    tab === 'jobs' ? 'Jobs' : tab === 'history' ? 'Chats' : tab === 'achievements' ? 'Achievements' : 'Mochi';
+    tab === 'jobs'
+      ? 'Jobs'
+      : tab === 'history'
+        ? 'Chats'
+        : tab === 'achievements'
+          ? 'Achievements'
+          : tab === 'settings'
+            ? 'Settings'
+            : 'Mochi';
   els.composerForm.classList.toggle('hidden', tab !== 'chat');
   closePopups();
   if (tab === 'chat') setUnread(0);
@@ -54,6 +64,7 @@ export function switchTab(tab: UiTab) {
   }
   if (tab === 'history') renderSessions();
   if (tab === 'achievements') renderAchievements();
+  if (tab === 'settings') renderSettings();
 }
 // Bottom context bar replaces the old top settings drawer.
 export function queueSettingsSummary() {}
@@ -132,6 +143,7 @@ export function bindShell(): void {
   els.btnRefreshCli.addEventListener('click', () => rescanProviders());
   els.btnBack.addEventListener('click', () => switchTab('chat'));
   els.btnTabHistory.addEventListener('click', () => switchTab('history'));
+  els.btnSettings.addEventListener('click', () => switchTab(state.activeTab === 'settings' ? 'chat' : 'settings'));
   els.jobsChip.addEventListener('click', () => switchTab('jobs'));
   api.onTrayToggleChat(() => {
     soundEngine.playClick();

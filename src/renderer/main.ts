@@ -12,6 +12,7 @@ import { slime } from './store/slime';
 import { bindCard } from './components/profile-card';
 import { bindProgression, applyProgression, flushEvents } from './pages/progression';
 import { bindDropdown } from './components/dropdown';
+import { initSettings } from './pages/settings';
 import { bindBranchMenu, refreshBranches } from './components/branch-menu';
 import { bindUsageCard } from './components/usage-card';
 import {
@@ -67,6 +68,7 @@ bindPill();
 
 async function init(): Promise<void> {
   hydrateIcons();
+  await initSettings();
 
   const data = await api.getInitialState();
   state.providers = data.providers || [];
