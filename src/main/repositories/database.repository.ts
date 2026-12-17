@@ -108,6 +108,10 @@ class SlimeDatabase {
     return this.messages.list(sessionId, limit);
   }
 
+  usageRowsSince(since: number): string[] {
+    return this.messages.usageRowsSince(since);
+  }
+
   clearMessages(sessionId: number | null = null): void {
     this.messages.clear(sessionId);
   }

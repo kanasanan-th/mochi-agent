@@ -3,7 +3,8 @@ import {
   type Activity,
   type ActivityItem,
   type ActivityKind,
-  type ActivityStatus
+  type ActivityStatus,
+  type ActivityUsage
 } from '../../shared/types/activity';
 
 const KINDS: ReadonlySet<string> = new Set<ActivityKind>([
@@ -24,6 +25,34 @@ const num = (v: unknown): number | null =>
 
 /* Anything read back from the database (or a corrupt file) is checked and clipped again before it is used: wrong
    types are dropped, lists and texts are cut to their limits. Returns null when there is nothing usable. */
+const TOKEN_MAX = 1e10;
+const token = (v: unknown): number => {
+  const n = num(v);
+  return n !== null && n >= 0 && n <= TOKEN_MAX ? Math.round(n) : 0;
+};
+
+/* Token counts come from a CLI: keep only plain, bounded numbers. */
+export function sanitizeUsage(value: unknown): ActivityUsage | null {
+  if (!isRecord(value)) return null;
+  const inputTokens = token(value.inputTokens);
+  const outputTokens = token(value.outputTokens);
+  const cacheReadTokens = token(value.cacheReadTokens);
+  const cacheWriteTokens = token(value.cacheWriteTokens);
+  const contextTokens = token(value.contextTokens) || inputTokens + cacheReadTokens + cacheWriteTokens;
+  if (!contextTokens && !outputTokens) return null;
+  const window = num(value.contextWindow);
+  const cost = typeof value.costUsd === 'number' && Number.isFinite(value.costUsd) ? value.costUsd : null;
+  return {
+    contextTokens,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    contextWindow: window !== null && window > 0 && window <= TOKEN_MAX ? Math.round(window) : null,
+    costUsd: cost !== null && cost >= 0 && cost < 1e6 ? cost : null
+  };
+}
+
 export function sanitizeActivity(value: unknown): Activity | null {
   if (!isRecord(value)) return null;
   const items: ActivityItem[] = [];
@@ -54,6 +83,7 @@ export function sanitizeActivity(value: unknown): Activity | null {
       });
     }
   }
-  if (!items.length && !log.length) return null;
-  return { items, truncated: num(value.truncated) ?? 0, log, ms: num(value.ms) };
+  const usage = sanitizeUsage(value.usage);
+  if (!items.length && !log.length && !usage) return null;
+  return { items, truncated: num(value.truncated) ?? 0, log, ms: num(value.ms), ...(usage ? { usage } : {}) };
 }

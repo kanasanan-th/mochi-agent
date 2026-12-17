@@ -87,6 +87,8 @@ function dropdown(name: string): DropdownRef {
 export const dd = {
   project: dropdown('project'),
   scope: dropdown('scope'),
+  branch: dropdown('branch'),
+  usage: dropdown('usage'),
   provider: dropdown('provider'),
   model: dropdown('model'),
   effort: dropdown('effort')

@@ -58,7 +58,8 @@ export async function askAI({
     items: toolActivity?.items ?? [],
     truncated: toolActivity?.truncated ?? 0,
     log: logLines.slice(-ACTIVITY_LIMITS.log),
-    ms: toolActivity?.ms ?? (job.endedAt ? job.endedAt - job.startedAt : Date.now() - job.startedAt)
+    ms: toolActivity?.ms ?? (job.endedAt ? job.endedAt - job.startedAt : Date.now() - job.startedAt),
+    usage: toolActivity?.usage ?? null
   });
 
   const emit = (entry: JobLog) => {

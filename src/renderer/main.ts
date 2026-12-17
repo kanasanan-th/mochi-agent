@@ -12,6 +12,8 @@ import { slime } from './store/slime';
 import { bindCard } from './components/profile-card';
 import { bindProgression, applyProgression, flushEvents } from './pages/progression';
 import { bindDropdown } from './components/dropdown';
+import { bindBranchMenu, refreshBranches } from './components/branch-menu';
+import { bindUsageCard } from './components/usage-card';
 import {
   renderEffortDropdown,
   renderModelDropdown,
@@ -44,6 +46,8 @@ import { renderMessages } from './pages/chat';
 bindCard();
 bindProgression();
 bindDropdown();
+bindBranchMenu();
+bindUsageCard();
 bindJobs();
 bindSessions();
 bindMenus();
@@ -79,6 +83,7 @@ async function init(): Promise<void> {
   renderSoundIcon();
   renderProjectDropdown();
   renderScopeDropdown();
+  void refreshBranches();
   renderProviderDropdown();
   renderModelDropdown();
   renderEffortDropdown();

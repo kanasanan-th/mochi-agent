@@ -1,7 +1,7 @@
 import type { BrowserWindow, Tray } from 'electron';
 import type { SlimeDatabase } from '../../repositories/database.repository';
 
-export const WINDOW_WIDTH = 560;
+export const WINDOW_WIDTH = 680;
 export const MIN_WINDOW_WIDTH = 460;
 export const PREFERRED_HEIGHT = 740;
 

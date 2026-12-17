@@ -364,6 +364,35 @@ export interface ResolvedPath {
   kind: 'file' | 'dir' | 'missing' | 'outside';
 }
 
+export interface BranchInfo {
+  name: string;
+  current: boolean;
+  /* Unix seconds of the branch's last commit, or 0. */
+  lastCommit: number;
+}
+
+export interface BranchList {
+  isRepo: boolean;
+  /* The checked-out branch, '' when detached or none. */
+  current: string;
+  /* A short commit id while detached. */
+  detached: string;
+  /* How many files have changes (git may refuse a switch while there are some). */
+  changed: number;
+  branches: BranchInfo[];
+}
+
+export type SwitchResult = { ok: true; branch: string } | { ok: false; error: string };
+
+export interface UsageTotals {
+  replies: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+}
+
 export interface ScopeResult {
   scopePath: string;
 }
@@ -512,6 +541,9 @@ export interface SlimeAPI {
   setProjectFolder(folderPath: string): Promise<SetProjectResult>;
   setProjectScope(payload: { projectPath: string; scopePath: string }): Promise<ScopeResult>;
   /* Files and folders of the working folder, for the "@" menu (relative paths; folders end with "/"). */
+  listBranches(payload: { projectPath: string }): Promise<BranchList>;
+  switchBranch(payload: { projectPath: string; branch: string }): Promise<SwitchResult>;
+  usageToday(): Promise<UsageTotals>;
   searchPaths(payload: { projectPath: string; scopePath: string; query: string }): Promise<{ items: PathEntry[] }>;
   /* What each typed @path is: a file, a folder, missing, or outside the working folder. */
   resolvePaths(payload: {

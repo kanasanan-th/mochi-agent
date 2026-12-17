@@ -29,7 +29,6 @@ stale-name (warnings); placeholder-path (info).
 
 const GENERATED = new Set(['node_modules', 'dist', 'dist-electron', 'release', '.git', 'coverage', 'build', 'out']);
 const NO_PATH_DOCS = /^(CHANGELOG|PROJECT_MAP)\.md$/i;
-const FILE_EXT = /\.(md|ts|tsx|js|mjs|cjs|json|css|html|yml|yaml|toml|py|glb|svg|png|sqlite)$/i;
 const NPM_NOT_SCRIPTS = new Set([
   'install',
   'i',

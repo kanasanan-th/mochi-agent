@@ -1,4 +1,9 @@
-import { ACTIVITY_LIMITS, type ActivityItem, type ActivityKind } from '../../../shared/types/activity';
+import {
+  ACTIVITY_LIMITS,
+  type ActivityItem,
+  type ActivityKind,
+  type ActivityUsage
+} from '../../../shared/types/activity';
 
 /* Reads the line-delimited JSON that `claude -p --output-format stream-json --verbose` prints while it works: every
    tool call and its result, then a final "result" event with the reply. Everything in it comes from a model and the
@@ -94,6 +99,41 @@ export function classifyTool(toolName: string, input: unknown): ToolLabel {
   return { kind: 'tool', name: toolName || 'tool', detail: rawDetail(isRecord(input) ? JSON.stringify(input) : '') };
 }
 
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+
+/* The result event carries "usage" (this reply's token counts) and "modelUsage" (per model, with the window size and
+   cost). The window size and cost are taken from the model that was used most. */
+export function readUsage(event: Record<string, unknown>): ActivityUsage | null {
+  const u = isRecord(event.usage) ? event.usage : null;
+  if (!u) return null;
+  const inputTokens = count(u.input_tokens);
+  const cacheReadTokens = count(u.cache_read_input_tokens);
+  const cacheWriteTokens = count(u.cache_creation_input_tokens);
+  let contextWindow: number | null = null;
+  let best = -1;
+  if (isRecord(event.modelUsage)) {
+    for (const m of Object.values(event.modelUsage)) {
+      if (!isRecord(m)) continue;
+      const used = count(m.inputTokens) + count(m.outputTokens);
+      if (used > best && count(m.contextWindow) > 0) {
+        best = used;
+        contextWindow = count(m.contextWindow);
+      }
+    }
+  }
+  const cost =
+    typeof event.total_cost_usd === 'number' && Number.isFinite(event.total_cost_usd) ? event.total_cost_usd : null;
+  return {
+    contextTokens: inputTokens + cacheReadTokens + cacheWriteTokens,
+    inputTokens,
+    outputTokens: count(u.output_tokens),
+    cacheReadTokens,
+    cacheWriteTokens,
+    contextWindow,
+    costUsd: cost !== null && cost >= 0 ? cost : null
+  };
+}
+
 export interface StreamOutcome {
   /* The reply from the final "result" event, or null when there was none. */
   text: string | null;
@@ -105,6 +145,8 @@ export interface StreamOutcome {
   ms: number | null;
   /* True once any recognised event (not just any text) was read. */
   sawEvents: boolean;
+  /* Tokens and cost the result event reported, when it did. */
+  usage: ActivityUsage | null;
 }
 
 export interface StreamParserOptions {
@@ -122,6 +164,9 @@ export class ClaudeStreamParser {
   private isError = false;
   private ms: number | null = null;
   private sawEvents = false;
+  private usage: ActivityUsage | null = null;
+  /* What the model had in its window at its last call: the result event adds up every call of the job. */
+  private lastCall = 0;
   private counter = 0;
   private readonly now: () => number;
 
@@ -151,7 +196,8 @@ export class ClaudeStreamParser {
       items: this.items,
       truncated: this.truncated,
       ms: this.ms,
-      sawEvents: this.sawEvents
+      sawEvents: this.sawEvents,
+      usage: this.usage
     };
   }
 
@@ -168,6 +214,7 @@ export class ClaudeStreamParser {
     switch (event.type) {
       case 'assistant':
         this.sawEvents = true;
+        this.readCall(event);
         this.blocks(event, (b) => this.onUse(b));
         break;
       case 'user':
@@ -181,10 +228,20 @@ export class ClaudeStreamParser {
         if (typeof event.result === 'string') this.text = event.result;
         if (typeof event.duration_ms === 'number' && Number.isFinite(event.duration_ms))
           this.ms = Math.round(event.duration_ms);
+        this.usage = readUsage(event);
+        if (this.usage && this.lastCall > 0) this.usage.contextTokens = this.lastCall;
         break;
       default:
         if (event.type === 'system') this.sawEvents = true;
     }
+  }
+
+  private readCall(event: Record<string, unknown>): void {
+    const message = event.message;
+    const u = isRecord(message) && isRecord(message.usage) ? message.usage : null;
+    if (!u) return;
+    const total = count(u.input_tokens) + count(u.cache_read_input_tokens) + count(u.cache_creation_input_tokens);
+    if (total > 0) this.lastCall = total;
   }
 
   private blocks(event: Record<string, unknown>, visit: (block: Record<string, unknown>) => void): void {

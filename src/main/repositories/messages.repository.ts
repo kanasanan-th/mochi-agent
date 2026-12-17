@@ -131,6 +131,16 @@ export class MessagesRepository {
     return rows.map(toMessage);
   }
 
+  /* The stored Activity JSON of replies since `since` (ms) that carry token counts. */
+  usageRowsSince(since: number): string[] {
+    if (!this.store.isOpen) return [];
+    const rows = this.store.query(
+      `SELECT activity FROM messages WHERE role = 'assistant' AND created_at >= ? AND activity LIKE '%"usage"%' LIMIT 5000`,
+      [since]
+    );
+    return rows.map((r) => asNullableString(r.activity)).filter((v): v is string => v !== null);
+  }
+
   clear(sessionId: number | null = null): void {
     if (!this.store.isOpen) return;
     if (sessionId) {

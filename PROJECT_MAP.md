@@ -1,9 +1,9 @@
 # Project map: slime-ai-pet
-<!-- project-map: head=62ae138 dirty=true files=309 generated=2026-12-17T05:40:08.707Z -->
+<!-- project-map: head=e44ca46 dirty=true files=317 generated=2026-12-17T06:07:13.600Z -->
 
 ## Stack
 - Runtime: Node.js
-- Languages: TypeScript (204), Markdown (58), JavaScript (14), HTML (4), CSS (1)
+- Languages: TypeScript (212), Markdown (58), JavaScript (14), HTML (4), CSS (1)
 - Frameworks/tools: Electron, Vite, three.js, TypeScript, Playwright, ESLint, Prettier
 
 ## Commands
@@ -22,7 +22,7 @@
 - dist-electron/main.cjs
 
 ## Tests
-- 42 test file(s) in test/e2e, test, .
+- 44 test file(s) in test, test/e2e, .
 - Command: `node scripts/run-tests.mjs`
 
 ## Code style (from config)
@@ -31,22 +31,22 @@
 - tsconfig.json
 
 ## Layout (files per folder)
-src/ (185, ts/md/glb)
-  renderer/ (110, ts/glb/html)
+src/ (191, ts/md/glb)
+  renderer/ (113, ts/glb/html)
     scene/ (38, ts/tmp)
-    components/ (18, ts)
+    components/ (20, ts)
     pages/ (11, ts)
     types/ (8, ts)
+    logic/ (7, ts)
     models/ (7, glb/md)
-    logic/ (6, ts)
     libs/ (5, ts)
     sandbox/ (4, ts)
     store/ (4, ts)
     context/ (2, ts)
     utils/ (2, ts)
-  main/ (72, ts/md)
-    services/ (35, ts/md)
-    ipc/ (14, ts)
+  main/ (75, ts/md)
+    services/ (37, ts/md)
+    ipc/ (15, ts)
     types/ (9, ts)
     repositories/ (6, ts)
     libs/ (3, ts)
@@ -64,8 +64,8 @@ src/ (185, ts/md/glb)
     project-map/ (5, md/txt/mjs)
     design-check/ (4, md/txt/mjs)
     doc-check/ (4, md/txt/mjs)
-test/ (41, ts/cjs/mjs)
-  unit/ (28, ts)
+test/ (43, ts/cjs/mjs)
+  unit/ (30, ts)
     helpers/ (1, ts)
   e2e/ (12, ts/cjs)
     helpers/ (3, ts/cjs)
@@ -79,11 +79,11 @@ scripts/ (4, mjs)
 Root files: skills-lock.json, .gitignore, .prettierignore, .prettierrc.json, AGENTS.md, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CODE_STYLE.md, DESIGN.md, FEATURE.md, GEMINI.md, README.md, ROADMAP.md, SECURITY.md, WORKFLOW.md, doc-check.config.json, eslint.config.mjs, package-lock.json, package.json, tsconfig.base.json, tsconfig.json, tsconfig.main.json, tsconfig.renderer.json, tsconfig.test.json
 
 ## Recently changed (45 days)
-- CHANGELOG.md (17)
+- CHANGELOG.md (18)
+- src/renderer/styles.css (15)
 - README.md (14)
-- src/renderer/styles.css (14)
 - electron/main.cjs (14)
 - src/renderer/main.js (13)
-- PROJECT_MAP.md (11)
-- src/renderer/index.html (11)
+- PROJECT_MAP.md (12)
+- src/renderer/index.html (12)
 - AGENTS.md (10)

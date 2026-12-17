@@ -133,6 +133,7 @@ export class AgyStreamParser {
       truncated: this.truncated,
       ms: null,
       sawEvents: this.sawEvents,
+      usage: null,
       expanded: this.expanded
     };
   }

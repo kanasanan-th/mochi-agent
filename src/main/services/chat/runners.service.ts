@@ -191,7 +191,12 @@ export async function runClaude(ctx: RunContext): Promise<string> {
   }
 
   const outcome = parser.end();
-  ctx.recordActivity?.({ items: outcome.items, truncated: outcome.truncated, ms: outcome.ms });
+  ctx.recordActivity?.({
+    items: outcome.items,
+    truncated: outcome.truncated,
+    ms: outcome.ms,
+    usage: outcome.usage
+  });
   if (outcome.isError) throw new Error(clip(outcome.text || 'Claude returned an error', 300));
   if (outcome.text !== null) return outcome.text;
   if (outcome.sawEvents) {

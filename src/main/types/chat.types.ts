@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'child_process';
 import type { ChangedFile } from './snapshots.types';
-import type { Activity, ActivityItem } from '../../shared/types/activity';
+import type { Activity, ActivityItem, ActivityUsage } from '../../shared/types/activity';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
 export type ChatMode = 'ask' | 'edit';
@@ -181,4 +181,6 @@ export interface ToolActivity {
   items: ActivityItem[];
   truncated: number;
   ms: number | null;
+  /* Tokens and cost, for a CLI that reports them. */
+  usage?: ActivityUsage | null;
 }

@@ -1,4 +1,5 @@
 import { formatModelLabel, reconcileSelection } from '../logic/model-format';
+import { refreshBranches } from '../components/branch-menu';
 import { soundEngine } from '../libs/sound';
 import { iconSvg } from '../libs/icons';
 import { state } from '../store/state';
@@ -60,6 +61,7 @@ export function applyProject(res: ProjectResult) {
   state.scopes = res.scopes || [''];
   renderProjectDropdown();
   renderScopeDropdown();
+  void refreshBranches();
   refreshTools();
   soundEngine.playTypePop();
 }

@@ -25,6 +25,19 @@ export interface ActivityLogLine {
   time: number;
 }
 
+/* Tokens one reply used, as the CLI reported them. A CLI that reports none leaves the whole object out. */
+export interface ActivityUsage {
+  /* Fresh input plus cached input read and written: what the model had in its window for this reply. */
+  contextTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /* The model's window size when the CLI says it, else null. */
+  contextWindow: number | null;
+  costUsd: number | null;
+}
+
 export interface Activity {
   items: ActivityItem[];
   /* How many calls were dropped because there were more than the limit. */
@@ -32,6 +45,7 @@ export interface Activity {
   log: ActivityLogLine[];
   /* Whole job time in ms, when known. */
   ms: number | null;
+  usage?: ActivityUsage | null;
 }
 
 export const ACTIVITY_LIMITS = {

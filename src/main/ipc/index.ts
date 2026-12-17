@@ -5,6 +5,7 @@ import { registerChatIpc } from './chat.ipc';
 import { registerCompanionIpc } from './companion.ipc';
 import { registerMemoryIpc } from './memory.ipc';
 import { registerPathsIpc } from './paths.ipc';
+import { registerGitIpc } from './git.ipc';
 import { registerPlaybookIpc } from './playbook.ipc';
 import { registerProgressionIpc } from './progression.ipc';
 import { registerProjectIpc } from './project.ipc';
@@ -18,6 +19,7 @@ export function registerAllIpc(deps: IpcDeps): void {
   registerCompanionIpc(deps);
   registerProjectIpc(deps);
   registerPathsIpc();
+  registerGitIpc(deps);
   registerChatIpc(deps);
   registerMemoryIpc(deps);
   registerToolsIpc();

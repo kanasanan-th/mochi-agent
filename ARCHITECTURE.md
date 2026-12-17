@@ -34,6 +34,7 @@
 | `src/main/services/git-insights.service.ts` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
 | `src/main/services/playbook/scaffold.service.ts` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
 | `src/main/services/workspace-files.service.ts` + `ipc/paths.ipc.ts` | ค้นและตรวจพาธไฟล์/โฟลเดอร์ในโฟลเดอร์ทำงานให้เมนู `@` และบรรทัดบอก Agent (ไม่ตาม symlink, พาธนอกขอบเขตถูกปฏิเสธ) | fs |
+| `src/main/services/git-branches.service.ts` + `usage.service.ts` + `ipc/git.ipc.ts` | รายชื่อ/สลับ branch (ชื่อต้องเป็น branch ในเครื่องที่มีอยู่) และรวม token ของวัน | git, messages |
 | `src/shared/mentions.ts` + `renderer/logic/input-tokens.ts` | กฎตัดคำ `@พาธ` และ `/คำสั่ง` ใช้ร่วมกันทั้งหน้าเว็บ (สี, เมนู) และ main | ไม่มี |
 | `src/shared/types/slime-api.ts` | สัญญา `window.slimeAPI` (type เดียวที่ main และ renderer ใช้ร่วมกัน) | ไม่มี |
 | `src/renderer/main.ts` + `pages/` + `components/` | UI แชท เมนู ชั้นเชื่อมทุกส่วนฝั่งหน้าเว็บ | store, logic, scene |

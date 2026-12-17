@@ -4,6 +4,8 @@ import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
 import { els } from '../store/elements';
 import { activityCard, hasActivity } from '../components/activity';
+import { refreshBranches } from '../components/branch-menu';
+import { noteReply, setUsageReplies } from '../components/usage-card';
 import {
   bubbleNode,
   changesUI,
@@ -30,6 +32,7 @@ import type { ChatMessage } from '../../shared/types/slime-api';
 import type { Timer } from '../types/ui';
 
 export function renderMessages(messages: ChatMessage[] | null | undefined) {
+  setUsageReplies(messages);
   els.chatMessages.innerHTML = '';
   if (!messages || messages.length === 0) {
     const empty = document.createElement('div');
@@ -53,6 +56,7 @@ export function appendUserBubble(text: string) {
 // Replies are rendered gradually, both in the chat and in the floating bubble.
 export function streamAssistantReply(msg: ChatMessage): Promise<void> {
   if (state.cancelTypewriter) state.cancelTypewriter();
+  noteReply(msg);
   els.chatMessages.querySelector('.empty-state')?.remove();
 
   const content = msg.content || '';
@@ -259,6 +263,7 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
     if (stillHere()) await streamAssistantReply(msg);
     else showElsewhere(msg);
   } finally {
+    void refreshBranches(); /* the agent may have switched branch */
     state.isBusy = false;
     els.btnSend.disabled = false;
     if (els.spSend) els.spSend.disabled = false;
