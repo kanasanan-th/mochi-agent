@@ -123,6 +123,8 @@ button {
     0 0 0 1px var(--line),
     0 10px 28px rgba(8, 11, 18, 0.42);
   overflow: hidden;
+  /* Layout follows the chat's own width (the window can be 460-1100px), not the screen. */
+  container: chat / inline-size;
   pointer-events: auto;
 }
 
@@ -3857,4 +3859,65 @@ button {
   font-size: 11px;
   line-height: 1.45;
   color: var(--muted);
+}
+
+/* ------------------------------------------------------------------------
+   Responsive: the chat's width decides the layout.
+   wide (640+)     one row in the bottom bar
+   medium (500-639) two rows: workspace, then CLI / model / effort / usage
+   narrow (<500)   the same two rows, tighter, with no separators
+   ------------------------------------------------------------------------ */
+@container chat (max-width: 639px) {
+  .bottom-bar {
+    row-gap: 2px;
+  }
+
+  .bb-group.right {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  /* a row of its own: names can use the room */
+  .dropdown.compact#dd-project .dd-trigger {
+    max-width: 220px;
+  }
+
+  .dropdown.compact#dd-scope .dd-trigger {
+    max-width: 150px;
+  }
+
+  .dropdown.compact#dd-branch .dd-trigger {
+    max-width: 190px;
+  }
+}
+
+@container chat (max-width: 499px) {
+  .bb-sep {
+    display: none;
+  }
+
+  .bb-group.right {
+    justify-content: space-between;
+  }
+
+  .dropdown.compact .dd-trigger {
+    padding: 0 4px;
+  }
+
+  .dropdown.compact#dd-project .dd-trigger {
+    max-width: 96px;
+  }
+
+  .dropdown.compact#dd-branch .dd-trigger {
+    max-width: 104px;
+  }
+
+  .dropdown.compact#dd-model .dd-trigger {
+    max-width: 120px;
+  }
+
+  .dropdown.compact#dd-provider .dd-trigger {
+    max-width: 96px;
+  }
 }

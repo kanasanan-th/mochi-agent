@@ -27,7 +27,7 @@ export function renderProfilePopover() {
     .map(
       (q) =>
         `<div class="prof-quest${q.claimed ? ' done' : ''}">` +
-        `<span class="prof-q-left">${q.claimed ? iconSvg('check', 13) : ''}<span class="prof-q-title">${esc(q.title)}</span></span>` +
+        `<span class="prof-q-left">${q.claimed ? iconSvg('check', 14) : ''}<span class="prof-q-title">${esc(q.title)}</span></span>` +
         `<span class="prof-q-right">${q.progress}/${q.target} · +${q.reward}</span></div>`
     )
     .join('');
@@ -45,7 +45,7 @@ export function renderProfilePopover() {
       const on = Boolean(p.activeCosmetics?.[c.key]);
       const right = unlocked
         ? `<span class="prof-dot"></span>`
-        : `<span class="prof-lock">${iconSvg('lock', 11)}Lv.${c.lv}</span>`;
+        : `<span class="prof-lock">${iconSvg('lock', 12)}Lv.${c.lv}</span>`;
       return `<button type="button" class="prof-toggle${on ? ' on' : ''}" data-cos="${c.key}" ${unlocked ? '' : 'disabled'}><span>${esc(c.label)}</span>${right}</button>`;
     })
     .join('');
@@ -65,7 +65,7 @@ export function renderProfilePopover() {
     `<div class="prof-section"><div class="prof-sec-head"><span class="prof-sec-title">Daily Quests</span>` +
     `${p.daily?.chestClaimed ? '<span class="prof-sec-note">Chest Claimed</span>' : ''}</div>` +
     `<div class="prof-quests">${questsHtml}</div></div>` +
-    `<button type="button" class="prof-ach" data-open-ach="1"><span>${iconSvg('check', 13)} Achievements</span><b>${p.achievementsUnlocked || 0} / ${p.achievementsTotal || 0}</b></button>` +
+    `<button type="button" class="prof-ach" data-open-ach="1"><span>${iconSvg('check', 14)} Achievements</span><b>${p.achievementsUnlocked || 0} / ${p.achievementsTotal || 0}</b></button>` +
     `<div class="prof-section"><div class="prof-sec-title">World</div><div class="prof-grid-2">` +
     `<button type="button" class="prof-toggle${p.prefs?.meadow ? ' on' : ''}" data-pref="meadow"><span>Grass Meadow</span><span class="prof-dot"></span></button>` +
     `<button type="button" class="prof-toggle${p.prefs?.battle ? ' on' : ''}" data-pref="battle"><span>RPG Battle</span><span class="prof-dot"></span></button></div></div>` +

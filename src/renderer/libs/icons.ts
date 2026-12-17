@@ -1,7 +1,25 @@
 /* Small stroke icon set (16x16 grid). Icons use currentColor, so they follow
    the surrounding text colour. */
 
-const S = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+/* Icons come in three sizes: small (inside text and menus), medium (buttons) and large (headers). Any other size asked
+   for is moved to the nearest of them, so icons placed side by side never differ by a pixel. */
+export const ICON_SIZES = [12, 14, 16] as const;
+export const snapIconSize = (size: number): number => {
+  if (!Number.isFinite(size) || size <= 0) return 16;
+  return ICON_SIZES.reduce(
+    (best, s) =>
+      Math.abs(s - size) < Math.abs(best - size) || (Math.abs(s - size) === Math.abs(best - size) && s > best)
+        ? s
+        : best,
+    16
+  );
+};
+
+/* The drawing is on a 16 grid; a smaller icon scales it down, which would make its line thinner. The line is widened
+   so every size is drawn with about the same 1.4px stroke on screen. */
+export const strokeFor = (size: number): number => Math.round(((1.4 * 16) / size) * 100) / 100;
+const strokeAttrs = (size: number): string =>
+  `fill="none" stroke="currentColor" stroke-width="${strokeFor(size)}" stroke-linecap="round" stroke-linejoin="round"`;
 
 const ICONS: Record<string, string> = {
   chat: `<path d="M3 4.5A1.5 1.5 0 014.5 3h7A1.5 1.5 0 0113 4.5v5A1.5 1.5 0 0111.5 11H8l-3 2.5V11h-.5A1.5 1.5 0 013 9.5z"/>`,
@@ -39,10 +57,11 @@ const ICONS: Record<string, string> = {
 export function iconSvg(name: string, size = 16): string {
   const body = ICONS[name];
   if (!body) return '';
+  const snapped = snapIconSize(size);
   const filled = body.includes('fill="currentColor"');
   return (
-    `<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${size}" height="${size}" ` +
-    `${filled ? '' : S} aria-hidden="true">${body}</svg>`
+    `<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${snapped}" height="${snapped}" ` +
+    `${filled ? '' : strokeAttrs(snapped)} aria-hidden="true">${body}</svg>`
   );
 }
 

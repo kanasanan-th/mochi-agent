@@ -174,3 +174,21 @@ test('[perf] reading the whole stylesheet takes well under two seconds', () => {
   assert.equal(r.status, 0);
   assert.ok(performance.now() - t0 < 2000);
 });
+
+test('[happy] icon sizes outside 12/14/16 are reported with their line, sizes in the scale are not', async () => {
+  const m = (await import(pathToFileURL(SCRIPT).href)) as {
+    iconSizeFindings(s: { name: string; text: string }[]): Finding[];
+  };
+  const found = m.iconSizeFindings([
+    { name: 'a.html', text: '<span data-icon="x" data-size="12"></span>\n<span data-icon="y" data-size="13"></span>' },
+    { name: 'b.ts', text: "x = iconSvg('check', 14) + iconSvg('lock', 11) + iconSvg('back')" }
+  ]);
+  assert.deepEqual(
+    found.map((f) => [f.check, (f as Finding & { file: string }).file, f.line]),
+    [
+      ['icon-size', 'a.html', 2],
+      ['icon-size', 'b.ts', 1]
+    ]
+  );
+  assert.deepEqual(m.iconSizeFindings([]), []);
+});

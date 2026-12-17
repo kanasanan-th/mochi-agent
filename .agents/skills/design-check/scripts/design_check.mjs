@@ -384,6 +384,51 @@ export function analyse({ css, designText = null, cssName = 'styles.css' }) {
   return { findings, tokens: tokens.size, colorTokens: colorTokens.length, rules: rules.length };
 }
 
+/* ------------------------------------------------------------------- icon sizes */
+
+export const ICON_SCALE = [12, 14, 16];
+
+/* Icons come in three sizes only. Finds data-size="N" in markup and iconSvg('name', N) in code that use another. */
+export function iconSizeFindings(sources, scale = ICON_SCALE) {
+  const out = [];
+  const patterns = [/data-size=["'](\d+)["']/g, /iconSvg\(\s*['"][\w-]+['"]\s*,\s*(\d+)\s*\)/g];
+  for (const { name, text } of sources) {
+    for (const re of patterns) {
+      for (const m of text.matchAll(re)) {
+        const size = Number(m[1]);
+        if (scale.includes(size)) continue;
+        const line = text.slice(0, m.index).split('\n').length;
+        out.push({
+          level: 'warn',
+          check: 'icon-size',
+          message: `icon size ${size} is not in the scale (${scale.join(', ')}): sizes that differ by a pixel look uneven side by side`,
+          file: name,
+          line
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function listSources(dir, root) {
+  const found = [];
+  const walk = (rel) => {
+    const abs = path.resolve(root, rel);
+    if (!fs.existsSync(abs)) return;
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      const next = path.join(rel, entry.name);
+      if (entry.isDirectory()) {
+        if (!/^(node_modules|models|sandbox)$/.test(entry.name)) walk(next);
+      } else if (/\.(ts|html)$/.test(entry.name) && !/^sandbox\./.test(entry.name)) {
+        found.push({ name: next.split(path.sep).join('/'), text: fs.readFileSync(path.resolve(root, next), 'utf8') });
+      }
+    }
+  };
+  walk(dir);
+  return found;
+}
+
 function parseWholeColor(value) {
   const colors = colorsIn(value);
   return colors.length === 1 && colors[0].text.length === value.trim().length ? colors[0].color : null;
@@ -473,6 +518,7 @@ function main() {
   }
   /* several CSS files are read as one stylesheet, in order */
   const result = analyse({ css: cssTexts.join('\n'), designText, cssName: o.css.length === 1 ? o.css[0] : 'css' });
+  result.findings.push(...iconSizeFindings(listSources('src/renderer', o.root)));
   result.findings.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
   const files = { css: o.css, design: designText === null ? null : o.design };
   process.stdout.write(

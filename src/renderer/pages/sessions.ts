@@ -40,7 +40,7 @@ export function renderSessions() {
     const head = document.createElement('div');
     head.className = 'group-head';
     head.innerHTML = project
-      ? `${iconSvg('folder', 13)}<span>${esc(folderName(project))}</span>`
+      ? `${iconSvg('folder', 14)}<span>${esc(folderName(project))}</span>`
       : '<span>No project</span>';
     head.title = project || '';
     els.sessionsList.appendChild(head);

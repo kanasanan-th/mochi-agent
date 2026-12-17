@@ -23,7 +23,7 @@ export function renderAttachments() {
     const x = document.createElement('button');
     x.type = 'button';
     x.setAttribute('aria-label', `Remove ${f.name}`);
-    x.innerHTML = iconSvg('close', 10);
+    x.innerHTML = iconSvg('close', 12);
     x.addEventListener('click', () => {
       state.attached = state.attached.filter((a) => a.path !== f.path);
       renderAttachments();

@@ -49,7 +49,7 @@ export function renderProjectDropdown() {
   }
   addMenuSep(menu);
   addItem(menu, {
-    html: `<span class="dd-left">${iconSvg('folder', 13)}Open folder…</span>`,
+    html: `<span class="dd-left">${iconSvg('folder', 14)}Open folder…</span>`,
     onPick: () => pickProjectFolder()
   });
   menu.lastElementChild?.classList.add('dd-action');

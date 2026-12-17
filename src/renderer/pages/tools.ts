@@ -26,7 +26,7 @@ export function renderToolsChip() {
   els.btnTools.classList.toggle('hidden', !hasAny);
   if (!hasAny) return;
   const n = enabledMcpCount();
-  els.btnTools.innerHTML = `${iconSvg('tools', 13)}${state.toolsData.mcp.length ? (n ? `${n} tool${n === 1 ? '' : 's'}` : 'Tools') : 'Skills'}`;
+  els.btnTools.innerHTML = `${iconSvg('tools', 14)}${state.toolsData.mcp.length ? (n ? `${n} tool${n === 1 ? '' : 's'}` : 'Tools') : 'Skills'}`;
   els.btnTools.title = 'MCP servers and skills available to Mochi';
 }
 export async function refreshTools() {
