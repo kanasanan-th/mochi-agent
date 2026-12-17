@@ -368,3 +368,23 @@ test('[perf] parseSlimeJson handles a 1 MB reply and prompt building stays fast'
   for (let i = 0; i < 200; i++) prompt({ history: [] });
   assert.ok(performance.now() - t0 < 1500);
 });
+
+test("[happy] [llm:LLM01] with slashFirst the /command is the very first line and Mochi's context follows it", () => {
+  const p = runner.buildConversationPrompt(
+    '/swarm build it',
+    [],
+    'medium',
+    { root: null } as never,
+    'ask',
+    [],
+    [],
+    true
+  );
+  assert.ok(p.startsWith('/swarm build it\n'), 'the slash command leads the prompt');
+  assert.match(p, /context from Mochi/);
+  assert.match(p, /Reply now with the JSON object only\./);
+  assert.equal(p.indexOf('/swarm build it'), p.lastIndexOf('/swarm build it'), 'it is not repeated at the end');
+  const normal = runner.buildConversationPrompt('/swarm build it', [], 'medium', { root: null } as never, 'ask');
+  assert.ok(!normal.startsWith('/swarm'), 'without slashFirst the message stays inside the template');
+  assert.match(normal, /User message:\n\/swarm build it/);
+});

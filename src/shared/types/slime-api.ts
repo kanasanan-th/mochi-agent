@@ -318,6 +318,8 @@ export interface ToolEntry {
   name: string;
   description: string;
   source: string;
+  /* Only the user can start it with a slash command (the model cannot call it by itself). */
+  userOnly?: boolean;
 }
 
 export interface ToolsListing {

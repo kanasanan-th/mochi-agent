@@ -245,3 +245,57 @@ test('[perf] expanding slash text thousands of times is cheap', () => {
   for (let i = 0; i < 5000; i++) tools.expandSlash('just a normal sentence with /usr/bin in it', null);
   assert.ok(performance.now() - t0 < 1000);
 });
+
+/* ---- agy (Antigravity) skills ---- */
+put(
+  '.gemini/antigravity/builtin/skills/native_swarm/SKILL.md',
+  '---\nname: swarm\ndescription: >-\n  Run a swarm: several agents\n  in parallel.\ndisable-model-invocation: true\n---\nYou are the swarm coordinator.'
+);
+put(
+  '.gemini/config/skills/my-global/SKILL.md',
+  '---\nname: my-global\ndescription: a global agy skill\n---\nDo the thing.'
+);
+put(
+  'work/proj/.agents/skills/proj-skill/SKILL.md',
+  '---\nname: proj-skill\ndescription: workspace skill\n---\nProject guidance.'
+);
+
+test('[happy] agy sees its built-in, global and workspace skills, and which of them only the user can start', () => {
+  const skills = tools.listTools('agy', project).skills;
+  const swarm = skills.find((s) => s.name === 'swarm');
+  assert.ok(swarm);
+  assert.deepEqual(
+    [swarm.source, swarm.userOnly, swarm.description],
+    ['built-in', true, 'Run a swarm: several agents in parallel.']
+  );
+  assert.equal(skills.find((s) => s.name === 'my-global')?.source, 'user');
+  assert.equal(skills.find((s) => s.name === 'proj-skill')?.source, 'project');
+  assert.equal(skills.find((s) => s.name === 'my-global')?.userOnly, false);
+});
+
+test('[edge] the built-in agy skills are listed for agy only', () => {
+  assert.ok(!tools.listTools('claude', project).skills.some((s) => s.name === 'swarm'));
+  assert.ok(!tools.listTools('codex', null).skills.some((s) => s.name === 'my-global'));
+  assert.ok(tools.listTools('agy', null).skills.some((s) => s.name === 'my-global'));
+});
+
+test('[happy] [llm:LLM06] for agy a /skill is passed on unchanged so agy runs it itself; other CLIs get its text pasted in', () => {
+  const native = tools.expandSlash('/swarm build the export', project, 'agy');
+  assert.deepEqual(native, { text: '/swarm build the export', used: { kind: 'skill', name: 'swarm' }, native: true });
+  const inline = tools.expandSlash('/proj-skill do it', project, 'claude');
+  assert.equal(inline.native, undefined);
+  assert.match(inline.text, /Project guidance\./);
+  assert.match(inline.text, /Task: do it/);
+});
+
+test('[notfound] an unknown /name, or a skill of another agent, is left alone', () => {
+  assert.deepEqual(tools.expandSlash('/nothing-here x', project, 'agy'), { text: '/nothing-here x', used: null });
+  assert.equal(tools.expandSlash('/swarm x', project, 'claude').used, null, 'swarm belongs to agy');
+  assert.equal(tools.expandSlash('/swarm x', project).used, null);
+});
+
+test('[edge] a block-scalar description and a missing flag are read correctly', () => {
+  const fm = tools.parseFrontmatter('---\nname: a\ndescription: |\n  line one\n  line two\nother: x\n---\nbody');
+  assert.equal(fm.meta.description, 'line one line two');
+  assert.equal(fm.meta.other, 'x');
+});

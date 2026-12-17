@@ -5,3 +5,4 @@
 - [data-flow-chat.md](data-flow-chat.md) ส่งข้อความและรับผลจากโมเดล
 - [data-flow-progression.md](data-flow-progression.md) XP, เลเวล, achievement
 - [data-flow-playbook.md](data-flow-playbook.md) Playbook
+- [agent-skills.md](agent-skills.md): skill, slash command และ Activity ของแต่ละ Agent (agy, Claude, Codex ฯลฯ)

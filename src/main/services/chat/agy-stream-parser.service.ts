@@ -1,0 +1,222 @@
+import { ACTIVITY_LIMITS, type ActivityItem, type ActivityKind } from '../../../shared/types/activity';
+import {
+  clipText,
+  redactSecrets,
+  type StreamOutcome,
+  type StreamParserOptions,
+  type ToolLabel
+} from './stream-parser.service';
+
+/* Reads `agy --output-format stream-json`: one JSON object per line.
+     {"event":"init","init":{"model","tools":[...],"expanded_commands":[{"name","type"}]}}
+     {"event":"step_update","step_update":{"step_index","state":"ACTIVE"|"DONE","step_type":"tool"|"agent_response"|
+        "user_input"|...,"tool_name","tool_info":{"name","parameters":{...}},"duration_seconds","text_delta"}}
+     {"event":"result","result":{"status":"SUCCESS","response":"..."}}
+   Like the Claude parser it treats everything as untrusted data, skips what it does not know and never throws. */
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/* agy's tool names, grouped the same way as the Claude ones. */
+const COMMAND_TOOLS = new Set(['run_command', 'command_status', 'send_command_input', 'run_workflow']);
+const FILE_TOOLS = new Set([
+  'view_file',
+  'list_dir',
+  'find_by_name',
+  'grep_search',
+  'write_to_file',
+  'write_file',
+  'replace_file_content',
+  'multi_replace_file_content',
+  'sed_file',
+  'notebook_edit',
+  'notebook_execution'
+]);
+const SEARCH_TOOLS = new Set(['search_web', 'read_url_content', 'open_browser_url', 'read_browser_page']);
+const AGENT_TOOLS = new Set([
+  'invoke_subagent',
+  'define_subagent',
+  'manage_subagents',
+  'browser_subagent',
+  'send_message'
+]);
+
+/* The most telling parameter first: a command, a path, a query. */
+const PARAM_KEYS = [
+  'CommandLine',
+  'Command',
+  'command',
+  'TargetFile',
+  'AbsolutePath',
+  'Path',
+  'path',
+  'DirectoryPath',
+  'SearchPath',
+  'Query',
+  'query',
+  'Url',
+  'URL',
+  'Pattern',
+  'Name',
+  'name',
+  'Prompt',
+  'Message'
+];
+
+export function classifyAgyTool(toolName: string, parameters: unknown): ToolLabel {
+  const params = isRecord(parameters) ? parameters : {};
+  let detail = '';
+  for (const k of PARAM_KEYS) {
+    const v = str(params[k]);
+    if (v) {
+      detail = v;
+      break;
+    }
+  }
+  if (!detail && Object.keys(params).length) detail = JSON.stringify(params);
+  const clean = clipText(redactSecrets(detail), ACTIVITY_LIMITS.detail);
+  const kind: ActivityKind = COMMAND_TOOLS.has(toolName)
+    ? 'command'
+    : FILE_TOOLS.has(toolName)
+      ? 'file'
+      : SEARCH_TOOLS.has(toolName)
+        ? 'search'
+        : AGENT_TOOLS.has(toolName)
+          ? 'agent'
+          : toolName === 'call_mcp_tool'
+            ? 'mcp'
+            : 'tool';
+  return { kind, name: toolName || 'tool', detail: clean };
+}
+
+export interface AgyOutcome extends StreamOutcome {
+  /* Slash commands and skills agy says it expanded for this prompt ("system" ones such as plan are left out). */
+  expanded: { name: string; type: string }[];
+}
+
+export class AgyStreamParser {
+  private buffer = '';
+  private readonly items: ActivityItem[] = [];
+  private readonly bySteps = new Map<number, ActivityItem>();
+  private truncated = 0;
+  private deltas = '';
+  private text: string | null = null;
+  private isError = false;
+  private sawEvents = false;
+  private expanded: { name: string; type: string }[] = [];
+  private readonly now: () => number;
+
+  constructor(private readonly options: StreamParserOptions = {}) {
+    this.now = options.now ?? Date.now;
+  }
+
+  push(chunk: string): void {
+    this.buffer += chunk;
+    let at: number;
+    while ((at = this.buffer.indexOf('\n')) >= 0) {
+      const line = this.buffer.slice(0, at);
+      this.buffer = this.buffer.slice(at + 1);
+      this.line(line);
+    }
+    if (this.buffer.length > 2_000_000) this.buffer = '';
+  }
+
+  end(): AgyOutcome {
+    if (this.buffer.trim()) this.line(this.buffer);
+    this.buffer = '';
+    /* No final "result" event (it was cut off): the streamed pieces are all there is. */
+    const text = this.text ?? (this.deltas.trim() ? this.deltas : null);
+    return {
+      text,
+      isError: this.isError,
+      items: this.items,
+      truncated: this.truncated,
+      ms: null,
+      sawEvents: this.sawEvents,
+      expanded: this.expanded
+    };
+  }
+
+  private line(raw: string): void {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{')) return;
+    let event: unknown;
+    try {
+      event = JSON.parse(trimmed);
+    } catch {
+      return;
+    }
+    if (!isRecord(event)) return;
+    switch (event.event) {
+      case 'init':
+        this.sawEvents = true;
+        this.onInit(event.init);
+        break;
+      case 'step_update':
+        this.sawEvents = true;
+        if (isRecord(event.step_update)) this.onStep(event.step_update);
+        break;
+      case 'result':
+        this.sawEvents = true;
+        this.onResult(event.result);
+        break;
+      default:
+    }
+  }
+
+  private onInit(init: unknown): void {
+    if (!isRecord(init) || !Array.isArray(init.expanded_commands)) return;
+    this.expanded = init.expanded_commands
+      .filter(isRecord)
+      .map((c) => ({ name: str(c.name).slice(0, 80), type: str(c.type).slice(0, 20) }))
+      .filter((c) => c.name && c.type !== 'system')
+      .slice(0, 10);
+  }
+
+  private onStep(step: Record<string, unknown>): void {
+    const type = str(step.step_type);
+    const state = str(step.state);
+    const index = typeof step.step_index === 'number' ? step.step_index : -1;
+    if (type === 'agent_response') {
+      if (typeof step.text_delta === 'string') this.deltas += step.text_delta;
+      return;
+    }
+    if (type !== 'tool') return;
+    const info = isRecord(step.tool_info) ? step.tool_info : {};
+    const name = str(step.tool_name) || str(info.name);
+    let item = this.bySteps.get(index);
+    if (!item) {
+      if (this.items.length >= ACTIVITY_LIMITS.items) {
+        if (state === 'ACTIVE') this.truncated++;
+        return;
+      }
+      const label = classifyAgyTool(name, info.parameters);
+      item = { id: `s${index}`, ...label, status: 'pending', startedAt: this.now(), ms: null };
+      this.items.push(item);
+      if (index >= 0) this.bySteps.set(index, item);
+      this.options.onItem?.(item, 'start');
+    }
+    if (state === 'DONE') {
+      item.status = step.error ? 'error' : 'ok';
+      const secs =
+        typeof step.duration_seconds === 'number' && Number.isFinite(step.duration_seconds)
+          ? step.duration_seconds
+          : null;
+      item.ms = secs !== null ? Math.max(0, Math.round(secs * 1000)) : Math.max(0, this.now() - item.startedAt);
+      this.options.onItem?.(item, 'end');
+    }
+  }
+
+  private onResult(result: unknown): void {
+    if (!isRecord(result)) return;
+    if (typeof result.response === 'string') this.text = result.response;
+    const status = str(result.status).toUpperCase();
+    if (status && status !== 'SUCCESS') this.isError = true;
+  }
+}
+
+export function parseAgyStream(output: string, options?: StreamParserOptions): AgyOutcome {
+  const p = new AgyStreamParser(options);
+  p.push(output);
+  return p.end();
+}

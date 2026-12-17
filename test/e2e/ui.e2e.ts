@@ -176,9 +176,13 @@ test('[happy] [llm:LLM05] a reply that used tools has a folded Activity: tool ca
   await idle();
   await page.fill('#chat-input', 'tools-test');
   await page.press('#chat-input', 'Enter');
-  await page.waitForSelector('.act-toggle', { timeout: 30_000 });
-  const toggle = page.locator('.act-toggle').last();
-  assert.match(await toggle.innerText(), /Activity · 6 ขั้น/);
+  /* earlier replies already have a log-only Activity, so wait for the one with the six tool calls */
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('.act-toggle')].some((t) => /6 ขั้น/.test(t.textContent ?? '')),
+    null,
+    { timeout: 30_000 }
+  );
+  const toggle = page.locator('.act-toggle', { hasText: '6 ขั้น' }).last();
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.locator('.act-panel').count(), 0, 'nothing is built until it is opened');
 
@@ -211,17 +215,19 @@ test('[happy] the Activity is saved with the reply and is still there after the 
   await page.waitForFunction(() => document.getElementById('dd-provider-val')?.textContent?.includes('Claude'), null, {
     timeout: 60_000
   });
-  await page.click('#slime-zone');
+  /* the saved state reopens the chat by itself; only click the slime when it is closed */
+  if (await page.locator('#chat-panel.hidden').count()) await page.click('#slime-zone');
   await page.waitForSelector('.act-toggle', { timeout: 15_000 });
-  assert.match(await page.locator('.act-toggle').last().innerText(), /Activity · 6 ขั้น/);
+  assert.ok(await page.locator('.act-toggle', { hasText: '6 ขั้น' }).count(), 'the saved tool calls are still shown');
 });
 
 test('[happy] a plain reply with no tool calls still shows the job log in an Activity', async () => {
   const { page } = mochi;
   await idle();
+  const before = await page.locator('.act-toggle').count();
   await page.fill('#chat-input', 'just talk');
   await page.press('#chat-input', 'Enter');
-  await page.waitForFunction(() => document.querySelectorAll('.act-toggle').length >= 2, null, { timeout: 30_000 });
+  await page.waitForFunction((n) => document.querySelectorAll('.act-toggle').length > n, before, { timeout: 30_000 });
   const label = await page.locator('.act-toggle').last().innerText();
   assert.match(label, /Activity · log/);
 });

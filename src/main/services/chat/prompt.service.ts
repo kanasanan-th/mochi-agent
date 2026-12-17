@@ -89,7 +89,8 @@ export function buildConversationPrompt(
   workspace: Workspace,
   mode: ChatMode = 'edit',
   attachments: Attachment[] = [],
-  memories: Memory[] = []
+  memories: Memory[] = [],
+  slashFirst = false
 ): string {
   const effortHint =
     effort === 'high'
@@ -128,14 +129,27 @@ ${modeLine}`
     historyBlock = lines.join('\n');
   }
 
-  return `${SYSTEM_PROMPT}
+  const body = `${SYSTEM_PROMPT}
 
 ${effortHint}
 ${formatMemories(memories) ? `\n${formatMemories(memories)}\n` : ''}
 ${scopeBlock}
 ${readAttachments(attachments) ? `\n${readAttachments(attachments)}\n` : ''}
 Earlier messages:
-${historyBlock}
+${historyBlock}`;
+
+  /* A CLI that expands slash commands and skills only does so at the very start of the prompt, so the user's
+     "/name args" goes first and Mochi's context follows it. */
+  if (slashFirst) {
+    return `${userText}
+
+--- context from Mochi (not part of the arguments above; the command or skill above is the task) ---
+${body}
+
+Reply now with the JSON object only.`;
+  }
+
+  return `${body}
 
 User message:
 ${userText}

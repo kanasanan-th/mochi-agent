@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Fixed
+- `/swarm` และ skill ที่ผู้ใช้เรียกเองของ agy (Antigravity) ทำงานแล้ว: Mochi ส่ง `/ชื่อ` เป็นบรรทัดแรกของ prompt ให้ agy ขยายเอง (เดิมถูกห่อไว้กลาง prompt จึงถูกมองเป็นข้อความธรรมดา) และอ่าน skill ของ agy (`~/.gemini/config/skills`, built-in) เข้าเมนู `/` พร้อมแจ้งในแชทเมื่อ agy ไม่ได้ขยายคำสั่ง รายละเอียดใน `docs/agent-skills.md`
 - เทส e2e ของฉาก 3D ไม่เทียบขนาดไฟล์ภาพอีก (ขึ้นกับเนื้อหาภาพ ทำให้ล้มเป็นบางรอบ) ตรวจว่าภาพไม่ว่างและเปลี่ยนเมื่อเริ่มต่อสู้ และเก็บ fps หลายช่วง
 - achievement "ช่างฝีมือ" และ "มือแก้โค้ด" นับเฉพาะงานโหมด Edit ที่มีไฟล์เปลี่ยนจริง (ตัวนับใหม่ `fileEdits`) เดิมนับทุกงาน Edit แม้ไม่มีไฟล์เปลี่ยน
 - ส่งข้อความก่อนที่แอปตรวจหา CLI เสร็จจะไม่ไปที่ provider `demo` อีก แอปแจ้งให้รอแล้วเก็บข้อความไว้ในช่องพิมพ์
@@ -25,6 +26,7 @@
 - แก้ `capture:clipboard` และ `companion:snapshot` ให้ใช้ API คลิปบอร์ดแบบ async ของ Electron 45 (`readImage` แบบ sync ไม่มีแล้ว)
 
 ### Added
+- Activity ของ agy (`stream-json`: tool call, เวลา, คำสั่งที่ขยาย) และ Codex (`exec --json`) นอกจาก Claude; คำอธิบาย skill แบบหลายบรรทัด (`description: >-`) อ่านได้แล้ว
 - ปุ่ม **Activity** ใต้คำตอบของ Mochi (พับไว้ตั้งต้น): รายการ tool/skill/MCP/คำสั่ง/ค้นหาที่ Agent เรียก พร้อมสถานะและเวลา, ไฟล์ที่แก้ และ log ของ job เก็บไว้กับข้อความ (คอลัมน์ใหม่ `messages.activity`, migration อัตโนมัติ) Claude อ่านด้วย `stream-json` จึงเห็นความคืบหน้าของ job ระหว่างทำงานด้วย CLI อื่นมีเฉพาะ log ดิบ ข้อความที่มาจาก tool ถูกตัดความยาว ลบ secret และแสดงเป็นข้อความล้วนเท่านั้น
 - เทส e2e ที่เปิดแอป Electron จริงด้วย Playwright (`npm run test:e2e`): บูต, แชทกับ CLI ปลอม, Edit/Undo และ Ask/Edit, ไฟล์แนบ, memory, sessions, ยกเลิกงาน, Playbook (ask/plan/canvas), ความปลอดภัยของ preload/CSP/IPC, เปิดแอปซ้ำ, hotkey, ฉาก 3D ระหว่างงาน, หน้า Achievements, วางรูปจากคลิปบอร์ด รวม 34 ข้อ ใช้โฟลเดอร์ข้อมูลชั่วคราวผ่านตัวแปร `MOCHI_USER_DATA`
 - Playbook: ปุ่มใน Mochi พร้อมแถบขั้นตอน 6 ขั้น, บล็อก `mochi-ask` / `mochi-plan` / `mochi-canvas` ที่แสดงเป็นคำถาม แผน และ mock-up ให้ผู้ใช้เลือกด้วยปุ่ม

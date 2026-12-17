@@ -126,6 +126,8 @@ export interface AskParams {
   mcpAll?: string[];
   sessionId?: string | number | null;
   title?: string | null;
+  /* The text starts with a slash command or skill the CLI expands itself: it goes first in the prompt, unchanged. */
+  slashFirst?: boolean;
   onLog?: LogHandler;
   onJobsChange?: JobsChangeHandler;
 }
@@ -147,6 +149,8 @@ export interface RunContext {
   providerInfo: Provider | null;
   jobId: number;
   onLog: LogHandler;
+  /* The slash command or skill name the user started the message with, when the CLI should have expanded it. */
+  expectSlash?: string | null;
   /* A CLI that reports its tool calls hands them over here when it finishes. */
   recordActivity?: (outcome: ToolActivity) => void;
 }

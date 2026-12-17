@@ -87,7 +87,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
     try {
       /* "/name args" becomes the command's or skill's text; the chat keeps
          what the user typed. */
-      const expanded = tools.expandSlash(cleanText, projectPath);
+      const expanded = tools.expandSlash(cleanText, projectPath, provider);
       if (expanded.used)
         emitLogToRenderer({
           jobId: 0,
@@ -102,6 +102,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         projectPath,
         scopePath,
         text: expanded.text,
+        slashFirst: expanded.native === true,
         sessionId,
         title: cleanText,
         mcpOn: asNames(mcpOn),

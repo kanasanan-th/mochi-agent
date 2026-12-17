@@ -46,6 +46,8 @@ interface DemoParams {
 import { SYSTEM_PROMPT, formatMemories, imagePaths, ollamaImages } from './prompt.service';
 import { resolveAgyModelId } from './providers.service';
 import { ClaudeStreamParser } from './stream-parser.service';
+import { AgyStreamParser } from './agy-stream-parser.service';
+import { CodexEventParser } from './codex-stream-parser.service';
 
 export function callOllamaApi({
   model,
@@ -213,6 +215,8 @@ export async function runCodex(ctx: RunContext): Promise<string> {
     ctx.mode === 'ask' ? 'read-only' : 'workspace-write',
     '--color',
     'never',
+    /* --json prints every tool call as an event; the reply still comes from the -o file below. */
+    '--json',
     '-o',
     outFile
   ];
@@ -222,7 +226,41 @@ export async function runCodex(ctx: RunContext): Promise<string> {
   for (const img of imagePaths(ctx.attachments)) args.push(`--image=${img}`);
   args.push('-');
 
-  const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'codex' });
+  const parser = new CodexEventParser({
+    onItem: (item, phase) => {
+      if (phase !== 'start') return;
+      const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+    }
+  });
+  let run = await runProcess({
+    bin,
+    args,
+    stdinText: prompt,
+    cwd,
+    jobId,
+    onLog,
+    label: 'codex',
+    onStdout: (chunk) => parser.push(chunk)
+  });
+  /* An older Codex that does not know --json: run again without it, and without a tool list. */
+  if (
+    run.code !== 0 &&
+    /unexpected argument '--json'|unknown (?:option|flag).*--json|unrecognized.*--json/i.test(run.stderr)
+  ) {
+    onLog({ jobId, level: 'warn', text: 'this codex has no --json: running without the tool list', time: Date.now() });
+    run = await runProcess({
+      bin,
+      args: args.filter((a) => a !== '--json'),
+      stdinText: prompt,
+      cwd,
+      jobId,
+      onLog,
+      label: 'codex'
+    });
+  }
+  const events = parser.end();
+  ctx.recordActivity?.({ items: events.items, truncated: events.truncated, ms: null });
 
   let text = '';
   try {
@@ -243,7 +281,9 @@ export async function runAgy(ctx: RunContext): Promise<string> {
 
   /* agy takes the prompt through -p=<prompt> (stdin is not read) and the flag
      must not be followed by another option, hence the "=" form. */
-  const args = ['--sandbox', '--mode', ctx.mode === 'ask' ? 'plan' : 'accept-edits', '--output-format', 'text'];
+  /* stream-json lists every tool call as it happens and which slash commands agy expanded; the reply comes from the
+     final "result" event. */
+  const args = ['--sandbox', '--mode', ctx.mode === 'ask' ? 'plan' : 'accept-edits', '--output-format', 'stream-json'];
 
   if (model && model !== 'default') {
     const entry = providerInfo?.models?.find((m) => m.id === model);
@@ -270,7 +310,39 @@ export async function runAgy(ctx: RunContext): Promise<string> {
   }
   args.push(promptArg);
 
-  const run = await runProcess({ bin, args, stdinText: '', cwd, jobId, onLog, label: 'agy' });
+  const parser = new AgyStreamParser({
+    onItem: (item, phase) => {
+      if (phase !== 'start') return;
+      const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+    }
+  });
+  const run = await runProcess({
+    bin,
+    args,
+    stdinText: '',
+    cwd,
+    jobId,
+    onLog,
+    label: 'agy',
+    onStdout: (chunk) => parser.push(chunk)
+  });
+  const outcome = parser.end();
+  ctx.recordActivity?.({ items: outcome.items, truncated: outcome.truncated, ms: outcome.ms });
+  for (const c of outcome.expanded)
+    onLog({ jobId, level: 'info', text: `agy expanded /${c.name} (${c.type})`, time: Date.now() });
+  /* The user started the message with /name: say so when agy did not run it, instead of answering something else. */
+  if (ctx.expectSlash && !outcome.expanded.some((c) => c.name === ctx.expectSlash)) {
+    onLog({
+      jobId,
+      level: 'warn',
+      text: `agy did not expand /${ctx.expectSlash}: it was treated as plain text`,
+      time: Date.now()
+    });
+  }
+  if (outcome.isError) throw new Error(clip(outcome.text || 'agy returned an error', 300));
+  if (outcome.text !== null) return outcome.text;
+  if (outcome.sawEvents) throw new Error(meaningfulStderr(run.stderr) || 'agy stopped before it gave a reply');
   return requireOutput(run, 'agy');
 }
 

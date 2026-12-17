@@ -51,11 +51,17 @@ function parseFrontmatter(text: unknown): Frontmatter {
   const m = String(text || '').match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!m) return { meta: {}, body: String(text || '') };
   const meta: Record<string, string> = {};
-  for (const line of m[1].split(/\r?\n/)) {
-    const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+  const lines = m[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const kv = lines[i].match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
     let v = kv[2].trim();
-    if (/^[>|][+-]?$/.test(v)) v = '';
+    /* A block scalar ("description: >-" followed by indented lines) is joined into one line. */
+    if (/^[>|][+-]?$/.test(v)) {
+      const parts: string[] = [];
+      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) parts.push(lines[++i].trim());
+      v = parts.join(' ');
+    }
     v = v.replace(/^(['"])(.*)\1$/, '$2');
     meta[kv[1]] = v;
   }
@@ -197,7 +203,11 @@ function codexMcpArgs(knownNames?: Iterable<string> | null, enabledNames?: Itera
 // ---------------------------------------------------------------------------
 // Skills and custom commands
 // ---------------------------------------------------------------------------
-function skillRoots(projectPath?: string | null): Root[] {
+/* Antigravity (agy) keeps its skills in three more places: its global config, the skills bundled with the app
+   (swarm and others), and the workspace folders it walks up from the current directory. */
+const agyBuiltinSkills = (): string => path.join(home, '.gemini', 'antigravity', 'builtin', 'skills');
+
+function skillRoots(projectPath?: string | null, provider?: string): Root[] {
   const roots: Root[] = [];
   if (projectPath) {
     roots.push({ dir: path.join(projectPath, '.claude', 'skills'), source: 'project' });
@@ -206,6 +216,10 @@ function skillRoots(projectPath?: string | null): Root[] {
   roots.push({ dir: path.join(home, '.claude', 'skills'), source: 'user' });
   roots.push({ dir: path.join(home, '.agents', 'skills'), source: 'user' });
   roots.push({ dir: path.join(home, '.codex', 'skills'), source: 'user' });
+  if (provider === 'agy') {
+    roots.push({ dir: path.join(home, '.gemini', 'config', 'skills'), source: 'user' });
+    roots.push({ dir: agyBuiltinSkills(), source: 'built-in' });
+  }
   return roots;
 }
 
@@ -217,9 +231,9 @@ function commandRoots(projectPath?: string | null): Root[] {
   return roots;
 }
 
-function listSkills(projectPath?: string | null): ToolEntry[] {
+function listSkills(projectPath?: string | null, provider?: string): ToolEntry[] {
   const seen = new Map<string, ToolEntry>();
-  for (const { dir, source } of skillRoots(projectPath)) {
+  for (const { dir, source } of skillRoots(projectPath, provider)) {
     if (!isDir(dir)) continue;
     let entries: fs.Dirent[] = [];
     try {
@@ -233,7 +247,13 @@ function listSkills(projectPath?: string | null): ToolEntry[] {
       const { meta } = parseFrontmatter(text);
       const name = (meta.name || e.name).trim();
       if (!/^[\w.:-]+$/.test(name) || seen.has(name)) continue;
-      seen.set(name, { name, description: clip(meta.description), source, file });
+      seen.set(name, {
+        name,
+        description: clip(meta.description),
+        source,
+        file,
+        userOnly: /^(true|yes|1)$/i.test((meta['disable-model-invocation'] || '').trim())
+      });
     }
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -277,14 +297,14 @@ function listTools(provider: string, projectPath?: string | null): ToolsListing 
   const strip = ({ file, ...rest }: ToolEntry): Omit<ToolEntry, 'file'> => rest; // never send file paths to the page
   return {
     mcp: listMcp(provider, projectPath),
-    skills: listSkills(projectPath).map(strip),
+    skills: listSkills(projectPath, provider).map(strip),
     commands: listCommands(projectPath).map(strip)
   };
 }
 
 /* "/review src/a.ts" -> the command's text with arguments filled in, or the
    skill's instructions followed by the task. Unknown names pass through. */
-function expandSlash(text: string, projectPath?: string | null): SlashExpansion {
+function expandSlash(text: string, projectPath?: string | null, provider?: string): SlashExpansion {
   const m = String(text || '').match(/^\/([\w.:-]+)(?:\s+([\s\S]*))?$/);
   if (!m) return { text, used: null };
   const [, name, rawArgs] = m;
@@ -300,7 +320,11 @@ function expandSlash(text: string, projectPath?: string | null): SlashExpansion 
     return { text: out, used: { kind: 'command', name } };
   }
 
-  const skill = listSkills(projectPath).find((s) => s.name === name);
+  const skill = listSkills(projectPath, provider).find((s) => s.name === name);
+  /* agy runs its own skills (including the user-only ones such as /swarm) when the prompt starts with the slash
+     command, so the text is passed on unchanged; pasting the skill's text into the prompt would lose its
+     bundled files, tools and the user-only flag. */
+  if (skill && provider === 'agy') return { text, used: { kind: 'skill', name }, native: true };
   if (skill) {
     const { body } = parseFrontmatter(readText(skill.file) || '');
     const instructions = body.slice(0, MAX_BODY).trim();

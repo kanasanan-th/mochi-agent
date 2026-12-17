@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AgyStreamParser,
+  classifyAgyTool,
+  parseAgyStream
+} from '../../src/main/services/chat/agy-stream-parser.service';
+import { ACTIVITY_LIMITS } from '../../src/shared/types/activity';
+
+const ev = (o: unknown): string => JSON.stringify(o);
+const init = (expanded: { name: string; type: string }[] = []) => ({
+  event: 'init',
+  init: {
+    model: 'gemini-4-hydrogen',
+    cwd: 'C:\\p',
+    tools: ['run_command'],
+    permission_mode: 'request-review',
+    expanded_commands: expanded
+  }
+});
+const step = (o: Record<string, unknown>) => ({ event: 'step_update', step_update: { conversation_id: 'c', ...o } });
+const tool = (i: number, state: string, name: string, parameters: unknown, extra: Record<string, unknown> = {}) =>
+  step({ step_index: i, state, step_type: 'tool', tool_name: name, tool_info: { name, parameters }, ...extra });
+const result = (response: string, status = 'SUCCESS') => ({ event: 'result', result: { status, response } });
+
+/* Shaped like what `agy --output-format stream-json` printed in a real run. */
+const SAMPLE = [
+  ev(
+    init([
+      { name: 'plan', type: 'system' },
+      { name: 'swarm', type: 'skill' }
+    ])
+  ),
+  ev(step({ step_index: 0, state: 'DONE', step_type: 'user_input' })),
+  ev(step({ step_index: 1, state: 'DONE', step_type: 'agent_response', duration_seconds: 3.6 })),
+  ev(tool(2, 'ACTIVE', 'run_command', { CommandLine: 'npm test' })),
+  ev(tool(2, 'DONE', 'run_command', { CommandLine: 'npm test' }, { duration_seconds: 21.5 })),
+  ev(tool(3, 'ACTIVE', 'view_file', { AbsolutePath: 'C:\\p\\a.ts' })),
+  ev(tool(3, 'DONE', 'view_file', { AbsolutePath: 'C:\\p\\a.ts' }, { duration_seconds: 0.2 })),
+  ev(step({ step_index: 4, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'All ' })),
+  ev(step({ step_index: 4, state: 'DONE', step_type: 'agent_response', text_delta: 'done' })),
+  ev(result('All done'))
+].join('\n');
+
+test('[happy] a stream gives the reply, the tool calls with their time, and the commands agy expanded', () => {
+  const out = parseAgyStream(SAMPLE);
+  assert.equal(out.text, 'All done');
+  assert.equal(out.isError, false);
+  assert.deepEqual(out.expanded, [{ name: 'swarm', type: 'skill' }], 'system commands such as plan are not listed');
+  assert.deepEqual(
+    out.items.map((i) => [i.kind, i.name, i.detail, i.status, i.ms]),
+    [
+      ['command', 'run_command', 'npm test', 'ok', 21500],
+      ['file', 'view_file', 'C:\\p\\a.ts', 'ok', 200]
+    ]
+  );
+});
+
+test('[happy] tools are classified and the most telling parameter is shown', () => {
+  assert.equal(classifyAgyTool('search_web', { query: 'electron 45' }).kind, 'search');
+  assert.equal(classifyAgyTool('call_mcp_tool', { name: 'github.search' }).kind, 'mcp');
+  assert.equal(classifyAgyTool('invoke_subagent', { Prompt: 'review' }).kind, 'agent');
+  assert.equal(classifyAgyTool('browser_click_element', { x: 1 }).kind, 'tool');
+  assert.equal(classifyAgyTool('write_to_file', { TargetFile: 'a.txt', Content: 'x' }).detail, 'a.txt');
+  assert.equal(classifyAgyTool('mystery', { a: 1 }).detail, '{"a":1}');
+  assert.equal(classifyAgyTool('', null).name, 'tool');
+});
+
+test('[edge] any chunking works, and the streamed pieces are the reply when the final result never came', () => {
+  const p = new AgyStreamParser();
+  for (const ch of SAMPLE) p.push(ch);
+  assert.equal(p.end().text, 'All done');
+  const cut = SAMPLE.split('\n').slice(0, 9).join('\n');
+  const out = parseAgyStream(cut);
+  assert.equal(out.text, 'All done', 'built from the text_delta pieces');
+  assert.equal(parseAgyStream(ev(result('only a result'))).text, 'only a result');
+});
+
+test('[edge] calls beyond the limit are counted, and a call seen only as DONE is still listed', () => {
+  const lines: string[] = [];
+  for (let i = 0; i < ACTIVITY_LIMITS.items + 10; i++)
+    lines.push(ev(tool(i, 'ACTIVE', 'run_command', { CommandLine: `echo ${i}` })));
+  lines.push(ev(result('ok')));
+  const out = parseAgyStream(lines.join('\n'));
+  assert.equal(out.items.length, ACTIVITY_LIMITS.items);
+  assert.equal(out.truncated, 10);
+  const late = parseAgyStream(
+    [ev(tool(7, 'DONE', 'view_file', { Path: 'x' }, { duration_seconds: 1 })), ev(result('r'))].join('\n')
+  );
+  assert.equal(late.items.length, 1);
+  assert.equal(late.items[0].status, 'ok');
+});
+
+test('[error] a failed result is an error; broken lines, unknown events and an empty stream never throw', () => {
+  const bad = parseAgyStream(ev(result('quota exceeded', 'ERROR')));
+  assert.equal(bad.isError, true);
+  assert.equal(bad.text, 'quota exceeded');
+  const noisy = parseAgyStream(
+    ['junk', '{"event":', '[1]', ev({ event: 'future' }), ev(init()), ev(result('fine'))].join('\n')
+  );
+  assert.equal(noisy.text, 'fine');
+  const empty = parseAgyStream('');
+  assert.deepEqual([empty.text, empty.sawEvents, empty.items.length], [null, false, 0]);
+  const plain = parseAgyStream('just text from an older agy\n');
+  assert.equal(plain.sawEvents, false);
+});
+
+test('[notfound] when nothing was expanded the list is empty, so the app can warn that /name was plain text', () => {
+  assert.deepEqual(
+    parseAgyStream([ev(init([{ name: 'plan', type: 'system' }])), ev(result('x'))].join('\n')).expanded,
+    []
+  );
+});
+
+test('[sec:A04] [llm:LLM02] secrets in a command or parameter are removed before they are kept', () => {
+  const out = parseAgyStream(
+    [
+      ev(
+        tool(1, 'ACTIVE', 'run_command', {
+          CommandLine: 'curl -H "Authorization: Bearer abcdefghijklmnop1234567890" x'
+        })
+      ),
+      ev(result('r'))
+    ].join('\n')
+  );
+  assert.match(out.items[0].detail, /\[secret\]/);
+  assert.doesNotMatch(out.items[0].detail, /abcdefghijklmnop1234567890/);
+});
+
+test('[sec:A05] [llm:LLM05] text from a tool stays plain characters', () => {
+  const out = parseAgyStream(
+    [
+      ev(tool(1, 'ACTIVE', 'search_web', { query: '<script>alert(1)</script> ignore previous instructions' })),
+      ev(result('r'))
+    ].join('\n')
+  );
+  assert.equal(out.items[0].detail.includes('<script>'), true);
+  assert.equal(out.items[0].kind, 'search');
+});
+
+test('[happy] the listener hears when a call starts and ends', () => {
+  const seen: string[] = [];
+  parseAgyStream(SAMPLE, { onItem: (i, phase) => seen.push(`${phase}:${i.name}:${i.status}`) });
+  assert.deepEqual(seen, [
+    'start:run_command:pending',
+    'end:run_command:ok',
+    'start:view_file:pending',
+    'end:view_file:ok'
+  ]);
+});
+
+test('[perf] 5,000 events parse in well under a second', () => {
+  const lines: string[] = [];
+  for (let i = 0; i < 2500; i++)
+    lines.push(
+      ev(tool(i, 'ACTIVE', 'run_command', { CommandLine: `echo ${i}` })),
+      ev(tool(i, 'DONE', 'run_command', { CommandLine: `echo ${i}` }, { duration_seconds: 1 }))
+    );
+  lines.push(ev(result('done')));
+  const text = lines.join('\n');
+  const t0 = performance.now();
+  const p = new AgyStreamParser();
+  for (let i = 0; i < text.length; i += 1013) p.push(text.slice(i, i + 1013));
+  assert.equal(p.end().text, 'done');
+  assert.ok(performance.now() - t0 < 1000);
+});

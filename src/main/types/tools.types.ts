@@ -1,5 +1,5 @@
 export type ToolProvider = string;
-export type ToolSource = 'project' | 'user' | 'project file';
+export type ToolSource = 'project' | 'user' | 'project file' | 'built-in';
 
 export interface Frontmatter {
   meta: Record<string, string>;
@@ -42,6 +42,8 @@ export interface ToolEntry {
   description: string;
   source: ToolSource;
   file: string;
+  /* True when only the user can start it (a slash command), not the model on its own. */
+  userOnly?: boolean;
 }
 
 export type PublicToolEntry = Omit<ToolEntry, 'file'>;
@@ -60,4 +62,6 @@ export interface UsedSlash {
 export interface SlashExpansion {
   text: string;
   used: UsedSlash | null;
+  /* True when the CLI expands the slash command itself: the text is passed on unchanged, at the start of the prompt. */
+  native?: boolean;
 }
