@@ -1,7 +1,7 @@
-// Draws the interactive blocks of a reply (questions, plan, mock-up canvas).
-// Model text is only ever written with textContent, never as HTML. The one
-// exception is a mock-up page, which is sanitised and shown in a sandboxed,
-// script-free, network-free iframe.
+/* Draws the interactive blocks of a reply (questions, plan, mock-up canvas).
+   Model text is only ever written with textContent, never as HTML. The one
+   exception is a mock-up page, which is sanitised and shown in a sandboxed,
+   script-free, network-free iframe. */
 import DOMPurify from 'dompurify';
 import {
   BLOCK_TYPES,
@@ -324,8 +324,8 @@ function canvasWidget(data: CanvasBlock, ctx: WidgetContext): HTMLElement {
   return w;
 }
 
-// Replaces ```mochi-*``` code blocks inside `root` with widgets. A block that
-// fails validation stays a normal code block with a short note.
+/* Replaces ```mochi-*``` code blocks inside `root` with widgets. A block that
+   fails validation stays a normal code block with a short note. */
 export function decorateMochiBlocks(root: ParentNode, ctx: WidgetContext): void {
   const isBlockType = (c: string): c is BlockType => (BLOCK_TYPES as string[]).includes(c);
   for (const code of root.querySelectorAll('pre > code')) {

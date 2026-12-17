@@ -31,8 +31,8 @@ async function startApp(): Promise<void> {
   watchDisplays();
 }
 
-// Only one Mochi at a time: two copies would overwrite each other's database.
-// Starting it again shows the running one instead.
+/* Only one Mochi at a time: two copies would overwrite each other's database.
+   Starting it again shows the running one instead. */
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

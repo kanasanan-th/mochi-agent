@@ -1,5 +1,5 @@
-// Images given to Mochi as context (screenshots, pasted pictures). Pure file
-// helpers live here so they can be tested without Electron.
+/* Images given to Mochi as context (screenshots, pasted pictures). Pure file
+   helpers live here so they can be tested without Electron. */
 import fs from 'fs';
 import path from 'path';
 import type { ImageExtension, SaveImageOptions, SavedImage } from '../types/capture.types';

@@ -17,8 +17,8 @@ export const PALETTES: Record<string, PaletteDef> = {
 
 export const toColor = (hex: string): THREE.Color => new THREE.Color(hex);
 
-// Nudge the cool body colours toward aqua so the gel sits with the green forest
-// and the teal rune ring; warm glows (gold highlights) are left alone.
+/* Nudge the cool body colours toward aqua so the gel sits with the green forest
+   and the teal rune ring; warm glows (gold highlights) are left alone. */
 {
   const hsl = { h: 0, s: 0, l: 0 };
   const shift = (hex: string, dh: number, ds: number): string => {

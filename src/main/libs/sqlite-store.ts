@@ -130,8 +130,8 @@ export class SqliteStore {
 
   save(): void {
     if (!this.db || !this.dbPath) return;
-    // Write a temporary file and swap it in, so a crash mid-write never leaves
-    // a half-written database behind.
+    /* Write a temporary file and swap it in, so a crash mid-write never leaves
+       a half-written database behind. */
     const data = this.db.export();
     const tmp = `${this.dbPath}.tmp`;
     fs.writeFileSync(tmp, Buffer.from(data));

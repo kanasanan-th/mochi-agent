@@ -1,10 +1,10 @@
-// Creates the project documents the Playbook relies on (AGENTS.md, WORKFLOW.md,
-// SECURITY.md, ...) from templates, plus the small files other agents load
-// (CLAUDE.md, GEMINI.md, ...) that only point at AGENTS.md.
+/* Creates the project documents the Playbook relies on (AGENTS.md, WORKFLOW.md,
+   SECURITY.md, ...) from templates, plus the small files other agents load
+   (CLAUDE.md, GEMINI.md, ...) that only point at AGENTS.md. */
 //
-// It never overwrites: a file that already exists is left alone and reported
-// as skipped. Targets are fixed relative paths, resolved and checked to stay
-// inside the project folder (no symlink escapes).
+/* It never overwrites: a file that already exists is left alone and reported
+   as skipped. Targets are fixed relative paths, resolved and checked to stay
+   inside the project folder (no symlink escapes). */
 import fs from 'fs';
 import path from 'path';
 import type { DetectedCommands, DocsStatus, ScaffoldOptions, ScaffoldResult } from '../../types/scaffold.types';

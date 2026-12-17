@@ -1,5 +1,5 @@
-// Small stroke icon set (16x16 grid). Icons use currentColor, so they follow
-// the surrounding text colour.
+/* Small stroke icon set (16x16 grid). Icons use currentColor, so they follow
+   the surrounding text colour. */
 
 const S = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
 

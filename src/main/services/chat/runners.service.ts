@@ -214,8 +214,8 @@ export async function runAgy(ctx: RunContext): Promise<string> {
   const bin = await resolveBinary('agy');
   if (!bin) throw new Error('agy CLI not found in PATH');
 
-  // agy takes the prompt through -p=<prompt> (stdin is not read) and the flag
-  // must not be followed by another option, hence the "=" form.
+  /* agy takes the prompt through -p=<prompt> (stdin is not read) and the flag
+     must not be followed by another option, hence the "=" form. */
   const args = ['--sandbox', '--mode', ctx.mode === 'ask' ? 'plan' : 'accept-edits', '--output-format', 'text'];
 
   if (model && model !== 'default') {
@@ -270,8 +270,8 @@ export async function runGemini(ctx: RunContext): Promise<string> {
 
   const args = [];
   if (model && model !== 'default') args.push('-m', model);
-  // Headless Gemini cannot ask for approval, so edits need auto_edit; in Ask
-  // mode they stay at the default, where they are refused.
+  /* Headless Gemini cannot ask for approval, so edits need auto_edit; in Ask
+     mode they stay at the default, where they are refused. */
   if (ctx.mode !== 'ask') args.push('--approval-mode', 'auto_edit');
   const run = await runProcess({ bin, args, stdinText: prompt, cwd, jobId, onLog, label: 'gemini' });
   return requireOutput(run, 'gemini');

@@ -1,10 +1,10 @@
-// What a CLI can already use (MCP servers), plus skills and custom commands
-// found on disk, so the chat can list them, expand /commands and switch MCP
-// servers off for a run.
+/* What a CLI can already use (MCP servers), plus skills and custom commands
+   found on disk, so the chat can list them, expand /commands and switch MCP
+   servers off for a run. */
 //
-// Only names, descriptions and short non-secret hints (a command name or a
-// host) are ever sent to the page. Server definitions (which may hold tokens)
-// stay in this process.
+/* Only names, descriptions and short non-secret hints (a command name or a
+   host) are ever sent to the page. Server definitions (which may hold tokens)
+   stay in this process. */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -156,11 +156,11 @@ function listMcp(provider: string, projectPath?: string | null): McpListing[] {
 
 // Args that start Claude with exactly the servers switched on.
 //
-// Claude Code runs Mochi's jobs with --restricted, which loads no MCP servers
-// at all (not the user's own, not the claude.ai connectors). So nothing is
-// added unless at least one server is on; then only those servers are loaded
-// (--strict-mcp-config ignores every other source).
-// Returns { args, cleanup }.
+/* Claude Code runs Mochi's jobs with --restricted, which loads no MCP servers
+   at all (not the user's own, not the claude.ai connectors). So nothing is
+   added unless at least one server is on; then only those servers are loaded
+   (--strict-mcp-config ignores every other source).
+   Returns { args, cleanup }. */
 function claudeMcpArgs(projectPath: string | null | undefined, enabledNames?: Iterable<string> | null): ClaudeMcpArgs {
   const wanted = new Set(enabledNames || []);
   if (!wanted.size) return { args: [], cleanup() {} };
@@ -181,8 +181,8 @@ function claudeMcpArgs(projectPath: string | null | undefined, enabledNames?: It
   };
 }
 
-// Codex loads every configured server unless told otherwise, so switch off the
-// ones that are not enabled. `knownNames` is every server Mochi listed.
+/* Codex loads every configured server unless told otherwise, so switch off the
+   ones that are not enabled. `knownNames` is every server Mochi listed. */
 function codexMcpArgs(knownNames?: Iterable<string> | null, enabledNames?: Iterable<string> | null): string[] {
   const on = new Set(enabledNames || []);
   const args: string[] = [];
@@ -282,8 +282,8 @@ function listTools(provider: string, projectPath?: string | null): ToolsListing 
   };
 }
 
-// "/review src/a.ts" -> the command's text with arguments filled in, or the
-// skill's instructions followed by the task. Unknown names pass through.
+/* "/review src/a.ts" -> the command's text with arguments filled in, or the
+   skill's instructions followed by the task. Unknown names pass through. */
 function expandSlash(text: string, projectPath?: string | null): SlashExpansion {
   const m = String(text || '').match(/^\/([\w.:-]+)(?:\s+([\s\S]*))?$/);
   if (!m) return { text, used: null };

@@ -2,8 +2,8 @@ import { iconSvg } from '../libs/icons';
 import { parseDiff } from '../logic/diff-parse';
 import type { ChangedFile, ChangesMessage, ChangesUI, ChangesUiOptions } from '../types/changes.types';
 
-// Review of files an agent changed: a card under the reply, a diff viewer,
-// and undo for one file or all of them.
+/* Review of files an agent changed: a card under the reply, a diff viewer,
+   and undo for one file or all of them. */
 
 const STATUS_MARK: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D' };
 
@@ -173,10 +173,10 @@ export function createChangesUI({ api, panel, onSound, onNotice }: ChangesUiOpti
   }
 
   // ---------------------------------------------------------------- undo
-  // First click undoes. If a file was edited again after the job, the button
-  // turns into "Overwrite?" and a second click forces it. `key` is a file
-  // path or 'all'; the armed state lives on the message so it survives
-  // re-rendering.
+  /* First click undoes. If a file was edited again after the job, the button
+     turns into "Overwrite?" and a second click forces it. `key` is a file
+     path or 'all'; the armed state lives on the message so it survives
+     re-rendering. */
   const armedOf = (msg: ChangesMessage): Set<string> => (msg._armed ||= new Set<string>());
 
   async function undo(msg: ChangesMessage, key: string, btn: HTMLButtonElement, refresh?: () => void) {

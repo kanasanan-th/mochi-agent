@@ -6,8 +6,8 @@ import * as THREE from 'three';
 export const SLEEP_AFTER = 45;
 export const LOOK_HOME = new THREE.Vector2(0, -0.1);
 export const LOOK_TMP = new THREE.Vector2();
-// Battle staging: the slime shrinks to BATTLE_SLIME_SCALE so both monsters tower
-// over it, and the two stand apart so the wide camera can frame them together.
+/* Battle staging: the slime shrinks to BATTLE_SLIME_SCALE so both monsters tower
+   over it, and the two stand apart so the wide camera can frame them together. */
 export const MONSTER_X = 1.15;
 export const BOSS_X = 1.35;
 export const SLIME_BATTLE_X = -0.78;
@@ -15,8 +15,8 @@ export const BATTLE_SLIME_SCALE = 0.55;
 // Camera distance multipliers that keep the slime close to the same on-screen size when idle and in a fight.
 export const IDLE_DISTANCE = 1.2;
 export const BATTLE_DISTANCE = 0.88;
-// Scene intro: the arena and monster grow in with a little overshoot,
-// and the slime warps in on a column of light.
+/* Scene intro: the arena and monster grow in with a little overshoot,
+   and the slime warps in on a column of light. */
 export const INTRO_FOREST = 0.55;
 export const INTRO_MONSTER_DELAY = 0.3;
 export const INTRO_MONSTER = 0.6;

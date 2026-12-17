@@ -74,8 +74,8 @@ export function streamAssistantReply(msg: ChatMessage): Promise<void> {
     ? Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(content), (s) => s.segment)
     : Array.from(content);
   const step = units.length > 180 ? 10 : units.length > 80 ? 16 : 24;
-  // Long replies are paced by the clock so they always finish in ~4.5 s,
-  // however slow re-rendering the Markdown gets.
+  /* Long replies are paced by the clock so they always finish in ~4.5 s,
+     however slow re-rendering the Markdown gets. */
   const LONG_MS = 4500;
   const timed = units.length * step > LONG_MS;
   const startedAt = performance.now();
@@ -156,6 +156,10 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
   if (state.isBusy) return;
   const text = String(rawText || '').trim();
   if (!text) return;
+  if (!state.ready) {
+    showNotice('Mochi กำลังตรวจหา CLI อยู่ รอสักครู่แล้วส่งอีกครั้ง');
+    return;
+  }
 
   closeAllDropdowns();
   closePopups();
@@ -166,8 +170,8 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
   renderAttachments();
 
   state.isBusy = true;
-  // The box stays editable while Mochi works, so the next task can be drafted;
-  // only sending waits.
+  /* The box stays editable while Mochi works, so the next task can be drafted;
+     only sending waits. */
   els.btnSend.disabled = true;
   if (els.spSend) els.spSend.disabled = true;
   autoGrowInput();
@@ -184,8 +188,8 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
 
   const sentSessionId = state.settings.active_session_id;
   const sentTitle = state.sessions.find((s) => s.id === sentSessionId)?.title || 'previous chat';
-  // The user may open another chat while waiting: the reply is saved to the
-  // chat it belongs to and must not be drawn into the one on screen.
+  /* The user may open another chat while waiting: the reply is saved to the
+     chat it belongs to and must not be drawn into the one on screen. */
   const stillHere = () => state.settings.active_session_id === sentSessionId;
   const showElsewhere = (msg: ChatMessage) => {
     showNotice(`Reply for "${sentTitle}" arrived. Click to open it.`, async () => {

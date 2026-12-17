@@ -10,9 +10,9 @@ import { useSlash } from '../components/slash-menu';
 import { query } from '../utils/dom';
 import type { McpEntry } from '../../shared/types/slime-api';
 
-// A server is on when the user switched it on here, or by default for CLIs that
-// load their servers themselves (Codex). Claude Code runs Mochi's jobs in
-// restricted mode, which loads none, so there a server is off until switched on.
+/* A server is on when the user switched it on here, or by default for CLIs that
+   load their servers themselves (Codex). Claude Code runs Mochi's jobs in
+   restricted mode, which loads none, so there a server is off until switched on. */
 const MCP_DEFAULT_ON: Record<string, boolean> = { codex: true };
 export const mcpIsOn = (m: McpEntry) => {
   if (m.configuredOff) return false;

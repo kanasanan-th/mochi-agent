@@ -27,19 +27,19 @@ export function errorMessage(err: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// Binary resolution. npm shims on Windows are .cmd/.ps1 files that cannot be
-// spawned without a shell, while real .exe files can (and are safer, because
-// arguments are then passed untouched).
+/* Binary resolution. npm shims on Windows are .cmd/.ps1 files that cannot be
+   spawned without a shell, while real .exe files can (and are safer, because
+   arguments are then passed untouched). */
 // ---------------------------------------------------------------------------
-// npm installs CLIs on Windows as .cmd wrappers around a Node script. Running a
-// .cmd needs cmd.exe, which re-parses every argument (quotes, %VAR%, &, |,
-// newlines), so user text could break out of its argument. Instead the wrapper
-// is read and the Node script is started directly, with no shell involved.
+/* npm installs CLIs on Windows as .cmd wrappers around a Node script. Running a
+   .cmd needs cmd.exe, which re-parses every argument (quotes, %VAR%, &, |,
+   newlines), so user text could break out of its argument. Instead the wrapper
+   is read and the Node script is started directly, with no shell involved. */
 export function parseNpmCmdShim(cmdPath: string): string | null {
   try {
     const text = fs.readFileSync(cmdPath, 'utf8');
-    // A Node script first (the wrapper also names node.exe itself, which is
-    // only the runtime); otherwise a native .exe shipped by the package.
+    /* A Node script first (the wrapper also names node.exe itself, which is
+       only the runtime); otherwise a native .exe shipped by the package. */
     const candidates = [
       ...[...text.matchAll(/"%~?dp0%?\\([^"%]+\.(?:c?js|mjs))"/gi)].map((m) => m[1]),
       ...[...text.matchAll(/"%~?dp0%?\\([^"%]+\.exe)"/gi)].map((m) => m[1]).filter((p) => !/^node\.exe$/i.test(p))
@@ -219,8 +219,8 @@ export function runProcess({
     let finished = false;
     let errLines = 0;
     let errBuffer = '';
-    // Codex echoes the whole prompt on stderr between "user" and "codex";
-    // that is noise in an activity log.
+    /* Codex echoes the whole prompt on stderr between "user" and "codex";
+       that is noise in an activity log. */
     let skipEcho = false;
     const startedAt = Date.now();
 

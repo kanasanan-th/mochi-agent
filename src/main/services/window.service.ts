@@ -21,10 +21,10 @@ const MIN_WINDOW_WIDTH = 460;
 const PREFERRED_HEIGHT = 740;
 
 // ---------------------------------------------------------------------------
-// Layout orientation. Normally the slime sits at the bottom of the window with
-// the chat and speech bubble above it. When the slime is placed too close to
-// the top of the screen there is no room above, so the layout flips: slime at
-// the top of the window, chat and bubble below. The slime itself never moves.
+/* Layout orientation. Normally the slime sits at the bottom of the window with
+   the chat and speech bubble above it. When the slime is placed too close to
+   the top of the screen there is no room above, so the layout flips: slime at
+   the top of the window, chat and bubble below. The slime itself never moves. */
 // ---------------------------------------------------------------------------
 const SLIME_ZONE = 200; // slime canvas height
 const MIN_CHAT_HEIGHT = 260; // the chat never gets shorter than this
@@ -64,13 +64,13 @@ interface WindowState {
   cursorTimer: ReturnType<typeof setInterval> | null;
   petVisible: boolean;
   layoutFlipped: boolean;
-  // The size the window is supposed to have. Windows can change a window's size
-  // by a few pixels when it crosses between displays with different scaling, so
-  // the real size is never trusted and is always set back to this.
+  /* The size the window is supposed to have. Windows can change a window's size
+     by a few pixels when it crosses between displays with different scaling, so
+     the real size is never trusted and is always set back to this. */
   curHeight: number | null;
   curWidth: number;
-  // What the user chose for the chat panel (null = the default size). The height
-  // may be more than fits above the slime: the chat then covers the slime area.
+  /* What the user chose for the chat panel (null = the default size). The height
+     may be more than fits above the slime: the chat then covers the slime area. */
   userChatHeight: number | null;
   userChatWidth: number | null;
   captureForHotkey: HotkeyCapture;
@@ -180,8 +180,8 @@ const preferredWidth = (): number =>
     ? CHAT_SIDE + clampNum(state.userChatWidth, MIN_WINDOW_WIDTH - CHAT_SIDE, maxChatWidth())
     : WINDOW_WIDTH;
 
-// Picks the display the slime is on and lets layout.service decide where the
-// window goes, how big it is and which way round it is.
+/* Picks the display the slime is on and lets layout.service decide where the
+   window goes, how big it is and which way round it is. */
 function resolveLayout(
   x: number,
   y: number,
@@ -274,25 +274,25 @@ export function setIgnoreMouse(ignore: boolean): void {
   else win.setIgnoreMouseEvents(false);
 }
 
-// Moving with setBounds and the intended size, not setPosition: on Windows
-// setPosition lets the size drift when the window crosses displays with
-// different scaling.
+/* Moving with setBounds and the intended size, not setPosition: on Windows
+   setPosition lets the size drift when the window crosses displays with
+   different scaling. */
 export function moveWindow(x: number, y: number): void {
   const win = getLiveWindow();
   if (!win) return;
   win.setBounds(exactBounds(x, y, state.curHeight || win.getBounds().height), false);
 }
 
-// Called when a drag ends: keep the window on screen and flip the layout if
-// the slime was dropped too close to the top edge.
+/* Called when a drag ends: keep the window on screen and flip the layout if
+   the slime was dropped too close to the top edge. */
 export function saveWindowPosition(x: number, y: number): LayoutResult | null {
   moveWindow(x, y);
   return settleWindow();
 }
 
-// Resizing the chat: the window grows or shrinks around the slime, which
-// stays where it is. A value left out is unchanged, null goes back to the
-// default size.
+/* Resizing the chat: the window grows or shrinks around the slime, which
+   stays where it is. A value left out is unchanged, null goes back to the
+   default size. */
 export function getChatSizeInfo(next: LayoutResult | null = null): ChatSizeInfo {
   return {
     chatHeight: state.userChatHeight,
@@ -407,22 +407,22 @@ export function createWindow(): void {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.setIgnoreMouseEvents(true, { forward: true });
 
-  // Rendered Markdown can contain links: they must never replace the pet UI
-  // or open new Electron windows.
+  /* Rendered Markdown can contain links: they must never replace the pet UI
+     or open new Electron windows. */
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event, url) => {
     const current = state.mainWindow?.webContents.getURL();
     if (url !== current) event.preventDefault();
   });
 
-  // Only show once the first frame is painted, so no empty frame flashes up.
-  // Start hidden when it was left hidden: Mochi keeps working in the background.
+  /* Only show once the first frame is painted, so no empty frame flashes up.
+     Start hidden when it was left hidden: Mochi keeps working in the background. */
   win.once('ready-to-show', () => {
     if (state.petVisible) win.showInactive();
   });
 
-  // On Windows 11, focus transitions on a transparent frameless window can
-  // leave a stale DWM non-client strip at the top; repaint cleanly.
+  /* On Windows 11, focus transitions on a transparent frameless window can
+     leave a stale DWM non-client strip at the top; repaint cleanly. */
   win.on('blur', repaintTransparentWindow);
   win.on('focus', repaintTransparentWindow);
 
@@ -462,8 +462,8 @@ export function createWindow(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Background mode: Mochi can be hidden completely (jobs keep running) and
-// brought back from the tray, a hotkey, or a notification.
+/* Background mode: Mochi can be hidden completely (jobs keep running) and
+   brought back from the tray, a hotkey, or a notification. */
 // ---------------------------------------------------------------------------
 const loginOptions = (): Electron.Settings =>
   app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] };

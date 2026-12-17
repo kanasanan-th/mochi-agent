@@ -4,9 +4,10 @@ import { submitPromptText } from '../pages/chat';
 import { handleSlashKey, updateSlash } from './slash-menu';
 import { closePopups, popupOpen } from './popup-menu';
 import { setChatOpen } from '../pages/shell';
+import { showNotice } from './notice';
 
-// Multi-line input: Enter sends, Shift+Enter adds a line, the box grows with
-// its text up to about six lines. IME composition (e.g. Thai) is left alone.
+/* Multi-line input: Enter sends, Shift+Enter adds a line, the box grows with
+   its text up to about six lines. IME composition (e.g. Thai) is left alone. */
 export function autoGrowInput() {
   const box = els.chatInput;
   box.style.height = 'auto';
@@ -18,6 +19,10 @@ export function bindComposer(): void {
     if (state.isBusy) return;
     const text = els.chatInput.value.trim();
     if (!text) return;
+    if (!state.ready) {
+      showNotice('Mochi กำลังตรวจหา CLI อยู่ รอสักครู่แล้วส่งอีกครั้ง'); /* the draft stays in the box */
+      return;
+    }
     els.chatInput.value = '';
     await submitPromptText(text, { switchToChat: true });
   });

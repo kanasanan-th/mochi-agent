@@ -3,8 +3,8 @@ import DOMPurify from 'dompurify';
 
 marked.setOptions({ gfm: true, breaks: true });
 
-// Replies come from a model, so everything is sanitised before it reaches the
-// DOM. Images are dropped: they would fetch remote URLs from inside the app.
+/* Replies come from a model, so everything is sanitised before it reaches the
+   DOM. Images are dropped: they would fetch remote URLs from inside the app. */
 const PURIFY = {
   ALLOWED_TAGS: [
     'p',

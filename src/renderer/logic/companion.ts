@@ -1,8 +1,8 @@
 // Mochi's idle companion: decides when to speak up and what to say.
 //
-// This file is pure (no DOM, no Electron) so the rules can be tested. The app
-// gathers a context snapshot, asks pickInsight() for something worth saying,
-// shows it, and records that it did so cooldowns hold.
+/* This file is pure (no DOM, no Electron) so the rules can be tested. The app
+   gathers a context snapshot, asks pickInsight() for something worth saying,
+   shows it, and records that it did so cooldowns hold. */
 
 import type {
   ClipboardInfo,
@@ -19,8 +19,8 @@ import type {
 
 export const CATEGORIES: InsightCategory[] = ['work', 'health', 'quest', 'mood', 'tip', 'clipboard'];
 
-// How talkative Mochi is: the minimum gap between any two messages, and a
-// per-hour cap. "quiet" only speaks up for things that matter.
+/* How talkative Mochi is: the minimum gap between any two messages, and a
+   per-hour cap. "quiet" only speaks up for things that matter. */
 export const LEVELS: Record<CompanionLevel, LevelConfig> = {
   quiet: { gapMin: 30, perHour: 2, minPriority: 55 },
   normal: { gapMin: 12, perHour: 4, minPriority: 25 },

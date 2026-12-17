@@ -1,5 +1,5 @@
-// Read-only look at the project's git state, for Mochi's idle suggestions.
-// Only status and the last commit time are read; nothing is ever changed.
+/* Read-only look at the project's git state, for Mochi's idle suggestions.
+   Only status and the last commit time are read; nothing is ever changed. */
 import { execFile } from 'child_process';
 import type { GitInsights, GitStatusSummary } from '../types/git.types';
 

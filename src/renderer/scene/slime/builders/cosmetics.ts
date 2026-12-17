@@ -51,8 +51,8 @@ export function buildCosmetics(slimeRoot: THREE.Group, scene: THREE.Scene): Cosm
   const darkWisps: ShaderMesh[] = [];
   for (let i = 0; i < 12; i++) {
     const isCore = i % 2 === 0;
-    // Soft noise-eroded flame tongue (billboard quad + flame shader) instead
-    // of a hard-edged cone: dark obsidian core tongues and violet-lit edges.
+    /* Soft noise-eroded flame tongue (billboard quad + flame shader) instead
+       of a hard-edged cone: dark obsidian core tongues and violet-lit edges. */
     const wisp: ShaderMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(isCore ? 0.34 : 0.26, isCore ? 0.62 : 0.5),
       makeFlameMaterial(i * 1.37, isCore ? 0x1a102b : 0x5a2fe0, isCore ? 0x6a3fd0 : 0xc9b3ff, {

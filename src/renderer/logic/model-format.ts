@@ -1,6 +1,6 @@
-// Pure helpers for formatting model display names and reconciling provider/model
-// selections when CLIs are rescanned or switched. Kept DOM-free so they can be
-// unit tested with node:test.
+/* Pure helpers for formatting model display names and reconciling provider/model
+   selections when CLIs are rescanned or switched. Kept DOM-free so they can be
+   unit tested with node:test. */
 
 import type { ModelEntry, ProviderEntry, Selection } from '../types/model.types';
 
@@ -19,8 +19,8 @@ const SPECIAL_CASE = new Map<string, string>([
   ['r1', 'R1']
 ]);
 
-// Short numeric version segment: "0" or 1-2 digit number without leading zero
-// (avoids merging 4-digit years like "2024" or zero-padded months like "08").
+/* Short numeric version segment: "0" or 1-2 digit number without leading zero
+   (avoids merging 4-digit years like "2024" or zero-padded months like "08"). */
 const isVersionPart = (tok: string) => /^(?:0|[1-9]\d?)$/.test(tok);
 
 function formatSegment(seg: unknown): string {
@@ -29,9 +29,9 @@ function formatSegment(seg: unknown): string {
     .trim();
   if (!cleaned || cleaned.toLowerCase() === 'default') return 'Default';
 
-  // Split on delimiters, then split glued word+number tokens only when the word
-  // prefix has 2+ letters (e.g. "qwen2.5" -> "qwen", "2.5") so single-letter
-  // identifiers like "o3", "r1", "v2", "q4" stay intact.
+  /* Split on delimiters, then split glued word+number tokens only when the word
+     prefix has 2+ letters (e.g. "qwen2.5" -> "qwen", "2.5") so single-letter
+     identifiers like "o3", "r1", "v2", "q4" stay intact. */
   const rawTokens = cleaned.split(/[-_:\s]+/).filter(Boolean);
   const expanded: string[] = [];
   for (const tok of rawTokens) {
@@ -82,8 +82,8 @@ export function formatModelName(raw: unknown): string {
   return formatSegment(text);
 }
 
-// Formats a model entry from a provider list. Preserves already-human labels
-// (mixed case with no slug delimiters), otherwise formats dynamically.
+/* Formats a model entry from a provider list. Preserves already-human labels
+   (mixed case with no slug delimiters), otherwise formats dynamically. */
 export function formatModelLabel(provider: ProviderEntry | null | undefined, id: string): string {
   const m = provider?.models?.find((x) => x.id === id);
   const raw = m?.label || id;

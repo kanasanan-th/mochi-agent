@@ -1,13 +1,13 @@
-// Mochi's Playbook: the six-step way of building a feature (see WORKFLOW.md),
-// plus the three interactive blocks a reply can contain:
+/* Mochi's Playbook: the six-step way of building a feature (see WORKFLOW.md),
+   plus the three interactive blocks a reply can contain: */
 //
-//   ```mochi-ask     questions with choices, checkboxes or free text
-//   ```mochi-plan    a plan with decisions the user ticks, then Approve
-//   ```mochi-canvas  mock-up pages shown in a locked-down preview
+/*   ```mochi-ask     questions with choices, checkboxes or free text
+     ```mochi-plan    a plan with decisions the user ticks, then Approve
+     ```mochi-canvas  mock-up pages shown in a locked-down preview */
 //
-// Everything a model writes is untrusted, so each block is parsed as JSON and
-// checked against a strict schema (counts, lengths, allowed values) before it
-// is shown. This file is pure so the rules can be tested.
+/* Everything a model writes is untrusted, so each block is parsed as JSON and
+   checked against a strict schema (counts, lengths, allowed values) before it
+   is shown. This file is pure so the rules can be tested. */
 
 import type {
   AdvancedPlaybookState,

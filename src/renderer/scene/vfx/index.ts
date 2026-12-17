@@ -19,15 +19,15 @@ import type {
 } from './types';
 
 // ---------------------------------------------------------------------------
-// Battle VFX. Everything here is procedural (shaders + particles), billboarded
-// toward the camera, and owns its own lifetime: call update(dt) every frame.
+/* Battle VFX. Everything here is procedural (shaders + particles), billboarded
+   toward the camera, and owns its own lifetime: call update(dt) every frame. */
 //
-//   fireball      flaming projectile with an ember trail and an explosion
-//   slime_bullet  wobbling gel bullet that splats and drips
-//   black_hole    accretion disk that pulls debris in, then collapses
-//   lightning     jagged sky strike with branches and a screen flash
-//   ice_shards    volley of ice spears that shatter into frost
-//   impact        shared hit burst (flash, shock ring, sparks, smoke)
+/*   fireball      flaming projectile with an ember trail and an explosion
+     slime_bullet  wobbling gel bullet that splats and drips
+     black_hole    accretion disk that pulls debris in, then collapses
+     lightning     jagged sky strike with branches and a screen flash
+     ice_shards    volley of ice spears that shatter into frost
+     impact        shared hit burst (flash, shock ring, sparks, smoke) */
 // ---------------------------------------------------------------------------
 
 export type { BlackHoleOptions, HitOptions, ImpactOptions, VfxSkill } from './types';

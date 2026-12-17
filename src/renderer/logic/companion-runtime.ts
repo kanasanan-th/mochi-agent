@@ -1,6 +1,6 @@
-// Runs Mochi's idle companion: gathers what is going on, asks the rules in
-// companion.mjs what (if anything) to say, and tells the UI. Everything the
-// outside world provides arrives through `deps`, so it can be tested.
+/* Runs Mochi's idle companion: gathers what is going on, asks the rules in
+   companion.mjs what (if anything) to say, and tells the UI. Everything the
+   outside world provides arrives through `deps`, so it can be tested. */
 import {
   classifyClipboard,
   emptyMemory,

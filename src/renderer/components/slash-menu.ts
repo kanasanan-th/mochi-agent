@@ -13,8 +13,8 @@ import { closeAllDropdowns } from './dropdown';
 import { autoGrowInput } from './composer';
 import type { BuiltinCommand, SlashItem } from '../types/ui';
 
-// Slash commands: typing "/" at the start of the box lists Mochi's own
-// commands, the CLI's custom commands and skills.
+/* Slash commands: typing "/" at the start of the box lists Mochi's own
+   commands, the CLI's custom commands and skills. */
 export const BUILTIN_COMMANDS: BuiltinCommand[] = [
   { name: 'ask', description: 'Switch to Ask mode (read-only)', run: () => setMode('ask') },
   { name: 'edit', description: 'Switch to Edit mode', run: () => setMode('edit') },

@@ -1,9 +1,9 @@
-// Turns `git diff` output for one file into rows with old/new line numbers.
-// Pure, so it can be tested without a browser.
+/* Turns `git diff` output for one file into rows with old/new line numbers.
+   Pure, so it can be tested without a browser. */
 //
-// Row shapes:
-//   { type: 'hunk', text }
-//   { type: 'add' | 'del' | 'ctx', oldNo, newNo, text }   (missing number = '')
+/* Row shapes:
+     { type: 'hunk', text }
+     { type: 'add' | 'del' | 'ctx', oldNo, newNo, text }   (missing number = '') */
 
 import type { DiffRow, ParsedDiff } from '../types/diff.types';
 

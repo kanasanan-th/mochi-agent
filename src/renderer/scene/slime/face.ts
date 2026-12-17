@@ -49,8 +49,8 @@ export function drawFace(ctx: CanvasRenderingContext2D, p: FaceParams, t: number
     ctx.restore();
   };
 
-  // Always keep the EXACT same long, sleek Rimuru horizontal eye strokes!
-  // Emotions are expressed purely via eyebrows & subtle expression lines (NO mouth!).
+  /* Always keep the EXACT same long, sleek Rimuru horizontal eye strokes!
+     Emotions are expressed purely via eyebrows & subtle expression lines (NO mouth!). */
   let expression = p.state;
   if (p.state === 'idle') {
     if (p.sleeping) expression = 'sleep';

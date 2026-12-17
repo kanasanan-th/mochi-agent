@@ -100,8 +100,8 @@ export function renderSessions() {
     }
   }
 }
-// Opens a saved chat and brings back the project, CLI and model it used, so
-// the agent keeps working in the same folder the chat is about.
+/* Opens a saved chat and brings back the project, CLI and model it used, so
+   the agent keeps working in the same folder the chat is about. */
 export async function openSession(sessionId: number | null) {
   const res = await api.selectSession(sessionId);
   state.settings.active_session_id = res.sessionId;

@@ -10,17 +10,17 @@ import type { ChatSizeInfo, ChatSizePart } from '../../shared/types/slime-api';
 /* The chat's size and the limits the main process reports for it. */
 type PanelSize = Omit<ChatSizeInfo, 'windowHeight' | 'windowWidth' | 'flipped'>;
 
-// Near the top of the screen the main process flips the layout so the chat and
-// speech bubble open below the slime instead of off-screen above it.
+/* Near the top of the screen the main process flips the layout so the chat and
+   speech bubble open below the slime instead of off-screen above it. */
 export const appRoot = $('app');
 export function applyLayoutFlip(flipped: boolean | undefined) {
   appRoot.classList.toggle('flipped', Boolean(flipped));
 }
 // ---------------------------------------------------------------------------
-// Chat size: drag the top edge for height and the side edges for width, use
-// the arrow keys on a focused edge, or the header button. The window grows and
-// shrinks around the slime, which stays where it is. A chat taller than the
-// room above the slime simply covers the slime's area.
+/* Chat size: drag the top edge for height and the side edges for width, use
+   the arrow keys on a focused edge, or the header button. The window grows and
+   shrinks around the slime, which stays where it is. A chat taller than the
+   room above the slime simply covers the slime's area. */
 // ---------------------------------------------------------------------------
 export const grip = $('panel-grip');
 export const gripLeft = $('grip-left');
@@ -43,8 +43,8 @@ export const clampW = (w: number) => Math.min(Math.max(Math.round(w), size.minWi
 export const isExpanded = () =>
   (typeof size.chatHeight === 'number' && size.chatHeight >= size.maxHeight - 6) ||
   (typeof size.chatWidth === 'number' && size.chatWidth >= size.maxWidth - 6);
-// Height of the chat as CSS wants it: what the user chose, but never more than
-// the window holds. `--cover` is how far it reaches over the slime's area.
+/* Height of the chat as CSS wants it: what the user chose, but never more than
+   the window holds. `--cover` is how far it reaches over the slime's area. */
 export function applyPanelSize() {
   const panel = els.chatPanel;
   if (typeof size.chatHeight === 'number') {
@@ -87,8 +87,8 @@ export async function setChatSize(part: ChatSizePart, commit = true) {
   takeSize(res);
   return res;
 }
-// One drag for any edge. `axis` 'y' or 'x'; the top edge moves up to grow (down
-// when flipped), a left edge moves left to grow, a right edge moves right.
+/* One drag for any edge. `axis` 'y' or 'x'; the top edge moves up to grow (down
+   when flipped), a left edge moves left to grow, a right edge moves right. */
 export function makeResizable(el: HTMLElement, axis: 'x' | 'y', growSign: number) {
   let drag: { from: number; start: number; next: number; sign: number } | null = null;
   let frame = 0;

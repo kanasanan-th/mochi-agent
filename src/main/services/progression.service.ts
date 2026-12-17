@@ -1,5 +1,5 @@
-// Pure RPG & Progression engine for Mochi (Tensura-inspired).
-// Persisted inside the existing SQLite settings table under key "progression".
+/* Pure RPG & Progression engine for Mochi (Tensura-inspired).
+   Persisted inside the existing SQLite settings table under key "progression". */
 
 import * as achievements from './achievements.service';
 import {
@@ -286,8 +286,8 @@ function snapshotForUI(raw: unknown, now = Date.now()): ProgressUI {
   };
 }
 
-// Awards every achievement the state has earned (and the XP that goes with them,
-// which can itself reach new levels and so new achievements).
+/* Awards every achievement the state has earned (and the XP that goes with them,
+   which can itself reach new levels and so new achievements). */
 function settleAchievements(state: ProgressState, now = Date.now()): SettleResult {
   const out: SettleResult = { unlocked: [], xpGain: 0, leveledUp: false, evolved: false, rank: null };
   for (let pass = 0; pass < 6; pass++) {
@@ -435,9 +435,9 @@ function recordHerbGather(raw: unknown, now = Date.now()): HerbResult {
   };
 }
 
-// Things the app saw happen that are not a finished task: a monster beaten, a
-// skill cast, a treat eaten, a practice session, a suggestion followed.
-// Settles achievements once at the end. An empty list just settles (used at start-up).
+/* Things the app saw happen that are not a finished task: a monster beaten, a
+   skill cast, a treat eaten, a practice session, a suggestion followed.
+   Settles achievements once at the end. An empty list just settles (used at start-up). */
 function recordEvents(raw: unknown, events: unknown = [], now = Date.now()): EventsResult {
   const state = normalizeState(raw, now);
   const bump = (obj: CountMap, key: string, n: number): void => {

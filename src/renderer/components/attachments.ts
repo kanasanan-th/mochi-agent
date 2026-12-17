@@ -49,9 +49,9 @@ export function addFiles(list: AttachedFile[] | null | undefined) {
 export async function addFilesFromDialog() {
   addFiles(await api.pickFiles());
 }
-// Pictures as context: a screenshot of this screen (Mochi hides for a moment),
-// the clipboard, or an image pasted into the box. Nothing is sent until the
-// user sends the message, and the chip shows exactly what will go.
+/* Pictures as context: a screenshot of this screen (Mochi hides for a moment),
+   the clipboard, or an image pasted into the box. Nothing is sent until the
+   user sends the message, and the chip shows exactly what will go. */
 export function takeCapture(res: CaptureResult | null | undefined) {
   if (res?.files?.length) {
     addFiles(res.files);

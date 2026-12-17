@@ -16,8 +16,8 @@ import type { ChatMode } from '../../shared/types/slime-api';
 // ---------------------------------------------------------------------------
 // Composer: + menu, permission mode, files given to Mochi
 // ---------------------------------------------------------------------------
-// Ask = read-only, Edit = the agent may change files (and every change can be
-// reviewed and undone).
+/* Ask = read-only, Edit = the agent may change files (and every change can be
+   reviewed and undone). */
 export const modeBtn = els.btnMode;
 export function renderModeButton() {
   const ask = state.settings.mode === 'ask';

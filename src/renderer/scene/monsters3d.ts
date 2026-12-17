@@ -3,10 +3,10 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { MonsterSpec } from '../types/scene.types';
 
-// Battle models: Swee (the minion), a low-poly dragon (the boss) and a hand
-// painted forest (the arena). They are optimised .glb files embedded as data
-// URIs so they load identically from vite and file://, and imported on demand
-// so their base64 stays out of the first bundle. See models/CREDITS.md.
+/* Battle models: Swee (the minion), a low-poly dragon (the boss) and a hand
+   painted forest (the arena). They are optimised .glb files embedded as data
+   URIs so they load identically from vite and file://, and imported on demand
+   so their base64 stays out of the first bundle. See models/CREDITS.md. */
 const sweeGlb = () => import('../models/swee.glb?inline').then((m) => m.default);
 const dragonGlb = () => import('../models/dragon.glb?inline').then((m) => m.default);
 const forestGlb = () => import('../models/forest.glb?inline').then((m) => m.default);
@@ -20,8 +20,8 @@ const loadGlb = (getUrl: () => Promise<string>): Promise<GLTF> =>
 // Where a monster looks: toward the slime (left) and a little toward the camera.
 const FACE_ANGLE = -Math.PI / 2 + 0.5;
 
-// Scales `model` so its height is `height`, stands it on y = 0 and centres it
-// on x / z. Returns the box it ended up with.
+/* Scales `model` so its height is `height`, stands it on y = 0 and centres it
+   on x / z. Returns the box it ended up with. */
 function fitModel(model: THREE.Object3D, height: number): THREE.Box3 {
   model.updateMatrixWorld(true);
   let box = new THREE.Box3().setFromObject(model);
@@ -50,8 +50,8 @@ function collectMaterials(model: THREE.Object3D): THREE.MeshStandardMaterial[] {
 }
 
 // ---------------------------------------------------------------------------
-// Roster. `height` is the finished height in scene units (the slime is ~0.4),
-// so every monster towers over it by a similar, readable amount.
+/* Roster. `height` is the finished height in scene units (the slime is ~0.4),
+   so every monster towers over it by a similar, readable amount. */
 // ---------------------------------------------------------------------------
 const ghostGlb = () => import('../models/ghost.glb?inline').then((m) => m.default);
 const golemGlb = () => import('../models/golem.glb?inline').then((m) => m.default);
@@ -67,16 +67,16 @@ export const ROSTER: Record<string, MonsterSpec> = {
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
-// Which monster answers a prompt: heavy work (edit mode) meets the golem,
-// high effort meets a boss, anything else a light monster.
+/* Which monster answers a prompt: heavy work (edit mode) meets the golem,
+   high effort meets a boss, anything else a light monster. */
 export function pickMonster({ mode = 'ask', effort = 'medium' }: { mode?: string; effort?: string } = {}): string {
   if (effort === 'high') return pick(['dragon', 'bat']);
   if (mode === 'edit') return 'golem';
   return pick(['swee', 'ghost']);
 }
 
-// Builds a monster that fills in when its .glb arrives. userData: body (the
-// holder to squash), mixer (if it has a clip), materials (hit flashes).
+/* Builds a monster that fills in when its .glb arrives. userData: body (the
+   holder to squash), mixer (if it has a clip), materials (hit flashes). */
 export function buildMonster3D(id: string): THREE.Group {
   const spec = ROSTER[id];
   const g = new THREE.Group();
@@ -102,8 +102,8 @@ export function buildMonster3D(id: string): THREE.Group {
         }
         if (gltf.animations?.length) {
           mixer = new THREE.AnimationMixer(model);
-          // The clip heaves the whole body up and down (reads as hopping); keep the
-          // rotations (wings, jaw, tail) but drop any animated translation.
+          /* The clip heaves the whole body up and down (reads as hopping); keep the
+             rotations (wings, jaw, tail) but drop any animated translation. */
           const clip = gltf.animations[0];
           clip.tracks = clip.tracks.filter((tr) => !(tr.name.endsWith('.position') && tr.times.length > 2));
           mixer.clipAction(clip).play();
@@ -131,8 +131,8 @@ export function buildMonster3D(id: string): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// Forest arena: a painted diorama, shrunk to sit under the fighters.
-// Resolves to a group (or null if it cannot load).
+/* Forest arena: a painted diorama, shrunk to sit under the fighters.
+   Resolves to a group (or null if it cannot load). */
 // ---------------------------------------------------------------------------
 export function loadForest3D(width = 5.2): Promise<THREE.Group | null> {
   return loadGlb(forestGlb)

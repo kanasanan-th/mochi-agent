@@ -53,8 +53,8 @@ function readCodexModels(): ModelOption[] {
   }
 }
 
-// agy exposes the effort as a suffix of the model id (…-low|medium|high|xhigh).
-// Group them into one entry per family so Model and Effort stay independent.
+/* agy exposes the effort as a suffix of the model id (…-low|medium|high|xhigh).
+   Group them into one entry per family so Model and Effort stay independent. */
 export function groupAgyModels(stdout: string): ModelOption[] {
   const rows = stripAnsi(stdout)
     .split(/\r?\n/)

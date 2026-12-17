@@ -5,9 +5,9 @@ const canvas = byId('sandbox-canvas', HTMLCanvasElement);
 const slime = new SlimeScene(canvas);
 window.__slime = slime;
 
-// Debug helpers for reviewing VFX frame by frame (used from the browser console).
-// Time is fixed at 1/30 s per frame so frames are comparable at any real FPS.
-// Time control shared by the Battle Lab (speed / pause / step) and the frame reviewer.
+/* Debug helpers for reviewing VFX frame by frame (used from the browser console).
+   Time is fixed at 1/30 s per frame so frames are comparable at any real FPS.
+   Time control shared by the Battle Lab (speed / pause / step) and the frame reviewer. */
 const origDelta = slime.clock.getDelta.bind(slime.clock);
 const timeCtl = { speed: 1, fixed: false, step: 0 };
 slime.clock.getDelta = () => {

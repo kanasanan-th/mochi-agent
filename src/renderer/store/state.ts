@@ -29,6 +29,8 @@ export interface UiState {
   liveLogs: AgentLogEntry[];
   activeTab: UiTab;
   settings: AppSettings;
+  /* False until the first state (providers, settings) has been loaded: a message sent before would go to the demo provider. */
+  ready: boolean;
   isBusy: boolean;
   toastTimer: Timer | null;
   openDropdown: HTMLElement | null;
@@ -69,6 +71,7 @@ export const state: UiState = {
     scope_path: '',
     active_session_id: null
   },
+  ready: false,
   isBusy: false,
   toastTimer: null,
   openDropdown: null,

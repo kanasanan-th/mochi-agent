@@ -62,8 +62,8 @@ export async function askAI({
     time: Date.now()
   });
 
-  // Edit mode: snapshot the scope before the agent runs, so the files it
-  // changes can be listed, diffed and reverted afterwards.
+  /* Edit mode: snapshot the scope before the agent runs, so the files it
+     changes can be listed, diffed and reverted afterwards. */
   let before: string | null = null;
   const canEdit = mode === 'edit' && workspace.root && !['demo', 'ollama'].includes(provider);
   if (canEdit && workspace.root) {

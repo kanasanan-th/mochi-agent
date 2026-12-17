@@ -41,8 +41,8 @@ export function registerChangesIpc({ db }: IpcDeps): void {
     }
   });
 
-  // Reverts one file or all of them. A file edited again since the job is
-  // reported as a conflict and left alone unless `force` is set.
+  /* Reverts one file or all of them. A file edited again since the job is
+     reported as a conflict and left alone unless `force` is set. */
   ipcMain.handle('changes:revert', async (_event, payload: unknown) => {
     try {
       const { messageId, files, force = false } = asRecord(payload);

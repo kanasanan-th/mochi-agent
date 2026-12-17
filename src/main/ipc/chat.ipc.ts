@@ -76,8 +76,8 @@ export function registerChatIpc({ db }: IpcDeps): void {
     const memories = memoryOn ? db.listMemories(projectPath || null) : [];
 
     try {
-      // "/name args" becomes the command's or skill's text; the chat keeps
-      // what the user typed.
+      /* "/name args" becomes the command's or skill's text; the chat keeps
+         what the user typed. */
       const expanded = tools.expandSlash(cleanText, projectPath);
       if (expanded.used)
         emitLogToRenderer({
@@ -117,8 +117,8 @@ export function registerChatIpc({ db }: IpcDeps): void {
         effort,
         changes: aiRes.changes as MessageChanges | null | undefined
       });
-      // Only the user's own words may create memories: not when files or tools
-      // fed the model outside text, which could smuggle instructions in.
+      /* Only the user's own words may create memories: not when files or tools
+         fed the model outside text, which could smuggle instructions in. */
       let memoryAdded: string[] = [];
       if (memoryOn && !files.length && !expanded.used && !asNames(mcpOn).length) {
         const own: string[] = [];

@@ -1,11 +1,11 @@
-// Before/after snapshots of a project folder, so the app can list what an
-// agent changed, show the diff and put files back.
+/* Before/after snapshots of a project folder, so the app can list what an
+   agent changed, show the diff and put files back. */
 //
-// Snapshots live in a private git object store under the app's data folder,
-// one per project. The project itself is never touched: it does not need to
-// be a git repository, and its own .git (if any) is left alone. A snapshot is
-// a git tree written from a throw-away index, so it includes untracked files
-// and honours the project's .gitignore.
+/* Snapshots live in a private git object store under the app's data folder,
+   one per project. The project itself is never touched: it does not need to
+   be a git repository, and its own .git (if any) is left alone. A snapshot is
+   a git tree written from a throw-away index, so it includes untracked files
+   and honours the project's .gitignore. */
 import { execFile } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -145,8 +145,8 @@ async function snapshot(root: string, scope = ''): Promise<string> {
     });
     const large = await dropLargeFiles(gitDir, root, env);
     const tree = (await run(['write-tree'], { gitDir, workTree: root, env })).trim();
-    // Remember which files were too big to keep: they existed, but cannot be
-    // shown or restored, and must never be "reverted" by deleting them.
+    /* Remember which files were too big to keep: they existed, but cannot be
+       shown or restored, and must never be "reverted" by deleting them. */
     if (large.length) {
       fs.mkdirSync(path.join(gitDir, 'large'), { recursive: true });
       fs.writeFileSync(path.join(gitDir, 'large', `${tree}.json`), JSON.stringify(large));
@@ -241,8 +241,8 @@ async function currentBlobId(gitDir: string, root: string, file: string): Promis
   return (await run(['hash-object', '--no-filters', '--', full], { gitDir })).trim();
 }
 
-// Puts <file> back the way it was in <before>. Unless `force` is set, refuses
-// when the file has changed again since <after>, so later edits are not lost.
+/* Puts <file> back the way it was in <before>. Unless `force` is set, refuses
+   when the file has changed again since <after>, so later edits are not lost. */
 async function revertFile(
   root: string,
   before: string,
@@ -260,8 +260,8 @@ async function revertFile(
 
   const original = await blobId(gitDir, before, file);
   const [expected, current] = await Promise.all([blobId(gitDir, after, file), currentBlobId(gitDir, root, file)]);
-  // Already back to how it was (for example the user deleted an added file):
-  // nothing to do, and nothing to protect.
+  /* Already back to how it was (for example the user deleted an added file):
+     nothing to do, and nothing to protect. */
   if (current === original) return { reverted: true };
   if (!force && expected !== current) return { conflict: true };
 

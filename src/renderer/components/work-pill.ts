@@ -5,8 +5,8 @@ import { api } from '../libs/api';
 import { setChatOpen, switchTab } from '../pages/shell';
 
 // ---------------------------------------------------------------------------
-// Slime behaviours tied to the work: a small copy per running job, a status
-// pill while the chat is minimised, and feeding files by dropping them on it.
+/* Slime behaviours tied to the work: a small copy per running job, a status
+   pill while the chat is minimised, and feeding files by dropping them on it. */
 // ---------------------------------------------------------------------------
 export const wpText = $('wp-text');
 export const wpJobs = $('wp-jobs');

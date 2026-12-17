@@ -1,8 +1,8 @@
-// Achievement definitions for Mochi. Pure data + pure functions: progression.service.ts
-// owns the state and decides when to award them.
+/* Achievement definitions for Mochi. Pure data + pure functions: progression.service.ts
+   owns the state and decides when to award them. */
 //
-// Every achievement is "a number on the state reaching a target", which keeps
-// progress bars trivial and makes them easy to test.
+/* Every achievement is "a number on the state reaching a target", which keeps
+   progress bars trivial and makes them easy to test. */
 
 import type {
   AchievementCategory,

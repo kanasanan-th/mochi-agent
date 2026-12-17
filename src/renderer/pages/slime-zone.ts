@@ -72,8 +72,8 @@ export function bindZone(): void {
     }
   });
   api.onCursorUpdate(({ cursorX, cursorY, winX, winY }) => {
-    // The page gets no mouse events while a file is dragged in from another
-    // app, so the global cursor position decides whether it can be dropped here.
+    /* The page gets no mouse events while a file is dragged in from another
+       app, so the global cursor position decides whether it can be dropped here. */
     const lx = cursorX - winX;
     const ly = cursorY - winY;
     if (overSlimeBody(lx, ly)) setCapture(true);

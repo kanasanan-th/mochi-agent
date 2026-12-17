@@ -112,8 +112,8 @@ export function buildConversationPrompt(
 ${modeLine}`
     : `No project is selected. Do not read or modify any files on this computer; answer from general knowledge only.`;
 
-  // Earlier turns, with the files each one changed, so the agent can pick up
-  // where it left off.
+  /* Earlier turns, with the files each one changed, so the agent can pick up
+     where it left off. */
   let historyBlock = '(no earlier messages)';
   if (history.length) {
     const lines = history.slice(-12).map((m) => {
