@@ -10,6 +10,8 @@ metadata:
 
 # Test matrix
 
+**Project override:** if the project's AGENTS.md says not to write security tests (Mochi does: antivirus software flags attack-style tests as malware), skip the `[sec:*]` and `[llm:*]` categories entirely, run `verify` without `--security`/`--llm`, and cover those risks with defensive code and review instead. Everything else below still applies.
+
 Write tests from a matrix, not from memory: every unit gets the same six kinds of cases, and security cases are chosen by what the code actually does. The matrix and the coverage check run locally, so they cost no model tokens.
 
 ## Workflow

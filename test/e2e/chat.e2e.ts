@@ -46,7 +46,7 @@ test('[happy] the finished task is saved in the database and counted for progres
   assert.ok(snap.jobs.includes('claude:done'), `the job should have run on the fake claude, got ${snap.jobs}`);
 });
 
-test('[happy] [sec:LLM05] a Playbook ask block in a reply becomes a widget and the answer is sent back', async () => {
+test('[happy] a Playbook ask block in a reply becomes a widget and the answer is sent back', async () => {
   const { page } = mochi;
   await page.fill('#chat-input', 'ask-test please');
   await page.press('#chat-input', 'Enter');

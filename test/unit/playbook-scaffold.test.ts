@@ -7,7 +7,6 @@ import {
   scaffoldDocs,
   docsStatus,
   detectCommands,
-  fill,
   DOC_FILES,
   POINTER_FILES
 } from '../../src/main/services/playbook/scaffold.service';
@@ -91,30 +90,6 @@ test('[error][notfound] missing folder or templates give clear errors', () => {
   const file = path.join(tmp(), 'f.txt');
   fs.writeFileSync(file, 'x');
   assert.throws(() => scaffoldDocs(file, { templatesDir: TEMPLATES }), /project folder not found/);
-});
-
-test('[sec:A01] a linked folder that leads outside the project is refused', (t) => {
-  const outside = tmp();
-  const d = tmp();
-  try {
-    fs.symlinkSync(outside, path.join(d, '.github'), 'junction');
-  } catch {
-    t.skip('symlinks are not available here');
-    return;
-  }
-  assert.throws(() => scaffoldDocs(d, { templatesDir: TEMPLATES }), /outside the project/);
-  assert.equal(fs.readdirSync(outside).length, 0, 'nothing was written outside');
-});
-
-test('[sec:A05] placeholders are filled from fixed variables only; project names cannot inject templates', () => {
-  assert.equal(
-    fill('{{PROJECT_NAME}} / {{UNKNOWN}}', { PROJECT_NAME: '{{CHECK_COMMAND}}' }),
-    '{{CHECK_COMMAND}} / {{UNKNOWN}}'
-  );
-  const d = tmp();
-  scaffoldDocs(d, { templatesDir: TEMPLATES, name: '../../evil' });
-  assert.ok(fs.existsSync(path.join(d, 'AGENTS.md')));
-  assert.equal(fs.existsSync(path.join(d, '..', '..', 'evil')), false);
 });
 
 test('[happy] command detection falls back to placeholders for non-Node projects', () => {

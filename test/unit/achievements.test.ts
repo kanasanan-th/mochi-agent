@@ -85,7 +85,7 @@ test('[happy] monster, skill and food events fill the bestiary', () => {
     assert.ok(ids.includes(id), id);
 });
 
-test('[error] [edge] [sec:A08] unknown ids, bad events and huge counts are ignored or capped', () => {
+test('[error] [edge] unknown ids, bad events and huge counts are ignored or capped', () => {
   const s = prog.recordEvents(
     null,
     [
@@ -180,7 +180,7 @@ test('[edge] an old save that already qualifies is settled by an empty event lis
   for (const id of ['first_words', 'talk_25', 'talk_100', 'first_edit', 'edit_25']) assert.ok(ids.includes(id), id);
 });
 
-test('[error] [sec:A08] normalizeState repairs corrupt achievement data', () => {
+test('[error] normalizeState repairs corrupt achievement data', () => {
   const s = prog.normalizeState(
     {
       level: 2,

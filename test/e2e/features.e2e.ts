@@ -16,7 +16,7 @@ test.after(async () => {
   await mochi?.close();
 });
 
-test('[happy] [sec:A08] an image on the clipboard is saved as a real file in the main process (Electron 45 async API)', async () => {
+test('[happy] an image on the clipboard is saved as a real file in the main process (Electron 45 async API)', async () => {
   await mochi.app.evaluate(async ({ clipboard, ClipboardItem }, b64) => {
     const bytes = Buffer.from(b64, 'base64');
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })]);
@@ -37,7 +37,7 @@ test('[error] [notfound] with no image on the clipboard the capture says so inst
   assert.equal(res.files, undefined);
 });
 
-test('[llm:LLM02] the companion reads clipboard text only after the user opted in', async () => {
+test('[happy] the companion reads clipboard text only after the user opted in', async () => {
   const { page, app } = mochi;
   await app.evaluate(({ clipboard }) => clipboard.writeText('TypeError: x is undefined'));
   const before = await page.evaluate(() => window.slimeAPI.companionSnapshot());
@@ -56,7 +56,7 @@ test('[llm:LLM02] the companion reads clipboard text only after the user opted i
   assert.match(after.clipboardText, /TypeError/);
 });
 
-test('[happy] [sec:A01] Playbook scaffolds the project documents once and never overwrites them', async () => {
+test('[happy] Playbook scaffolds the project documents once and never overwrites them', async () => {
   const { page } = mochi;
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-e2e-proj-'));
   try {

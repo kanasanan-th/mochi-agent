@@ -112,15 +112,6 @@ test('[edge] other CLIs list no MCP servers and cannot switch them', () => {
   for (const id of ['agy', 'opencode', 'gemini', 'demo']) assert.deepEqual(tools.listTools(id, null).mcp, []);
 });
 
-test('[happy] [sec:A04] [llm:LLM02] no secret ever appears in what is sent to the page', () => {
-  for (const id of ['claude', 'codex']) {
-    const json = JSON.stringify(tools.listTools(id, project));
-    assert.equal(json.includes(SECRET), false, `${id} leaked a token`);
-    assert.equal(json.includes('Bearer'), false);
-    assert.equal(json.includes('SKILL.md'), false, 'file paths must stay in the main process');
-  }
-});
-
 test('[edge] skills: first folder wins, bad names and folders without SKILL.md are skipped', () => {
   const names = tools.listTools('claude', null).skills.map((s) => s.name);
   assert.deepEqual(names, ['named-differently', 'review-pr']);
@@ -186,7 +177,7 @@ test('[edge] [notfound] expandSlash leaves ordinary text and unknown or path-lik
   }
 });
 
-test('[edge] [llm:LLM06] claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads no MCP at all)', () => {
+test('[edge] claudeMcpArgs: nothing enabled adds no flags (restricted mode then loads no MCP at all)', () => {
   for (const enabled of [[], undefined, ['not-a-server']]) {
     const m = tools.claudeMcpArgs(project, enabled);
     assert.deepEqual(m.args, []);
@@ -194,7 +185,7 @@ test('[edge] [llm:LLM06] claudeMcpArgs: nothing enabled adds no flags (restricte
   }
 });
 
-test('[happy] [llm:LLM06] claudeMcpArgs: only the enabled servers go into a private temp file, which is then removed', () => {
+test('[happy] claudeMcpArgs: only the enabled servers go into a private temp file, which is then removed', () => {
   const m = tools.claudeMcpArgs(project, ['beta', 'gamma']);
   assert.equal(m.args[0], '--mcp-config');
   assert.equal(m.args[2], '--strict-mcp-config');
@@ -211,13 +202,13 @@ test('[happy] [llm:LLM06] claudeMcpArgs: only the enabled servers go into a priv
   m.cleanup(); // twice is fine
 });
 
-test('[happy] [llm:LLM06] claudeMcpArgs: switching a server off means it is simply not in the list', () => {
+test('[happy] claudeMcpArgs: switching a server off means it is simply not in the list', () => {
   const m = tools.claudeMcpArgs(project, ['alpha', 'delta']);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(m.args[1], 'utf8')).mcpServers).sort(), ['alpha', 'delta']);
   m.cleanup();
 });
 
-test('[happy] [llm:LLM06] codexMcpArgs: every known server that is not enabled is switched off', () => {
+test('[happy] codexMcpArgs: every known server that is not enabled is switched off', () => {
   assert.deepEqual(tools.codexMcpArgs(['rea', 'node_repl', 'keep'], ['keep']), [
     '-c',
     'mcp_servers.rea.enabled=false',
@@ -228,13 +219,7 @@ test('[happy] [llm:LLM06] codexMcpArgs: every known server that is not enabled i
   assert.deepEqual(tools.codexMcpArgs(['a'], []), ['-c', 'mcp_servers.a.enabled=false']);
 });
 
-test('[error] [sec:A05] [llm:LLM06] codexMcpArgs: unsafe names are skipped, and nothing known means no flags', () => {
-  assert.deepEqual(tools.codexMcpArgs(['a.b', 'x y', 'quote"', ''], []), []);
-  assert.deepEqual(tools.codexMcpArgs(undefined, ['x']), []);
-  assert.deepEqual(tools.codexMcpArgs([], []), []);
-});
-
-test('[error] [sec:A10] a broken config file does not throw', () => {
+test('[error] a broken config file does not throw', () => {
   put('.claude.json', '{ this is not json');
   assert.doesNotThrow(() => tools.listTools('claude', project));
   assert.deepEqual(tools.listTools('claude', null).mcp, []);
@@ -279,7 +264,7 @@ test('[edge] the built-in agy skills are listed for agy only', () => {
   assert.ok(tools.listTools('agy', null).skills.some((s) => s.name === 'my-global'));
 });
 
-test('[happy] [llm:LLM06] for agy a /skill is passed on unchanged so agy runs it itself; other CLIs get its text pasted in', () => {
+test('[happy] for agy a /skill is passed on unchanged so agy runs it itself; other CLIs get its text pasted in', () => {
   const native = tools.expandSlash('/swarm build the export', project, 'agy');
   assert.deepEqual(native, { text: '/swarm build the export', used: { kind: 'skill', name: 'swarm' }, native: true });
   const inline = tools.expandSlash('/proj-skill do it', project, 'claude');

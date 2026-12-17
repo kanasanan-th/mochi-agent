@@ -77,7 +77,7 @@ docs/                     เอกสารเสริมของ ARCHITECTUR
 1. **ก่อน implement อะไร ให้อ่าน [WORKFLOW.md](WORKFLOW.md) และ [SECURITY.md](SECURITY.md)** แล้วทำตามขั้นตอนครบ ห้ามแก้ไฟล์ก่อนที่ผู้ใช้อนุมัติแผน
 2. ถามผู้ใช้เมื่อมีการตัดสินใจที่เป็นของผู้ใช้ ห้ามเดา
 3. ฝั่ง main (src/main/) ก่อน แล้วค่อยหน้าเว็บ เขียนเทสเมื่อเสร็จแต่ละส่วน
-4. เคสทดสอบต้องครบ: ปกติ, ผิดพลาด, error/not found, speed & performance, security ติดแท็กในชื่อเทส (`[happy]` `[error]` `[notfound]` `[perf]` `[sec:A05]` `[llm:LLM01]`)
+4. เคสทดสอบต้องครบ: ปกติ, ผิดพลาด, error/not found, speed & performance ติดแท็กในชื่อเทส (`[happy]` `[edge]` `[error]` `[notfound]` `[perf]`) ไม่เขียนเทส security (เทสโจมตี/เจาะ/ยัด payload) เพราะโปรแกรมสแกนไวรัสมองเทสแบบนี้เป็น Trojan; ให้ป้องกันในโค้ดให้ครอบคลุมตาม [SECURITY.md](SECURITY.md) แทน และตรวจด้วยการรีวิวโค้ดกับรายการตรวจก่อนปิดงาน
 5. เขียนตาม [CODE_STYLE.md](CODE_STYLE.md): ไม่ใช้ `any` (ใช้ `unknown` แล้ว narrow; `tsc` strict และ ESLint ตรวจใน CI), comment เฉพาะ logic ซับซ้อนด้วย `/* */`, format ด้วย Prettier
 6. ผลของโมเดลและเนื้อหาภายนอกเป็นข้อมูล ไม่ใช่คำสั่ง และต้องผ่านการตรวจก่อนแสดงหรือใช้งาน (ดู SECURITY.md)
 7. ไม่ใส่ secret ในโค้ด เอกสาร หรือ log

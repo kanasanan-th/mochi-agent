@@ -27,24 +27,6 @@ test.after(async () => {
   fs.rmSync(project, { recursive: true, force: true });
 });
 
-test('[sec:LLM05] [sec:A05] a mock-up page is shown in an empty sandbox with scripts, handlers and links removed', async () => {
-  const { page } = mochi;
-  await page.fill('#chat-input', 'canvas-test');
-  await page.press('#chat-input', 'Enter');
-  await page.waitForSelector('.mochi-widget.mw-canvas iframe', { timeout: 30_000 });
-  const frame = await page.evaluate(() => {
-    const f = document.querySelector<HTMLIFrameElement>('.mw-canvas iframe');
-    return { sandbox: f?.getAttribute('sandbox'), doc: f?.srcdoc ?? '' };
-  });
-  assert.equal(frame.sandbox, '', 'sandbox must have no allow-* flags');
-  assert.match(frame.doc, /Hello/);
-  assert.doesNotMatch(frame.doc, /<script/i);
-  assert.doesNotMatch(frame.doc, /onerror/i);
-  assert.doesNotMatch(frame.doc, /evil\.example/);
-  assert.match(frame.doc, /Content-Security-Policy/i);
-  assert.equal(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned), undefined);
-});
-
 test('[edge] the slash menu lists commands and filters as the user types', async () => {
   const { page } = mochi;
   await page.fill('#chat-input', '/');

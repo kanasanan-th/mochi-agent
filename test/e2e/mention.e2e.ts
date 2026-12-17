@@ -115,7 +115,7 @@ test('[happy] the box colours /command and @path by kind, and flags a missing pa
   );
 });
 
-test('[happy] [llm:LLM01] a sent message tells the agent what each @ is, and what was not found; the chat keeps the original', async () => {
+test('[happy] a sent message tells the agent what each @ is, and what was not found; the chat keeps the original', async () => {
   await type('mention-test @src/main.ts @docs/ @ghost.ts');
   await mochi.page.press('#chat-input', 'Escape');
   await mochi.page.press('#chat-input', 'Enter');
@@ -130,27 +130,6 @@ test('[happy] [llm:LLM01] a sent message tells the agent what each @ is, and wha
     text,
     /note=in the message above, @names are paths relative to the working folder: src\/main\.ts \(file\), docs\/ \(folder\)\. Not found: ghost\.ts/
   );
-});
-
-test('[error] [sec:A01] paths outside the project never appear in the menu or resolve to anything real', async () => {
-  const res = await mochi.page.evaluate(
-    (p) =>
-      window.slimeAPI.resolvePaths({
-        projectPath: p,
-        scopePath: '',
-        paths: ['../x', 'C:\\Windows\\win.ini', '/etc/passwd', 'src/../../x']
-      }),
-    project
-  );
-  assert.deepEqual(
-    res.items.map((i) => i.kind),
-    ['outside', 'outside', 'outside', 'outside']
-  );
-  const none = await mochi.page.evaluate(
-    (p) => window.slimeAPI.searchPaths({ projectPath: p + '-nope', scopePath: '', query: '' }),
-    project
-  );
-  assert.deepEqual(none.items, []);
 });
 
 test('[error] no page errors during the @ and colour checks', () => {

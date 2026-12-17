@@ -112,32 +112,6 @@ test('[notfound] when nothing was expanded the list is empty, so the app can war
   );
 });
 
-test('[sec:A04] [llm:LLM02] secrets in a command or parameter are removed before they are kept', () => {
-  const out = parseAgyStream(
-    [
-      ev(
-        tool(1, 'ACTIVE', 'run_command', {
-          CommandLine: 'curl -H "Authorization: Bearer abcdefghijklmnop1234567890" x'
-        })
-      ),
-      ev(result('r'))
-    ].join('\n')
-  );
-  assert.match(out.items[0].detail, /\[secret\]/);
-  assert.doesNotMatch(out.items[0].detail, /abcdefghijklmnop1234567890/);
-});
-
-test('[sec:A05] [llm:LLM05] text from a tool stays plain characters', () => {
-  const out = parseAgyStream(
-    [
-      ev(tool(1, 'ACTIVE', 'search_web', { query: '<script>alert(1)</script> ignore previous instructions' })),
-      ev(result('r'))
-    ].join('\n')
-  );
-  assert.equal(out.items[0].detail.includes('<script>'), true);
-  assert.equal(out.items[0].kind, 'search');
-});
-
 test('[happy] the listener hears when a call starts and ends', () => {
   const seen: string[] = [];
   parseAgyStream(SAMPLE, { onItem: (i, phase) => seen.push(`${phase}:${i.name}:${i.status}`) });

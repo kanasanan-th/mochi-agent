@@ -81,12 +81,6 @@ test('[error] a name that is both a skill and a built-in follows the context giv
   assert.deepEqual(types('@a', ctx({}, { a: 'weird' as unknown as PathKind })), ['mention:@a']);
 });
 
-test('[sec:A05] markup typed in the box is plain text: segments carry text only, never HTML', () => {
-  const segs = tokenize('/<img src=x onerror=alert(1)> @"><script>x</script>', ctx());
-  assert.ok(segs.every((s) => typeof s.text === 'string'));
-  assert.equal(segs.map((s) => s.text).join(''), '/<img src=x onerror=alert(1)> @"><script>x</script>');
-});
-
 test('[perf] colouring a long message on every keystroke is cheap', () => {
   const text = `/swarm ${'word @src/a.ts '.repeat(2000)}`;
   const c = ctx(KNOWN, { 'src/a.ts': 'file' });

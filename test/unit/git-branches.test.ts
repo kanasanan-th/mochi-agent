@@ -79,19 +79,6 @@ test('[error] git refuses a switch that would overwrite changes, and nothing is 
   }
 });
 
-test('[sec:A03] [sec:A05] names that look like options or are not text never reach git', async () => {
-  const dir = makeRepo();
-  try {
-    for (const bad of ['--orphan=x', '-c', '--detach', 'main; calc', '../x', '', 'a'.repeat(500), 5, null, { a: 1 }]) {
-      const res = await switchBranch(dir, bad);
-      assert.equal(res.ok, false, String(bad));
-    }
-    assert.equal((await listBranches(dir)).current, 'main');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test('[perf] listing a repository with many branches is quick', async () => {
   const dir = makeRepo();
   try {

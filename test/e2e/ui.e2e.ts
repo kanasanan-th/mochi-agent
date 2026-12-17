@@ -171,7 +171,7 @@ test('[edge] toggling the chat quickly never leaves it stuck hidden or half-shru
   assert.ok(state.transform === 'none' || state.transform === 'matrix(1, 0, 0, 1, 0, 0)', state.transform);
 });
 
-test('[happy] [llm:LLM05] a reply that used tools has a folded Activity: tool calls, secrets removed, markup shown as text', async () => {
+test('[happy] a reply that used tools has a folded Activity: tool calls, secrets removed, markup shown as text', async () => {
   const { page } = mochi;
   await idle();
   await page.fill('#chat-input', 'tools-test');

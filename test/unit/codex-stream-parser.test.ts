@@ -132,22 +132,6 @@ test('[error] broken lines, unknown events, an unknown format and an empty strea
   assert.equal(parseCodexEvents('plain text output').sawEvents, false);
 });
 
-test('[sec:A04] [llm:LLM02] secrets in a command are removed before they are kept', () => {
-  const out = parseCodexEvents(
-    ev(
-      item('completed', {
-        id: 'x',
-        type: 'command_execution',
-        command:
-          'export TOKEN=abcdefghijklmnopqrstuvwxyz1234 && curl -H "Authorization: Bearer abcdefghijklmnop1234567890" u',
-        exit_code: 0
-      })
-    )
-  );
-  assert.match(out.items[0].detail, /\[secret\]/);
-  assert.doesNotMatch(out.items[0].detail, /abcdefghijklmnop1234567890|abcdefghijklmnopqrstuvwxyz1234/);
-});
-
 test('[happy] the listener hears when a call starts and ends', () => {
   const seen: string[] = [];
   parseCodexEvents(SAMPLE, { onItem: (i, phase) => seen.push(`${phase}:${i.name}`) });

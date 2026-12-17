@@ -39,7 +39,7 @@ test('[edge] data survives closing and reopening the file', async () => {
   assert.equal(again.getMessages(s.id)[0].content, 'hello');
 });
 
-test('[edge] [sec:A08] saving writes a temporary file and swaps it in; none is left behind', async () => {
+test('[edge] saving writes a temporary file and swaps it in; none is left behind', async () => {
   const { db, file } = await newDb();
   db.setSetting('a', 1);
   assert.equal(fs.existsSync(`${file}.tmp`), false);
@@ -75,7 +75,7 @@ test('[happy] changes are stored as JSON and come back as objects', async () => 
   assert.equal(db.getMessages(s.id)[1].changes, null);
 });
 
-test('[happy] [sec:A08] a reply keeps its activity; it is checked when stored and again when read back', async () => {
+test('[happy] a reply keeps its activity; it is checked when stored and again when read back', async () => {
   const { db, file } = await newDb();
   const s = db.createSession();
   const activity = {
@@ -127,7 +127,7 @@ test("[happy] updating a message's changes persists (undo marks files as reverte
   assert.equal(db.getMessage(m.id)?.changes?.files?.[0]?.reverted, true);
 });
 
-test('[error] [sec:A10] corrupt changes JSON reads as null instead of throwing', async () => {
+test('[error] corrupt changes JSON reads as null instead of throwing', async () => {
   const { db } = await newDb();
   const s = db.createSession();
   const m = db.addMessage({ session_id: s.id, role: 'assistant', content: 'x' });
@@ -230,7 +230,7 @@ test('[edge] an old database (no session_id, no changes column) is migrated and 
   assert.equal(db.getMessages(sessions[0].id).length, 2);
 });
 
-test('[edge] [llm:LLM04] [llm:LLM10] memories: scoped by project, de-duplicated, capped and deletable', async () => {
+test('[edge] memories: scoped by project, de-duplicated, capped and deletable', async () => {
   const { db, file } = await newDb();
   const added = db.addMemories(['Prefers Thai replies', 'prefers thai replies', '  ', 'ab'], null);
   assert.deepEqual(added, ['Prefers Thai replies']);

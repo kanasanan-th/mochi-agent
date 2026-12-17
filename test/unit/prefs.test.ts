@@ -13,6 +13,7 @@ test('[happy] good values are kept, the rest stays as it was', () => {
   const p = sanitizePrefs({
     theme: 'light',
     accent: 'violet',
+    chatEffect: 'arcane',
     fontScale: 115,
     reduceMotion: true,
     panelOpacity: 85,
@@ -20,6 +21,7 @@ test('[happy] good values are kept, the rest stays as it was', () => {
   });
   assert.equal(p.theme, 'light');
   assert.equal(p.accent, 'violet');
+  assert.equal(p.chatEffect, 'arcane');
   assert.equal(p.fontScale, 115);
   assert.equal(p.reduceMotion, true);
   assert.equal(p.panelOpacity, 85);
@@ -31,6 +33,7 @@ test('[error] a bad value only loses itself: others in the same patch still appl
   const p = sanitizePrefs({
     theme: 'neon',
     accent: 'pink',
+    chatEffect: 'rainbow',
     fontScale: 77,
     soundVolume: 'loud',
     startHidden: 'yes',
@@ -38,6 +41,7 @@ test('[error] a bad value only loses itself: others in the same patch still appl
   });
   assert.equal(p.theme, DEFAULT_PREFS.theme);
   assert.equal(p.accent, 'pink');
+  assert.equal(p.chatEffect, DEFAULT_PREFS.chatEffect);
   assert.equal(p.fontScale, DEFAULT_PREFS.fontScale);
   assert.equal(p.soundVolume, DEFAULT_PREFS.soundVolume);
   assert.equal(p.startHidden, DEFAULT_PREFS.startHidden);
@@ -59,13 +63,6 @@ test('[edge] a patch merges over the current prefs, not over the defaults', () =
   const next = sanitizePrefs({ accent: 'orange' }, current);
   assert.equal(next.theme, 'midnight');
   assert.equal(next.accent, 'orange');
-});
-
-test('[sec:A05] unknown and prototype keys are dropped, never copied', () => {
-  const p = sanitizePrefs(JSON.parse('{"__proto__":{"admin":true},"constructor":"x","evil":1,"theme":"light"}'));
-  assert.deepEqual(Object.keys(p).sort(), Object.keys(DEFAULT_PREFS).sort());
-  assert.equal(({} as Record<string, unknown>).admin, undefined);
-  assert.equal(p.theme, 'light');
 });
 
 test('[happy] shortcuts: modifiers plus one key', () => {

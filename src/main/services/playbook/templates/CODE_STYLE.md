@@ -77,7 +77,7 @@ function applyMemberDiscount(order: Order, tier: Tier): Money { ... }
 
 ## 6. ทดสอบ
 
-- เทสอยู่ใกล้หรือสะท้อนโครงของโค้ด ตั้งชื่อ `*.test.*` ติดแท็กหมวดในชื่อเทส (`[happy]`, `[error]`, `[notfound]`, `[perf]`, `[sec:A05]`)
+- เทสอยู่ใกล้หรือสะท้อนโครงของโค้ด ตั้งชื่อ `*.test.*` ติดแท็กหมวดในชื่อเทส (`[happy]`, `[error]`, `[notfound]`, `[perf]`)
 - เทสต้องเป็น deterministic ไม่พึ่งเครือข่ายจริง ใช้ fake/stub และโฟลเดอร์ชั่วคราวที่ลบหลังเทส
 - เคสที่ต้องมีดู [WORKFLOW.md](WORKFLOW.md) ขั้นที่ 5
 

@@ -62,7 +62,7 @@ npm run check         # lint + format:check + typecheck + test + test:matrix
 ## เทส
 ```bash
 npm test             # unit test (node:test + tsx) ไม่ใช้ CLI จริง ไม่เสียโควต้า
-npm run test:matrix  # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก ([happy] [edge] [error] [notfound] [perf] [sec:..] [llm:..])
+npm run test:matrix  # ตรวจว่าเทสครอบคลุมทุกหมวดตามแท็ก ([happy] [edge] [error] [notfound] [perf])
 npm run test:e2e     # build แล้วเปิดแอป Electron จริงด้วย Playwright (ข้อมูลชั่วคราว + CLI ปลอม ไม่เสียโควต้า ราว 5 นาที)
 ```
 ครอบ: `snapshots` (list/diff/undo, ไฟล์ใหญ่, conflict, path ออกนอกโปรเจกต์), `tools` (MCP/skills/commands, ไม่หลุด secret), `database` (migration, changes, นับไฟล์), `cli-runner` (parse JSON ของโมเดล, prompt, ไฟล์แนบ, npm shim, โมเดลของ agy), `layout` (ตำแหน่งหน้าต่างและการสลับด้าน) และตัว parse diff

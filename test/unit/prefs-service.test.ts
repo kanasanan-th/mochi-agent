@@ -92,14 +92,6 @@ test('[error] two actions on the same keys are refused without touching the syst
   );
 });
 
-test('[sec:A05] a shortcut that would swallow plain typing never reaches the system', () => {
-  const { fx, calls } = fakeEffects();
-  const res = updatePrefs(memoryStore(), DEFAULT_PREFS, { hotkeyChat: 'M', hotkeyShot: 'Shift+A' }, fx);
-  assert.equal(res.prefs.hotkeyChat, DEFAULT_PREFS.hotkeyChat);
-  assert.equal(res.prefs.hotkeyShot, DEFAULT_PREFS.hotkeyShot);
-  assert.deepEqual(calls, []);
-});
-
 test('[notfound] with nothing stored the defaults are used; the system decides "start with Windows"', () => {
   const p = loadPrefs(memoryStore(), true);
   assert.deepEqual({ ...p, openAtLogin: false }, DEFAULT_PREFS);

@@ -41,7 +41,7 @@ test('[edge] classifyClipboard recognises stack traces and ignores prose', () =>
   assert.equal(classifyClipboard(undefined).kind, null);
 });
 
-test('[edge] [llm:LLM02] classifyClipboard returns a stable hash and trims the snippet', () => {
+test('[edge] classifyClipboard returns a stable hash and trims the snippet', () => {
   const text = `Error: boom\n${'x'.repeat(5000)}`;
   const a = classifyClipboard(text);
   assert.equal(a.kind, 'error');
@@ -115,7 +115,7 @@ test('[happy] welcome back reports finished jobs', () => {
   assert.equal(c.actions[0]?.value, 'jobs');
 });
 
-test('[edge] [llm:LLM10] cooldowns, gaps and the hourly cap are respected', () => {
+test('[edge] cooldowns, gaps and the hourly cap are respected', () => {
   const ctx = base({ git: git({ changed: 9 }) });
   const first = pickInsight(ctx, emptyMemory());
   assert.ok(first);
@@ -147,7 +147,7 @@ test('[edge] quiet mode only speaks for important things', () => {
   assert.equal(pickInsight(base({ activeMin: 90 }), emptyMemory(), { level: 'quiet' })?.id, 'break');
 });
 
-test('[happy] [llm:LLM02] [sec:A01] clipboard suggestions need the opt-in', () => {
+test('[happy] clipboard suggestions need the opt-in', () => {
   const ctx = base({ clipboard: { kind: 'error', snippet: 'TypeError: x', hash: 'abc' } });
   assert.notEqual(pickInsight(ctx, emptyMemory(), { clipboard: false })?.id, 'clip-error');
   const on = pickInsight(ctx, emptyMemory(), { clipboard: true });

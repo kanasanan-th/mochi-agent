@@ -87,7 +87,7 @@ test('[edge] [error] binary or empty diffs have no text', () => {
   assert.deepEqual(parseDiff(undefined), { rows: [], hasText: false });
 });
 
-test('[edge] [sec:A05] lines that merely look like diff markers inside text are not headers', () => {
+test('[edge] lines that merely look like diff markers inside text are not headers', () => {
   const { rows } = parseDiff('@@ -1,2 +1,2 @@\n context\n+++ not a header, an added line starting with ++\n');
   assert.equal(rows[2].type, 'add');
   assert.equal(rows[2].text, '++ not a header, an added line starting with ++');

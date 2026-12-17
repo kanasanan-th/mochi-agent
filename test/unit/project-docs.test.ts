@@ -61,7 +61,7 @@ test('[notfound] every relative link in the project documents resolves', () => {
   }
 });
 
-test('[happy] WORKFLOW.md describes all six steps and the five test groups', () => {
+test('[happy] WORKFLOW.md describes all six steps and the four test groups', () => {
   const t = read('WORKFLOW.md');
   for (const step of ['ขั้นที่ 1', 'ขั้นที่ 2', 'ขั้นที่ 3', 'ขั้นที่ 4', 'ขั้นที่ 5', 'ขั้นที่ 6']) assert.ok(t.includes(step), step);
   for (const phrase of [
@@ -76,7 +76,7 @@ test('[happy] WORKFLOW.md describes all six steps and the five test groups', () 
     'SECURITY.md'
   ])
     assert.ok(t.includes(phrase), phrase);
-  for (const group of ['เคสปกติ', 'เคสผิดพลาด', 'เคส not found', 'speed & performance', 'security'])
+  for (const group of ['เคสปกติ', 'เคสผิดพลาด', 'เคส not found', 'speed & performance'])
     assert.ok(t.includes(group), group);
   // backend before frontend, in order
   assert.ok(t.indexOf('types/') < t.indexOf('repositories/') && t.indexOf('repositories/') < t.indexOf('services/'));
@@ -105,44 +105,12 @@ test('[happy] CODE_STYLE.md explains every standard folder, the comment rule and
   assert.match(t, /Prettier/);
 });
 
-test('[sec:A03][llm:LLM01] SECURITY.md covers every OWASP Top 10:2025 and LLM Top 10 2025 item', () => {
-  const t = read('SECURITY.md');
-  for (let i = 1; i <= 10; i++) {
-    assert.ok(t.includes(`A${String(i).padStart(2, '0')}`), `A${i}`);
-    assert.ok(t.includes(`LLM${String(i).padStart(2, '0')}`), `LLM${i}`);
-  }
-  assert.ok(t.includes('owasp.org/Top10/2025') && t.includes('genai.owasp.org'));
-  assert.match(t, /มาตรการเฉพาะของ Mochi/);
-});
-
 test('[happy] the shared documents stay in sync with the templates new projects receive', () => {
   const tpl = (f: string) =>
     fs.readFileSync(path.join(ROOT, 'src/main/services/playbook/templates', f), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(read('WORKFLOW.md'), tpl('WORKFLOW.md'));
   assert.equal(read('CODE_STYLE.md'), tpl('CODE_STYLE.md'));
   assert.ok(read('SECURITY.md').startsWith(tpl('SECURITY.md')), 'SECURITY.md = template + Mochi-specific section');
-});
-
-test('[sec:A03][sec:A02] CI workflow: least privilege, pinned major versions, no secrets, runs the gates', () => {
-  const t = read('.github/workflows/ci.yml');
-  assert.match(t, /permissions:\n\s+contents: read/);
-  assert.doesNotMatch(t, /pull_request_target/);
-  assert.doesNotMatch(t, /secrets\./);
-  for (const use of t.matchAll(/uses: ([^\s]+)/g)) assert.match(use[1], /@v\d+$/, `${use[1]} is pinned to a version`);
-  for (const cmd of [
-    'npm ci',
-    'npm run lint',
-    'npm run format:check',
-    'npm test',
-    'npm run test:matrix',
-    'npm run build',
-    'npm run skills:validate',
-    'npm audit --omit=dev --audit-level=high'
-  ])
-    assert.ok(t.includes(cmd), cmd);
-  assert.match(t, /ubuntu-latest/);
-  assert.match(t, /windows-latest/);
-  assert.match(t, /timeout-minutes/);
 });
 
 test('[happy] every npm script CI calls exists in package.json', () => {

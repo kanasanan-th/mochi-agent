@@ -80,7 +80,7 @@ test('[happy] Herb gathering respects cooldown and increments herb counter', () 
   assert.equal(h3.state.counters.herbs, 2);
 });
 
-test('[error] [sec:A08] Cosmetic toggles only allow unlocked cosmetics and normalizeState recovers corrupt data', () => {
+test('[error] Cosmetic toggles only allow unlocked cosmetics and normalizeState recovers corrupt data', () => {
   const bad = prog.normalizeState({ level: -5, xp: 'NaN', daily: 'broken' });
   assert.equal(bad.level, 1);
   assert.equal(bad.xp, 0);

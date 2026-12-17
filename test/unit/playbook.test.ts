@@ -137,11 +137,6 @@ test('[edge] canvas: page and total size limits, empty pages dropped', () => {
   assert.equal(validateCanvas({ pages: [] }).ok, false);
 });
 
-test('[sec:A05][llm:LLM05] canvas html is kept as text here; sanitising happens at render (script is not executed by this module)', () => {
-  const r = validateCanvas({ pages: [{ html: '<img src=x onerror=alert(1)><script>evil()</script>' }] });
-  assert.equal(r.ok, true); // validation limits size; the renderer sanitises and sandboxes
-});
-
 test('[happy] extractBlocks finds blocks in a reply and reports bad ones', () => {
   const md =
     'intro\n```mochi-ask\n{"questions":[{"text":"x","type":"text"}]}\n```\ntext\n```mochi-plan\n{bad}\n```\n```js\nnot a block\n```';

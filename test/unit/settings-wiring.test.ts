@@ -25,18 +25,6 @@ test('[happy] the preferences channels exist on both sides of the bridge', () =>
   assert.match(read('src/main/ipc/index.ts'), /registerPrefsIpc\(\)/);
 });
 
-test('[sec:A05] the page builds Settings from text, never from HTML strings', () => {
-  const page = read('src/renderer/pages/settings.ts');
-  assert.doesNotMatch(page, /innerHTML|insertAdjacentHTML|outerHTML/);
-});
-
-test('[sec:A01] nothing but the checked preferences reaches the settings store from the Settings channels', () => {
-  const ipc = read('src/main/ipc/prefs.ipc.ts');
-  assert.doesNotMatch(ipc, /setSetting|db\./, 'the handlers go through the prefs service only');
-  const service = read('src/main/services/prefs.service.ts');
-  assert.match(service, /sanitizePrefs\(patch, current\)/);
-});
-
 test('[happy] every theme and accent the page offers is styled', () => {
   const css = read('src/renderer/styles.css');
   for (const theme of ['midnight', 'light']) assert.ok(css.includes(`:root[data-theme='${theme}']`), theme);

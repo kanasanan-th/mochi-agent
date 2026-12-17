@@ -108,7 +108,7 @@ test('[happy] long continuous activity leads to a break reminder; stillness rese
   );
 });
 
-test('[happy] [llm:LLM02] clipboard text is ignored unless the user opted in', async () => {
+test('[happy] clipboard text is ignored unless the user opted in', async () => {
   const text = 'TypeError: x is not a function\n    at run (a.js:1:2)';
   const off = make({ snapshot: { clipboardText: text } });
   assert.notEqual((await off.c.tick())?.id, 'clip-error');
@@ -138,7 +138,7 @@ test('[happy] preview shows the best message regardless of cooldowns', async () 
   assert.equal(ctl.shown.length, 2);
 });
 
-test('[error] [sec:A10] a failing snapshot does not break the tick', async () => {
+test('[error] a failing snapshot does not break the tick', async () => {
   const c = createCompanion({
     now: () => T0,
     getState: () => ({ jobs: [] }),

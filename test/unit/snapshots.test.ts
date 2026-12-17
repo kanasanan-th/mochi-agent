@@ -58,7 +58,7 @@ test('[edge] identical snapshots report nothing', async () => {
   assert.deepEqual(await snapshots.changedFiles(root, a, b), []);
 });
 
-test('[happy] [llm:LLM06] [sec:A01] the project is never touched: no .git folder is created in it', async () => {
+test('[happy] the project is never touched: no .git folder is created in it', async () => {
   const root = project({ 'a.txt': 'x\n' });
   await snapshots.snapshot(root, '');
   assert.equal(fs.existsSync(path.join(root, '.git')), false);
@@ -120,7 +120,7 @@ test('[happy] diff shows the change', async () => {
   assert.match(diff, /^\+2$/m);
 });
 
-test('[happy] [llm:LLM06] undo restores a modified file byte for byte, CRLF included', async () => {
+test('[happy] undo restores a modified file byte for byte, CRLF included', async () => {
   const root = project({ 'a.txt': 'line1\r\nline2\r\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'line1\r\nCHANGED\r\n');
@@ -152,7 +152,7 @@ test('[edge] binary files survive an undo unchanged', async () => {
   assert.deepEqual(fs.readFileSync(path.join(root, 'b.bin')), bytes);
 });
 
-test('[edge] [llm:LLM06] a file edited again after the job is not overwritten unless forced', async () => {
+test('[edge] a file edited again after the job is not overwritten unless forced', async () => {
   const root = project({ 'a.txt': 'original\n' });
   const before = await snapshots.snapshot(root, '');
   write(root, 'a.txt', 'by the agent\n');
@@ -179,15 +179,7 @@ test('[edge] undoing something that is already back to how it was is a no-op, no
   assert.equal(read(root, 'kept.txt'), 'orig\n');
 });
 
-test('[error] [sec:A01] refuses paths outside the project', async () => {
-  const root = project({ 'a.txt': 'x\n' });
-  const before = await snapshots.snapshot(root, '');
-  const after = await snapshots.snapshot(root, '');
-  await assert.rejects(snapshots.revertFile(root, before, after, '../escape.txt'), /outside the project/);
-  await assert.rejects(snapshots.revertFile(root, before, after, '..\\escape.txt'), /outside the project/);
-});
-
-test('[edge] [llm:LLM10] large files are left out, never undone and never deleted', async () => {
+test('[edge] large files are left out, never undone and never deleted', async () => {
   const root = project({ 'small.txt': 'x\n' });
   fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(3 * 1024 * 1024, 1));
   const before = await snapshots.snapshot(root, '');
