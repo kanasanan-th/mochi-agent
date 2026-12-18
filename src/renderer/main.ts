@@ -12,10 +12,11 @@ import { slime } from './store/slime';
 import { bindCard } from './components/profile-card';
 import { bindProgression, applyProgression, flushEvents } from './pages/progression';
 import { bindDropdown } from './components/dropdown';
-import { initSettings } from './pages/settings';
+import { initSettings, syncPrivacyIndicator } from './pages/settings';
 import { bindBranchMenu, refreshBranches } from './components/branch-menu';
 import { bindUsageCard } from './components/usage-card';
 import {
+  applyDetectedProviders,
   renderEffortDropdown,
   renderModelDropdown,
   renderProjectDropdown,
@@ -30,8 +31,12 @@ import { bindAttachments } from './components/attachments';
 import { bindBubble } from './components/bubble';
 import { bindToast } from './components/toast';
 import { bindPlaybook, renderPlaybookUi } from './pages/playbook';
+import { bindProductivity, initProductivity } from './pages/productivity';
 import { bindCompanion, startCompanion } from './pages/companion';
 import { bindSpotlight } from './components/spotlight';
+import { initChatFx } from './components/chat-fx';
+import { bindNavDrawer, syncNavDrawer } from './components/nav-drawer';
+import { bindRightInspector, refreshInspector } from './components/right-inspector';
 import { bindThrough } from './components/click-through';
 import { bindZone } from './pages/slime-zone';
 import { bindShell, renderSoundIcon, setChatOpen, setVisualStatus } from './pages/shell';
@@ -57,8 +62,12 @@ bindAttachments();
 bindBubble();
 bindToast();
 bindPlaybook();
+bindProductivity();
 bindCompanion();
 bindSpotlight();
+initChatFx();
+bindNavDrawer();
+bindRightInspector();
 bindThrough();
 bindZone();
 bindShell();
@@ -92,6 +101,8 @@ async function init(): Promise<void> {
   renderMessages(data.messages || []);
   renderJobs();
   renderSessions();
+  syncNavDrawer();
+  refreshInspector();
   setChatOpen(state.settings.chat_open, false);
   setVisualStatus('idle');
   state.ready = true;
@@ -100,8 +111,15 @@ async function init(): Promise<void> {
   refreshChatLimits();
   state.playbooks = normalizePlaybookMap(state.settings.playbook);
   renderPlaybookUi();
+  void initProductivity();
   startCompanion();
+  syncPrivacyIndicator();
   flushEvents(); // settles achievements an older save already qualifies for
+
+  api.onProvidersUpdated((providers) => {
+    if (!state.ready) return;
+    applyDetectedProviders(providers);
+  });
 
   setTimeout(() => {
     slime.triggerBounce(0.24, 1.8);

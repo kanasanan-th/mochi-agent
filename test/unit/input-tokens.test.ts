@@ -56,10 +56,12 @@ test('[edge] a word still being typed is neither right nor wrong; a finished unk
   assert.deepEqual(types('/swarm', c), ['slash-skill:/swarm'], 'a known name is right even with nothing after it');
 });
 
-test('[edge] only a slash at the very start is a command; a path, a mid-sentence slash and an e-mail are plain text', () => {
+test('[edge] known inline /commands are coloured; unknown inline slashes, paths, URLs and e-mails stay plain text', () => {
   const c = ctx(KNOWN);
-  assert.deepEqual(types('do /swarm now', c), []);
+  assert.deepEqual(types('do /swarm now', c), ['slash-skill:/swarm']);
+  assert.deepEqual(types('do /unknown now', c), []);
   assert.deepEqual(types('/usr/bin/env', c), []);
+  assert.deepEqual(types('https://example.com/swarm', c), []);
   assert.deepEqual(types('write to me@host.com', c), []);
   assert.equal(hasColour(tokenize('just words', c)), false);
   assert.equal(hasColour(tokenize('just @words', c)), true);

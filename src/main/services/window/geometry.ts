@@ -122,6 +122,12 @@ export function setLayoutFlipped(flipped: boolean): void {
 export function settleWindow(): LayoutResult | null {
   const win = state.mainWindow;
   if (!win || win.isDestroyed()) return null;
+  if (state.fullscreen) {
+    const area = currentWorkArea();
+    win.setBounds(exactBounds(area.x, area.y, area.height, area.width), false);
+    repaintTransparentWindow();
+    return { x: area.x, y: area.y, width: area.width, height: area.height, flipped: state.layoutFlipped };
+  }
   const b = win.getBounds();
   const next = resolveLayout(b.x, b.y, state.layoutFlipped, state.curHeight || b.height, false, state.curWidth);
   setLayoutFlipped(next.flipped);
@@ -140,6 +146,8 @@ export function settleWindow(): LayoutResult | null {
 export function resetWindowPosition(): { x: number; y: number } | null {
   const win = state.mainWindow;
   if (!win || win.isDestroyed()) return null;
+  state.fullscreen = false;
+  state.preFullscreenBounds = null;
   const pos = getDefaultPosition();
   setLayoutFlipped(false);
   const height = windowHeight();
@@ -203,13 +211,64 @@ export function getChatSizeInfo(next: LayoutResult | null = null): ChatSizeInfo 
     minWidth: MIN_WINDOW_WIDTH - CHAT_SIDE,
     maxWidth: maxChatWidth(),
     defaultHeight: windowHeight(currentWorkArea()) - CHAT_EXTRA,
-    defaultWidth: WINDOW_WIDTH - CHAT_SIDE
+    defaultWidth: WINDOW_WIDTH - CHAT_SIDE,
+    fullscreen: state.fullscreen
   };
+}
+
+/* Maximizes the chat window to the current display's workArea (keeping the taskbar
+   visible) and restores the previous floating position and size when turned off. */
+export function setChatFullscreen(enabled: boolean): ChatSizeInfo | null {
+  const win = getLiveWindow();
+  if (!win) return null;
+
+  if (enabled) {
+    if (!state.fullscreen) {
+      const b = win.getBounds();
+      state.preFullscreenBounds = {
+        x: b.x,
+        y: b.y,
+        width: state.curWidth || b.width,
+        height: state.curHeight || b.height,
+        flipped: state.layoutFlipped
+      };
+      state.fullscreen = true;
+    }
+    const area = currentWorkArea();
+    win.setBounds(exactBounds(area.x, area.y, area.height, area.width), false);
+    repaintTransparentWindow();
+    return getChatSizeInfo({
+      x: area.x,
+      y: area.y,
+      width: area.width,
+      height: area.height,
+      flipped: state.layoutFlipped
+    });
+  }
+
+  if (!state.fullscreen) return getChatSizeInfo();
+  state.fullscreen = false;
+  const prev = state.preFullscreenBounds;
+  state.preFullscreenBounds = null;
+  const b = prev ?? {
+    ...win.getBounds(),
+    width: state.curWidth,
+    height: state.curHeight || windowHeight(),
+    flipped: state.layoutFlipped
+  };
+  const next = resolveLayout(b.x, b.y, b.flipped, b.height, false, b.width);
+  setLayoutFlipped(next.flipped);
+  state.curHeight = next.height;
+  state.curWidth = next.width;
+  win.setBounds(exactBounds(next.x, next.y, next.height, next.width), false);
+  repaintTransparentWindow();
+  return getChatSizeInfo(next);
 }
 
 export function setChatSize({ chatHeight, chatWidth, commit = false }: ChatSizeRequest): ChatSizeInfo | null {
   const win = getLiveWindow();
   if (!win) return null;
+  if (state.fullscreen) setChatFullscreen(false);
   const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
   if (chatHeight !== undefined) state.userChatHeight = num(chatHeight);
   if (chatWidth !== undefined) state.userChatWidth = num(chatWidth);

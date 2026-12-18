@@ -21,7 +21,10 @@ const init = (expanded: { name: string; type: string }[] = []) => ({
 const step = (o: Record<string, unknown>) => ({ event: 'step_update', step_update: { conversation_id: 'c', ...o } });
 const tool = (i: number, state: string, name: string, parameters: unknown, extra: Record<string, unknown> = {}) =>
   step({ step_index: i, state, step_type: 'tool', tool_name: name, tool_info: { name, parameters }, ...extra });
-const result = (response: string, status = 'SUCCESS') => ({ event: 'result', result: { status, response } });
+const result = (response: string, status = 'SUCCESS', extra: Record<string, unknown> = {}) => ({
+  event: 'result',
+  result: { status, response, ...extra }
+});
 
 /* Shaped like what `agy --output-format stream-json` printed in a real run. */
 const SAMPLE = [
@@ -121,6 +124,90 @@ test('[happy] the listener hears when a call starts and ends', () => {
     'start:view_file:pending',
     'end:view_file:ok'
   ]);
+});
+
+test('[happy] result usage and duration_seconds are parsed into ActivityUsage and ms', () => {
+  const out = parseAgyStream(
+    ev(
+      result('ok', 'SUCCESS', {
+        duration_seconds: 4.084,
+        usage: {
+          input_tokens: 16165,
+          output_tokens: 333,
+          cache_read_tokens: 200,
+          cache_write_tokens: 50
+        }
+      })
+    )
+  );
+  assert.equal(out.ms, 4084);
+  assert.deepEqual(out.usage, {
+    contextTokens: 16415,
+    inputTokens: 16165,
+    outputTokens: 333,
+    cacheReadTokens: 200,
+    cacheWriteTokens: 50,
+    contextWindow: null,
+    costUsd: null
+  });
+});
+
+test('[error] tool steps ending with state ERROR are marked error, and denied_actions are recorded', () => {
+  const seen: string[] = [];
+  const stream = [
+    ev(tool(2, 'ACTIVE', 'run_command', { CommandLine: 'rg foo .' })),
+    ev(
+      tool(
+        2,
+        'ERROR',
+        'run_command',
+        { CommandLine: 'rg foo .' },
+        {
+          duration_seconds: 0.37,
+          tool_info: {
+            name: 'run_command',
+            parameters: { CommandLine: 'rg foo .' },
+            error: { type: 'TOOL_ERROR', message: 'permission denied' }
+          }
+        }
+      )
+    ),
+    ev(
+      result('', 'SUCCESS', {
+        duration_seconds: 4.1,
+        denied_actions: [
+          { action: 'command', display_name: 'Bash' },
+          { action: 'command', display_name: 'Bash' },
+          { action: 'write', display_name: 'write' }
+        ]
+      })
+    )
+  ].join('\n');
+  const out = parseAgyStream(stream, { onItem: (i, phase) => seen.push(`${phase}:${i.name}:${i.status}`) });
+  assert.deepEqual(seen, ['start:run_command:pending', 'end:run_command:error']);
+  assert.equal(out.items[0].status, 'error');
+  assert.equal(out.items[0].ms, 370);
+  assert.deepEqual(out.deniedActions, ['Bash (command)', 'write']);
+});
+
+test('[edge] invalid or negative usage and duration values are safely ignored', () => {
+  const out = parseAgyStream(
+    ev(
+      result('ok', 'SUCCESS', {
+        duration_seconds: -5,
+        usage: { input_tokens: -10, output_tokens: 'bad', cache_read_tokens: null }
+      })
+    )
+  );
+  assert.equal(out.ms, null);
+  assert.equal(out.usage, null);
+});
+
+test('[notfound] missing usage and denied_actions return null and empty list', () => {
+  const out = parseAgyStream(ev(result('plain')));
+  assert.equal(out.usage, null);
+  assert.equal(out.ms, null);
+  assert.deepEqual(out.deniedActions, []);
 });
 
 test('[perf] 5,000 events parse in well under a second', () => {

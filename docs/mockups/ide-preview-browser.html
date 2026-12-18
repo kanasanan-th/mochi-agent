@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mochi — VS Code-style File Viewer &amp; Built-in Browser Mock-up</title>
+    <style>
+      :root {
+        --bg: #15171c;
+        --surface: #1b1e25;
+        --surface-2: #22262f;
+        --surface-3: #282d37;
+        --code-bg: #0f1115;
+        --text: #e6e9ef;
+        --text-2: #c4cad4;
+        --text-strong: #ffffff;
+        --muted: #9aa3b2;
+        --faint: #7a8393;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --ok: #5fc68a;
+        --edit: #f0b95a;
+        --edit-bg: rgba(240, 185, 90, 0.14);
+        --danger: #c95b4f;
+        --danger-soft: rgba(201, 91, 79, 0.14);
+        --danger-text: #f3a59c;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-soft: rgba(255, 255, 255, 0.06);
+        --tint-1: rgba(255, 255, 255, 0.04);
+        --tint-2: rgba(255, 255, 255, 0.08);
+        --radius: 12px;
+        --font: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+        --font-mono: 'Cascadia Code', 'Consolas', monospace;
+      }
+      body.wireframe {
+        --bg: #f6f6f6;
+        --surface: #ffffff;
+        --surface-2: #efefef;
+        --surface-3: #e3e3e3;
+        --code-bg: #f9f9f9;
+        --text: #111111;
+        --text-2: #333333;
+        --text-strong: #000000;
+        --muted: #555555;
+        --faint: #666666;
+        --accent: #222222;
+        --accent-ink: #ffffff;
+        --ok: #333333;
+        --edit: #333333;
+        --edit-bg: #e8e8e8;
+        --danger: #222222;
+        --danger-soft: #e5e5e5;
+        --danger-text: #111111;
+        --line: #b5b5b5;
+        --line-soft: #cccccc;
+        --tint-1: #f0f0f0;
+        --tint-2: #e2e2e2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 18px;
+        background: #0d0f13;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      body.wireframe {
+        background: #eaeaea;
+      }
+      .toolbar {
+        max-width: 1120px;
+        margin: 0 auto 14px;
+        padding: 10px 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toolbar h1 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text-strong);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .btn {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: var(--surface-3);
+      }
+      .btn.active,
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+
+      /* Split Workspace (Chat Left + Resizable IDE/Browser Right + Rail) */
+      .workspace {
+        max-width: 1120px;
+        margin: 0 auto;
+        height: 580px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 340px 1fr 42px;
+      }
+      @media (max-width: 820px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          height: auto;
+        }
+      }
+
+      /* Left Chat Pane */
+      .chat-pane {
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        padding: 14px;
+        gap: 12px;
+        background: var(--bg);
+      }
+      .bubble {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .chat-link {
+        color: var(--accent);
+        text-decoration: underline;
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        text-align: left;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* Right IDE / Browser Pane */
+      .right-pane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--surface);
+        position: relative;
+      }
+      .resize-bar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 5px;
+        cursor: col-resize;
+        background: transparent;
+      }
+      .resize-bar:hover {
+        background: var(--accent);
+        opacity: 0.45;
+      }
+
+      /* VS Code-style Tab Strip */
+      .tab-strip {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 8px 0;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+      }
+      .ed-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 8px 8px 0 0;
+        border: 1px solid transparent;
+        border-bottom: none;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ed-tab.active {
+        background: var(--surface);
+        color: var(--text-strong);
+        border-color: var(--line);
+        font-weight: 600;
+      }
+      .ed-tab .x {
+        opacity: 0.6;
+        font-size: 11px;
+      }
+
+      /* Breadcrumb / Toolbar */
+      .subbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 12px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 12px;
+      }
+      .crumb {
+        color: var(--text-2);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+      }
+
+      /* Code Editor Viewer */
+      .code-view {
+        flex: 1;
+        overflow: auto;
+        background: var(--code-bg);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.55;
+        padding: 8px 0;
+      }
+      .code-line {
+        display: grid;
+        grid-template-columns: 44px 1fr;
+        padding: 0 12px 0 0;
+      }
+      .code-line.hl {
+        background: var(--edit-bg);
+        border-left: 2px solid var(--edit);
+      }
+      .ln {
+        text-align: right;
+        padding-right: 12px;
+        color: var(--faint);
+        user-select: none;
+      }
+      .lc {
+        white-space: pre;
+        color: var(--text);
+        user-select: text;
+      }
+
+      /* Simple Browser View */
+      .urlbar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .url-input {
+        flex: 1;
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 9px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .web-frame {
+        flex: 1;
+        background: var(--bg);
+        padding: 20px;
+        overflow: auto;
+      }
+      .web-card {
+        max-width: 440px;
+        margin: 18px auto;
+        padding: 18px;
+        border-radius: var(--radius);
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+
+      /* Right Icon Rail */
+      .rail {
+        background: var(--bg);
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 8px 0;
+        gap: 6px;
+      }
+      .rail-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .rail-btn.active {
+        background: var(--surface-2);
+        color: var(--accent);
+        border-color: var(--line);
+      }
+
+      /* States */
+      .state-wrap {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .state-box {
+        max-width: 360px;
+        text-align: center;
+        padding: 20px;
+        border: 1px dashed var(--line);
+        border-radius: var(--radius);
+        background: var(--surface-2);
+      }
+      .state-box.error {
+        border-color: var(--danger);
+        background: var(--danger-soft);
+        color: var(--danger-text);
+      }
+      .skel {
+        height: 12px;
+        border-radius: 6px;
+        background: var(--surface-3);
+        margin-bottom: 8px;
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>Mochi — VS Code-style File Viewer &amp; Built-in Browser Mock-up</h1>
+      <div class="controls">
+        <button class="btn" id="btn-wire" type="button">Wireframe (Low-fi)</button>
+        <button class="btn active" data-state="normal" type="button">Normal</button>
+        <button class="btn" data-state="empty" type="button">Empty</button>
+        <button class="btn" data-state="loading" type="button">Loading</button>
+        <button class="btn" data-state="error" type="button">Error</button>
+        <button class="btn" data-state="notfound" type="button">Not Found / Blocked</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- Chat Left -->
+      <section class="chat-pane" aria-label="Chat">
+        <div class="muted">คลิกลิงก์ด้านล่างเพื่อลองเปิดในฝั่งขวา:</div>
+        <div class="bubble">
+          <strong>Mochi</strong>
+          <div>อัปเดตไฟล์และทดสอบหน้าเว็บให้แล้วครับ:</div>
+          <div>• แก้ไข <button class="chat-link" data-open="sass" type="button">config/sass.json#L3-L5</button></div>
+          <div>• ไฟล์เก่าที่ควรลบ: <button class="chat-link" data-open="gulp" type="button">gulpfile.js</button></div>
+          <div>
+            • ดูหน้าเว็บในแอป:
+            <button class="chat-link" data-open="web" type="button">http://localhost:3000/preview</button>
+          </div>
+        </div>
+        <div class="muted">
+          • ลากขอบซ้ายของฝั่งขวาเพื่อขยายได้สูงสุด 80% ของหน้าต่าง<br />
+          • ไฟล์อ่านเฉพาะในโฟลเดอร์โปรเจกต์ (OWASP A01)<br />
+          • Browser ใช้ Electron &lt;webview&gt; แยก sandbox partition
+        </div>
+      </section>
+
+      <!-- Right Pane: IDE File Viewer & Built-in Browser -->
+      <section class="right-pane" aria-label="IDE Preview and Browser">
+        <div class="resize-bar" title="Drag to resize"></div>
+
+        <!-- NORMAL -->
+        <div id="st-normal" style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+          <div class="tab-strip" role="tablist">
+            <button class="ed-tab active" data-tab="sass" type="button">📄 sass.json <span class="x">×</span></button>
+            <button class="ed-tab" data-tab="gulp" type="button">📄 gulpfile.js <span class="x">×</span></button>
+            <button class="ed-tab" data-tab="web" type="button">🌐 localhost:3000 <span class="x">×</span></button>
+          </div>
+
+          <!-- File Tab: sass.json -->
+          <div data-panel="sass" style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+            <div class="subbar">
+              <span class="crumb">config › sass.json · JSON · 6 lines</span>
+              <div style="display: flex; gap: 6px">
+                <button class="btn" type="button">Copy</button>
+                <button class="btn" type="button">Open External ↗</button>
+              </div>
+            </div>
+            <div class="code-view">
+              <div class="code-line"><span class="ln">1</span><span class="lc">{</span></div>
+              <div class="code-line">
+                <span class="ln">2</span
+                ><span class="lc">
+                  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft-sass-plugin.schema.json",</span
+                >
+              </div>
+              <div class="code-line hl">
+                <span class="ln">3</span
+                ><span class="lc"> "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/sass.json",</span>
+              </div>
+              <div class="code-line hl"><span class="ln">4</span><span class="lc"> "sourceFolder": "src",</span></div>
+              <div class="code-line hl">
+                <span class="ln">5</span><span class="lc"> "generatedTsFolder": "temp/sass-ts"</span>
+              </div>
+              <div class="code-line"><span class="ln">6</span><span class="lc">}</span></div>
+            </div>
+          </div>
+
+          <!-- File Tab: gulpfile.js -->
+          <div data-panel="gulp" class="hidden" style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+            <div class="subbar">
+              <span class="crumb">gulpfile.js · JavaScript · 4 lines</span>
+              <div style="display: flex; gap: 6px">
+                <button class="btn" type="button">Copy</button>
+                <button class="btn" type="button">Open External ↗</button>
+              </div>
+            </div>
+            <div class="code-view">
+              <div class="code-line"><span class="ln">1</span><span class="lc">'use strict';</span></div>
+              <div class="code-line">
+                <span class="ln">2</span><span class="lc">const build = require('@microsoft/sp-build-web');</span>
+              </div>
+              <div class="code-line">
+                <span class="ln">3</span><span class="lc">build.initialize(require('gulp'));</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Browser Tab -->
+          <div data-panel="web" class="hidden" style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+            <div class="urlbar">
+              <button class="btn" type="button" title="Back">←</button>
+              <button class="btn" type="button" title="Forward">→</button>
+              <button class="btn" type="button" title="Reload">↻</button>
+              <input class="url-input" type="url" value="http://localhost:3000/preview" aria-label="Browser URL" />
+              <button class="btn primary" type="button">Go</button>
+              <button class="btn" type="button" title="Open in system browser">↗</button>
+            </div>
+            <div class="web-frame">
+              <div class="web-card">
+                <strong>Live Webview Preview (Sandboxed)</strong>
+                <p class="muted">
+                  หน้าเว็บจะรันใน Electron &lt;webview&gt; แยก partition (ไม่มี nodeIntegration, อนุญาตเฉพาะ http/https)
+                  ทำให้ทดสอบ localhost dev server หรือเปิดเอกสารเว็บข้างๆ แชทได้เหมือน Simple Browser ใน VS Code
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EMPTY -->
+        <div id="st-empty" class="state-wrap hidden">
+          <div class="state-box">
+            <strong>No file or page open</strong>
+            <p class="muted">Click any file link or URL in chat to inspect it right here, or open a URL in Browser.</p>
+          </div>
+        </div>
+
+        <!-- LOADING -->
+        <div id="st-loading" class="state-wrap hidden">
+          <div style="width: 80%">
+            <div class="skel" style="width: 45%"></div>
+            <div class="skel" style="width: 100%"></div>
+            <div class="skel" style="width: 90%"></div>
+            <div class="skel" style="width: 75%"></div>
+          </div>
+        </div>
+
+        <!-- ERROR -->
+        <div id="st-error" class="state-wrap hidden">
+          <div class="state-box error">
+            <strong>Could not load file or web page</strong>
+            <p>Binary file or unreachable host. You can still open it externally.</p>
+            <button class="btn" type="button">Open External ↗</button>
+          </div>
+        </div>
+
+        <!-- NOT FOUND / BLOCKED -->
+        <div id="st-notfound" class="state-wrap hidden">
+          <div class="state-box">
+            <strong>File not found or outside project scope</strong>
+            <p class="muted">Only files inside the active project folder can be previewed here (OWASP A01).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Icon Rail -->
+      <nav class="rail" aria-label="Inspector tabs">
+        <button class="rail-btn" type="button" title="Context">◫</button>
+        <button class="rail-btn" type="button" title="Process & Stream">&gt;_</button>
+        <button class="rail-btn" type="button" title="Snapshot Diff">±</button>
+        <button class="rail-btn" type="button" title="Tools & Skills">⚙</button>
+        <button class="rail-btn active" data-rail="sass" type="button" title="File Viewer (IDE)">📄</button>
+        <button class="rail-btn" data-rail="web" type="button" title="Built-in Browser">🌐</button>
+      </nav>
+    </div>
+
+    <script>
+      function showTab(name) {
+        document.querySelectorAll('[data-tab]').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+        document
+          .querySelectorAll('[data-panel]')
+          .forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== name));
+        document.querySelectorAll('[data-rail]').forEach((r) => {
+          r.classList.toggle(
+            'active',
+            (name === 'web' && r.dataset.rail === 'web') || (name !== 'web' && r.dataset.rail === 'sass')
+          );
+        });
+      }
+      document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+      document
+        .querySelectorAll('[data-open]')
+        .forEach((b) => b.addEventListener('click', () => showTab(b.dataset.open)));
+      document
+        .querySelectorAll('[data-rail]')
+        .forEach((b) => b.addEventListener('click', () => showTab(b.dataset.rail)));
+
+      const states = ['normal', 'empty', 'loading', 'error', 'notfound'];
+      document.querySelectorAll('[data-state]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-state]').forEach((x) => x.classList.toggle('active', x === b));
+          states.forEach((s) => document.getElementById('st-' + s).classList.toggle('hidden', s !== b.dataset.state));
+        });
+      });
+      document.getElementById('btn-wire').addEventListener('click', (e) => {
+        document.body.classList.toggle('wireframe');
+        e.target.classList.toggle('active');
+        e.target.textContent = document.body.classList.contains('wireframe')
+          ? 'High-fi (Tokens)'
+          : 'Wireframe (Low-fi)';
+      });
+    </script>
+  </body>
+</html>

@@ -16,7 +16,8 @@ const TRAILING = /[.,;:!?)\]}"'`>]+$/;
 
 export function findMentions(text: string): Mention[] {
   const out: Mention[] = [];
-  const re = /(^|[\s([{"'`])@([^\s@]+)/g;
+  /* Allow @ at start, after whitespace/brackets/quotes, or directly after Thai text (while still ignoring ASCII emails). */
+  const re = /(^|[\s([{"'`\u0E00-\u0E7F])@([^\s@]+)/g;
   for (let m = re.exec(text); m && out.length < MENTION_LIMIT; m = re.exec(text)) {
     const start = m.index + m[1].length;
     let p = m[2];
@@ -32,7 +33,7 @@ export function findMentions(text: string): Mention[] {
 /* The "@query" being typed at the caret, for the menu: "@" then characters up to the caret, no space between. */
 export function mentionAtCaret(text: string, caret: number): { start: number; query: string } | null {
   const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
-  const m = /(^|[\s([{"'`])@([^\s@]*)$/.exec(upto);
+  const m = /(^|[\s([{"'`\u0E00-\u0E7F])@([^\s@]*)$/.exec(upto);
   if (!m) return null;
   return { start: m.index + m[1].length, query: m[2] };
 }
@@ -48,4 +49,24 @@ export function leadingSlash(text: string): SlashToken | null {
   const m = /^(\s*)\/([\w.:-]+)(?=\s|$)/.exec(text);
   if (!m) return null;
   return { start: m[1].length, end: m[1].length + 1 + m[2].length, name: m[2] };
+}
+
+/* All "/name" tokens anywhere in a sentence (at start, after space/bracket/quote, or after Thai text).
+   Paths like "/usr/bin/env" and URLs like "https://a.com/x" are excluded. */
+export function findSlashTokens(text: string): SlashToken[] {
+  const out: SlashToken[] = [];
+  const re = /(^|[\s([{"'`\u0E00-\u0E7F])\/([\w.:-]+)(?=[\s.,;:!?)\]}"'`]|$)/g;
+  for (let m = re.exec(text); m && out.length < MENTION_LIMIT; m = re.exec(text)) {
+    const start = m.index + m[1].length;
+    out.push({ start, end: start + 1 + m[2].length, name: m[2] });
+  }
+  return out;
+}
+
+/* The "/query" being typed at the caret, anywhere in the message, for the slash command menu. */
+export function slashAtCaret(text: string, caret: number): { start: number; query: string } | null {
+  const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
+  const m = /(^|[\s([{"'`\u0E00-\u0E7F])\/([^\s/]*)$/.exec(upto);
+  if (!m) return null;
+  return { start: m.index + m[1].length, query: m[2] };
 }

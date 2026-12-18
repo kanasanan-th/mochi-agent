@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mochi Plugin Studio — Interactive Mock-up</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #15171c;
+        --surface: #1f232b;
+        --surface-2: #1d2027;
+        --surface-3: #2a2f3a;
+        --raised: #2e3440;
+        --code-bg: #0f1115;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-soft: rgba(255, 255, 255, 0.06);
+        --text: #e6e9ef;
+        --text-2: #cfd5df;
+        --muted: #9aa3b2;
+        --faint: #7a8393;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --edit: #f0b95a;
+        --edit-bg: rgba(232, 168, 56, 0.14);
+        --ok: #5fc68a;
+        --ok-bg: rgba(95, 198, 138, 0.14);
+        --del: #f0857a;
+        --danger-soft: rgba(240, 133, 122, 0.14);
+        --syn-skill: #c9a6f5;
+        --syn-command: #e8b77a;
+        --syn-file: #7fd6a2;
+        --chip-bg: #1d3f66;
+        --radius: 12px;
+        --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+        --font-mono: 'Cascadia Mono', 'Consolas', monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font);
+        background: radial-gradient(circle at 18% 12%, #1d2738, var(--bg) 52%);
+        color: var(--text);
+        min-height: 100vh;
+        padding: 24px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+      }
+
+      .frame {
+        width: min(1040px, 100%);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, var(--accent), var(--syn-skill));
+        color: var(--accent-ink);
+        font-weight: 800;
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+      }
+
+      .title-wrap h1 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .title-wrap p {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .scope-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--surface-3);
+        border: 1px solid var(--line);
+        font-size: 11.5px;
+        color: var(--text-2);
+        font-family: var(--font-mono);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 10px 18px 0;
+        background: var(--surface-2);
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+      }
+
+      .tab {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        padding: 9px 14px;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .tab:hover {
+        color: var(--text);
+      }
+
+      .tab.active {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+
+      .badge {
+        font-size: 10.5px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--surface-3);
+        color: var(--text-2);
+      }
+
+      .tab.active .badge {
+        background: var(--chip-bg);
+        color: var(--accent);
+      }
+
+      .content {
+        padding: 18px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .pane {
+        display: none;
+      }
+
+      .pane.active {
+        display: grid;
+        gap: 16px;
+      }
+
+      .split {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 16px;
+      }
+
+      @media (max-width: 820px) {
+        .split {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .card-hd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .card-hd h2 {
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--surface-3);
+        color: var(--text);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 11px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .btn:hover {
+        background: var(--raised);
+      }
+
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+
+      .btn.primary:hover {
+        filter: brightness(1.08);
+      }
+
+      .btn.ghost {
+        background: transparent;
+      }
+
+      .btn.danger {
+        color: var(--del);
+        border-color: rgba(240, 133, 122, 0.35);
+        background: var(--danger-soft);
+      }
+
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .item {
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+      }
+
+      .item:hover,
+      .item.selected {
+        border-color: rgba(124, 196, 242, 0.45);
+        background: rgba(124, 196, 242, 0.06);
+      }
+
+      .item-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+
+      .item-title {
+        font-size: 12.5px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .item-desc {
+        font-size: 11.5px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .pill {
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-family: var(--font-mono);
+      }
+
+      .pill.skill {
+        background: rgba(201, 166, 245, 0.16);
+        color: var(--syn-skill);
+      }
+
+      .pill.mcp {
+        background: rgba(124, 196, 242, 0.16);
+        color: var(--accent);
+      }
+
+      .pill.rule {
+        background: var(--edit-bg);
+        color: var(--edit);
+      }
+
+      .pill.ok {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+
+      .pill.warn {
+        background: var(--danger-soft);
+        color: var(--del);
+      }
+
+      .sw {
+        width: 34px;
+        height: 20px;
+        border-radius: 999px;
+        background: var(--surface-3);
+        border: 1px solid var(--line);
+        position: relative;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .sw::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--muted);
+        transition:
+          transform 0.15s ease,
+          background 0.15s ease;
+      }
+
+      .sw.on {
+        background: rgba(95, 198, 138, 0.25);
+        border-color: rgba(95, 198, 138, 0.5);
+      }
+
+      .sw.on::after {
+        transform: translateX(14px);
+        background: var(--ok);
+      }
+
+      .form {
+        display: grid;
+        gap: 10px;
+      }
+
+      .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 11.5px;
+        color: var(--text-2);
+      }
+
+      input,
+      select,
+      textarea {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font: inherit;
+        font-size: 12.5px;
+      }
+
+      textarea.mono,
+      input.mono {
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+      }
+
+      .alert {
+        padding: 9px 11px;
+        border-radius: 9px;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .alert.ok {
+        background: var(--ok-bg);
+        border: 1px solid rgba(95, 198, 138, 0.3);
+        color: var(--ok);
+      }
+
+      .alert.warn {
+        background: var(--danger-soft);
+        border: 1px solid rgba(240, 133, 122, 0.35);
+        color: var(--del);
+      }
+
+      .code-preview {
+        background: var(--code-bg);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text-2);
+        white-space: pre-wrap;
+        max-height: 180px;
+        overflow: auto;
+      }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        background: var(--raised);
+        border: 1px solid rgba(124, 196, 242, 0.4);
+        color: var(--text);
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        opacity: 0;
+        transform: translateY(8px);
+        transition: all 0.2s ease;
+        pointer-events: none;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <header class="topbar">
+        <div class="title-wrap">
+          <div class="logo">M</div>
+          <div>
+            <h1>Mochi Plugin Studio</h1>
+            <p>สร้างและจัดการ Plugin Bundle, Skills, MCP Servers และ Instructions ภายในโปรเจกต์</p>
+          </div>
+        </div>
+        <span class="scope-pill">Project: c:\Project\ai-pet</span>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="plugins">Plugin Bundles <span class="badge">2</span></button>
+        <button class="tab" data-tab="skills">Skills Builder <span class="badge">9</span></button>
+        <button class="tab" data-tab="mcp">MCP Servers <span class="badge">2</span></button>
+        <button class="tab" data-tab="instructions">Instructions &amp; Rules <span class="badge">4</span></button>
+      </nav>
+
+      <main class="content">
+        <!-- TAB 1: PLUGIN BUNDLES -->
+        <section class="pane active" id="pane-plugins">
+          <div class="split">
+            <div class="card">
+              <div class="card-hd">
+                <h2>Installed Bundles</h2>
+                <button class="btn primary" onclick="toast('เปิดฟอร์มสร้าง Plugin Bundle ใหม่')">+ New Bundle</button>
+              </div>
+              <div class="list">
+                <div class="item selected">
+                  <div class="item-meta">
+                    <div class="item-title">
+                      <span>frontend-kit</span>
+                      <span class="pill ok">active</span>
+                    </div>
+                    <div class="item-desc">2 skills · 1 MCP · 2 rules</div>
+                  </div>
+                  <button
+                    class="sw on"
+                    onclick="toggleSw(this, 'frontend-kit')"
+                    aria-label="Toggle frontend-kit"
+                  ></button>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title">
+                      <span>spfx-heft-toolkit</span>
+                      <span class="pill">off</span>
+                    </div>
+                    <div class="item-desc">1 skill · 0 MCP · 1 rule</div>
+                  </div>
+                  <button
+                    class="sw"
+                    onclick="toggleSw(this, 'spfx-heft-toolkit')"
+                    aria-label="Toggle spfx-heft-toolkit"
+                  ></button>
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn ghost" onclick="toast('นำเข้า plugin.json จากเครื่อง')">Import JSON</button>
+                <button class="btn ghost" onclick="toast('ส่งออก frontend-kit.mochi-plugin.json แล้ว')">
+                  Export Bundle
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h2>Bundle Details · frontend-kit</h2>
+                <span class="pill ok">.mochi/plugins/frontend-kit/plugin.json</span>
+              </div>
+              <p class="muted">
+                มัดรวม Skill, MCP และ Instruction สำหรับงาน UI/Frontend เปิด-ปิดทั้งชุดได้ในคลิกเดียว
+                และซิงก์ลงไฟล์มาตรฐานของโปรเจกต์อัตโนมัติ
+              </p>
+              <div class="list">
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill skill">SKILL</span> /ui-ux-design</div>
+                    <div class="item-desc">.agents/skills/ui-ux-design/SKILL.md</div>
+                  </div>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill skill">SKILL</span> /design-check</div>
+                    <div class="item-desc">.agents/skills/design-check/SKILL.md</div>
+                  </div>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill mcp">MCP</span> microsoft-learn</div>
+                    <div class="item-desc">https://learn.microsoft.com/api/mcp</div>
+                  </div>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill rule">RULE</span> ใช้ CSS design tokens เสมอ</div>
+                    <div class="item-desc">Inject เข้า system prompt ของ Mochi อัตโนมัติ</div>
+                  </div>
+                </div>
+              </div>
+              <div class="actions">
+                <span class="muted">แก้ไขรายการใน bundle ได้จากแท็บ Skills / MCP / Instructions</span>
+                <button class="btn danger" onclick="toast('ลบ bundle (เก็บไฟล์เดิมไว้ได้)')">Remove Bundle</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SKILLS BUILDER -->
+        <section class="pane" id="pane-skills">
+          <div class="split">
+            <div class="card">
+              <div class="card-hd">
+                <h2>Skills</h2>
+                <button class="btn primary" onclick="loadTemplate('custom')">+ New Skill</button>
+              </div>
+              <div class="list">
+                <div class="item selected">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill skill">/api-reviewer</span></div>
+                    <div class="item-desc">.agents/skills/api-reviewer/SKILL.md</div>
+                  </div>
+                  <span class="pill ok">valid</span>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill skill">/mochi-capabilities</span></div>
+                    <div class="item-desc">.agents/skills/mochi-capabilities/SKILL.md</div>
+                  </div>
+                  <span class="pill ok">valid</span>
+                </div>
+              </div>
+              <label>
+                Quick Template
+                <select onchange="loadTemplate(this.value)">
+                  <option value="reviewer">Code &amp; API Reviewer</option>
+                  <option value="tester">Test Matrix Writer</option>
+                  <option value="doc">Doc &amp; Spec Helper</option>
+                  <option value="custom">Blank Skill</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h2>Skill Editor</h2>
+                <span class="pill ok" id="skill-valid-pill">Valid SKILL.md</span>
+              </div>
+              <div class="form">
+                <div class="row2">
+                  <label>
+                    Skill Name (lowercase, a-z, 0-9, -)
+                    <input class="mono" id="sk-name" value="api-reviewer" oninput="renderSkillPreview()" />
+                  </label>
+                  <label>
+                    Scope
+                    <select id="sk-scope">
+                      <option value="project">Project (.agents/skills/)</option>
+                      <option value="user">Global (~/.agents/skills/)</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Description (ต้องระบุ "Use when ...")
+                  <input
+                    id="sk-desc"
+                    value="Review REST/IPC endpoints for validation, error handling, and OWASP issues. Use when reviewing or adding API handlers."
+                    oninput="renderSkillPreview()"
+                  />
+                </label>
+                <label>
+                  Instructions (Markdown Body)
+                  <textarea class="mono" id="sk-body" rows="5" oninput="renderSkillPreview()">
+# API Reviewer
+1. Check input validation on every parameter.
+2. Verify error codes do not leak stack traces.
+3. Confirm unit tests cover happy, edge, and error paths.</textarea>
+                </label>
+                <div class="alert ok" id="sk-status">ผ่านการตรวจสอบ: ชื่อถูกต้อง, มี "Use when ...", ไม่พบลิงก์เสีย</div>
+                <div class="code-preview" id="sk-preview"></div>
+                <div class="actions">
+                  <button class="btn ghost" onclick="toast('เปิดไฟล์ใน IDE File Viewer ด้านขวา')">Preview in IDE</button>
+                  <button
+                    class="btn primary"
+                    onclick="toast('บันทึก .agents/skills/' + document.getElementById('sk-name').value + '/SKILL.md แล้ว')"
+                  >
+                    Save Skill
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: MCP SERVERS -->
+        <section class="pane" id="pane-mcp">
+          <div class="split">
+            <div class="card">
+              <div class="card-hd">
+                <h2>Project MCP (.mcp.json)</h2>
+                <button class="btn primary" onclick="toast('เริ่มเพิ่ม MCP Server ใหม่')">+ Add MCP</button>
+              </div>
+              <div class="list">
+                <div class="item selected">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill mcp">stdio</span> postgres-local</div>
+                    <div class="item-desc">npx · project file (.mcp.json)</div>
+                  </div>
+                  <button class="sw on" onclick="toggleSw(this, 'postgres-local')"></button>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill mcp">http</span> microsoft-learn</div>
+                    <div class="item-desc">learn.microsoft.com</div>
+                  </div>
+                  <button class="sw on" onclick="toggleSw(this, 'microsoft-learn')"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h2>MCP Server Config</h2>
+                <span class="pill ok">Security Guard Active</span>
+              </div>
+              <div class="form">
+                <div class="row2">
+                  <label>
+                    Server Name
+                    <input class="mono" id="mcp-name" value="postgres-local" />
+                  </label>
+                  <label>
+                    Transport
+                    <select id="mcp-type" onchange="toggleMcpType()">
+                      <option value="stdio">Stdio (Local Command)</option>
+                      <option value="http">HTTP / SSE (Remote URL)</option>
+                    </select>
+                  </label>
+                </div>
+                <div id="mcp-stdio-fields" class="row2">
+                  <label>
+                    Command
+                    <input class="mono" value="npx" />
+                  </label>
+                  <label>
+                    Args (คั่นด้วยเว้นวรรค)
+                    <input class="mono" value="-y @modelcontextprotocol/server-postgres" />
+                  </label>
+                </div>
+                <div id="mcp-http-fields" style="display: none">
+                  <label>
+                    Server URL (https:// หรือ localhost)
+                    <input class="mono" value="https://learn.microsoft.com/api/mcp" />
+                  </label>
+                </div>
+                <label>
+                  Environment Variables (ใช้ ${ENV_VAR} เท่านั้น — ห้ามวาง secret จริง)
+                  <input
+                    class="mono"
+                    id="mcp-env"
+                    value="DATABASE_URL=${LOCAL_DB_URL}"
+                    oninput="checkMcpSecret(this.value)"
+                  />
+                </label>
+                <div class="alert ok" id="mcp-secret-alert">
+                  ปลอดภัย: ใช้ตัวแปรอ้างอิง ${LOCAL_DB_URL} ไม่พบ API key หรือ token จริงในไฟล์
+                </div>
+                <div class="actions">
+                  <button class="btn ghost" onclick="toast('ตรวจคำสั่ง npx แล้ว: พบใน PATH')">Check Command</button>
+                  <button class="btn primary" onclick="toast('บันทึก .mcp.json และรีเฟรชรายการ Tools แล้ว')">
+                    Save MCP
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: INSTRUCTIONS & RULES -->
+        <section class="pane" id="pane-instructions">
+          <div class="split">
+            <div class="card">
+              <div class="card-hd">
+                <h2>Custom Instruction Rules</h2>
+                <button class="btn primary" onclick="toast('เพิ่ม Custom Instruction Rule ใหม่')">+ Add Rule</button>
+              </div>
+              <div class="list">
+                <div class="item selected">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill rule">Global</span> ตอบภาษาไทยกระชับ</div>
+                    <div class="item-desc">Inject ทุกแชท</div>
+                  </div>
+                  <button class="sw on" onclick="toggleSw(this, 'ตอบภาษาไทยกระชับ')"></button>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill rule">Project</span> ห้ามแก้ไฟล์ migration เดิม</div>
+                    <div class="item-desc">เฉพาะโปรเจกต์ ai-pet</div>
+                  </div>
+                  <button class="sw on" onclick="toggleSw(this, 'ห้ามแก้ไฟล์ migration เดิม')"></button>
+                </div>
+                <div class="item">
+                  <div class="item-meta">
+                    <div class="item-title"><span class="pill rule">Project</span> รัน typecheck หลังแก้โค้ด</div>
+                    <div class="item-desc">เฉพาะโปรเจกต์ ai-pet</div>
+                  </div>
+                  <button class="sw" onclick="toggleSw(this, 'รัน typecheck หลังแก้โค้ด')"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h2>Project AGENTS.md &amp; CLI Sync</h2>
+                <button class="btn ghost" onclick="toast('ซิงก์ CLAUDE.md และ GEMINI.md ชี้ไปที่ AGENTS.md แล้ว')">
+                  Sync CLAUDE.md / GEMINI.md
+                </button>
+              </div>
+              <p class="muted">
+                แก้ไขกฎหลักของโปรเจกต์ใน AGENTS.md หรือเปิด-ปิด Custom Rules ฝั่งซ้ายเพื่อให้ Mochi ส่งเข้า System Prompt โดยอัตโนมัติ
+              </p>
+              <textarea class="mono" rows="8">
+# AGENTS.md
+- ใช้ TypeScript strict ห้ามใช้ any
+- รัน npm run check ก่อนส่งงาน
+- อัปเดต CHANGELOG.md เมื่อเปลี่ยนพฤติกรรม</textarea>
+              <div class="actions">
+                <span class="muted">บันทึกตรงเข้าไฟล์ AGENTS.md ของโปรเจกต์ที่เปิดอยู่</span>
+                <button class="btn primary" onclick="toast('บันทึก AGENTS.md เรียบร้อย')">Save AGENTS.md</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const tabs = document.querySelectorAll('.tab');
+      const panes = document.querySelectorAll('.pane');
+      tabs.forEach((t) => {
+        t.addEventListener('click', () => {
+          tabs.forEach((x) => x.classList.remove('active'));
+          panes.forEach((p) => p.classList.remove('active'));
+          t.classList.add('active');
+          document.getElementById('pane-' + t.dataset.tab).classList.add('active');
+        });
+      });
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(window.__t);
+        window.__t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function toggleSw(btn, name) {
+        btn.classList.toggle('on');
+        toast((btn.classList.contains('on') ? 'เปิดใช้งาน ' : 'ปิดใช้งาน ') + name);
+      }
+
+      function renderSkillPreview() {
+        const name = document.getElementById('sk-name').value.trim();
+        const desc = document.getElementById('sk-desc').value.trim();
+        const body = document.getElementById('sk-body').value;
+        document.getElementById('sk-preview').textContent =
+          `---\nname: ${name}\ndescription: >-\n  ${desc}\n---\n\n${body}`;
+        const okName = /^[a-z0-9][a-z0-9-]{0,40}$/.test(name);
+        const okDesc = /use when/i.test(desc);
+        const st = document.getElementById('sk-status');
+        const pill = document.getElementById('skill-valid-pill');
+        if (okName && okDesc) {
+          st.className = 'alert ok';
+          st.textContent = 'ผ่านการตรวจสอบ: ชื่อถูกต้อง, มี "Use when ...", พร้อมบันทึก';
+          pill.className = 'pill ok';
+          pill.textContent = 'Valid SKILL.md';
+        } else {
+          st.className = 'alert warn';
+          st.textContent = !okName
+            ? 'ชื่อ Skill ต้องเป็นตัวพิมพ์เล็ก a-z, 0-9 หรือขีด (-) เท่านั้น'
+            : 'Description ควรมีคำว่า "Use when ..." เพื่อให้ Agent เลือกใช้ถูกจังหวะ';
+          pill.className = 'pill warn';
+          pill.textContent = 'Needs Fix';
+        }
+      }
+
+      function loadTemplate(kind) {
+        const map = {
+          reviewer: [
+            'api-reviewer',
+            'Review REST/IPC endpoints. Use when adding or auditing API handlers.',
+            '# API Reviewer\n1. Validate all inputs.\n2. Check error handling.'
+          ],
+          tester: [
+            'unit-tester',
+            'Write unit tests with happy/edge/error/perf tags. Use when code changes need test coverage.',
+            '# Unit Tester\n1. Add [happy], [edge], [error], [perf] tests.'
+          ],
+          doc: [
+            'doc-sync',
+            'Update README and CHANGELOG after code edits. Use when behavior changes.',
+            '# Doc Sync\n1. Update CHANGELOG.md.\n2. Run npm run docs:check.'
+          ],
+          custom: ['my-skill', 'Describe what this skill does. Use when ...', '# My Skill\n1. Step one\n2. Step two']
+        };
+        const [n, d, b] = map[kind] || map.custom;
+        document.getElementById('sk-name').value = n;
+        document.getElementById('sk-desc').value = d;
+        document.getElementById('sk-body').value = b;
+        renderSkillPreview();
+      }
+
+      function toggleMcpType() {
+        const type = document.getElementById('mcp-type').value;
+        document.getElementById('mcp-stdio-fields').style.display = type === 'stdio' ? 'grid' : 'none';
+        document.getElementById('mcp-http-fields').style.display = type === 'http' ? 'block' : 'none';
+      }
+
+      function checkMcpSecret(val) {
+        const alert = document.getElementById('mcp-secret-alert');
+        const looksSecret =
+          /(sk-[A-Za-z0-9]{12,}|ghp_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{12,})/.test(val);
+        if (looksSecret) {
+          alert.className = 'alert warn';
+          alert.textContent = 'คำเตือนความปลอดภัย: พบข้อความคล้าย API key/token จริง กรุณาเปลี่ยนเป็นตัวแปร ${ENV_VAR} แทน';
+        } else {
+          alert.className = 'alert ok';
+          alert.textContent = 'ปลอดภัย: ไม่พบ API key หรือ token จริงในค่าตั้งค่า';
+        }
+      }
+
+      renderSkillPreview();
+    </script>
+  </body>
+</html>

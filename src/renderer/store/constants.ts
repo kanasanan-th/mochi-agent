@@ -1,7 +1,7 @@
 import type { Effort } from '../../shared/types/slime-api';
 import type { UiTab } from '../types/ui';
 
-const UI_TABS: UiTab[] = ['chat', 'jobs', 'history', 'achievements'];
+const UI_TABS: UiTab[] = ['chat', 'jobs', 'history', 'achievements', 'productivity', 'plugins'];
 export const isUiTab = (value: string): value is UiTab => UI_TABS.some((t) => t === value);
 
 export const STATUS_COLORS: Record<string, string> = {

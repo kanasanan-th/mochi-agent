@@ -32,6 +32,7 @@ export interface ChatSizeInfo {
   maxWidth: number;
   defaultHeight: number;
   defaultWidth: number;
+  fullscreen: boolean;
 }
 
 export interface ChatSizeRequest {
@@ -62,6 +63,8 @@ export interface WindowState {
      may be more than fits above the slime: the chat then covers the slime area. */
   userChatHeight: number | null;
   userChatWidth: number | null;
+  fullscreen: boolean;
+  preFullscreenBounds: { x: number; y: number; width: number; height: number; flipped: boolean } | null;
   captureForHotkey: HotkeyCapture;
 }
 
@@ -77,6 +80,8 @@ export const state: WindowState = {
   curWidth: WINDOW_WIDTH,
   userChatHeight: null,
   userChatWidth: null,
+  fullscreen: false,
+  preFullscreenBounds: null,
   captureForHotkey: async () => ({ error: 'not ready' })
 };
 

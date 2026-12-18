@@ -67,7 +67,7 @@
 
 ## หน้าจอที่ตกลงแล้ว
 
-หน้าแชท · Jobs · Chats · Achievements · โปรไฟล์/ภารกิจ · เมนู Playbook และ `/companion` · หน้า sandbox สำหรับนักพัฒนา (`/sandbox.html`)
+หน้าแชท · Focus (Productivity) · Jobs · Chats · Achievements · โปรไฟล์/ภารกิจ · เมนู Playbook และ `/companion` · Right Inspector (Context, Process, Diff, Env, File Viewer, Built-in Browser, Playwright Tests & Video Replay — mock-up ที่ `docs/mockups/playwright-runner.html`) · หน้า sandbox สำหรับนักพัฒนา (`/sandbox.html`)
 
 ## ธีมและสีหลัก (Settings)
 

@@ -5,6 +5,9 @@ import os from 'os';
 import path from 'path';
 import type { Attachment, ChatMode, Effort, HistoryMessage, Workspace } from '../../src/main/types/chat.types';
 import * as runner from '../../src/main/services/cli-runner.service';
+import { requireOutput } from '../../src/main/libs/process';
+import { sanitizeCachedProviders } from '../../src/main/libs/provider-cache';
+import { agyModeFor, isUnsupportedAgyAutoMode } from '../../src/main/services/chat/runners.service';
 const { parseSlimeJson, buildConversationPrompt, formatMemories } = runner;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mochi-runner-'));
@@ -378,4 +381,113 @@ test("[happy] with slashFirst the /command is the very first line and Mochi's co
   const normal = runner.buildConversationPrompt('/swarm build it', [], 'medium', { root: null } as never, 'ask');
   assert.ok(!normal.startsWith('/swarm'), 'without slashFirst the message stays inside the template');
   assert.match(normal, /User message:\n\/swarm build it/);
+});
+
+test('[happy] [perf] detectProvidersFast preserves cached models, uses haiku for claude, and finishes quickly', async () => {
+  const cached = sanitizeCachedProviders([
+    {
+      id: 'agy',
+      name: 'Antigravity',
+      cmd: 'agy',
+      available: true,
+      path: 'agy.exe',
+      models: [
+        { id: 'default', label: 'Default' },
+        { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', variants: { low: 'gemini-4-hydrogen-low' } }
+      ]
+    }
+  ]);
+  const t0 = performance.now();
+  const providers = await runner.detectProvidersFast(cached);
+  assert.ok(performance.now() - t0 < 4000, 'fast detection must not block on slow model queries');
+  const claude = providers.find((p) => p.id === 'claude');
+  assert.ok(
+    claude?.models.some((m) => m.id === 'haiku'),
+    'claude should offer haiku instead of invalid fable'
+  );
+  assert.ok(!claude?.models.some((m) => m.id === 'fable'));
+  const agy = providers.find((p) => p.id === 'agy');
+  assert.equal(agy?.models.find((m) => m.id === 'gemini-4-hydrogen')?.variants?.low, 'gemini-4-hydrogen-low');
+  assert.ok(providers.some((p) => p.id === 'demo' && p.available));
+});
+
+test('[error] requireOutput throws on non-zero exit even when stdout has banner or JSONL noise', () => {
+  assert.throws(
+    () => requireOutput({ stdout: '{"type":"thread.started"}\n', stderr: 'auth failed', code: 1 }, 'codex'),
+    /auth failed/
+  );
+  assert.throws(() => requireOutput({ stdout: 'Invalid API key', stderr: '', code: 1 }, 'opencode'), /Invalid API key/);
+  assert.equal(requireOutput({ stdout: 'ok', stderr: '', code: 0 }, 'gemini'), 'ok');
+});
+
+test('[edge] [notfound] sanitizeCachedProviders drops malformed entries and keeps valid variants', () => {
+  assert.deepEqual(sanitizeCachedProviders(null), []);
+  assert.deepEqual(sanitizeCachedProviders(['bad', {}, { id: 'x' }]), []);
+  const clean = sanitizeCachedProviders([
+    {
+      id: 'agy',
+      name: 'Antigravity',
+      cmd: 'agy',
+      available: true,
+      path: null,
+      models: [{ id: 'm1', label: 'M1', variants: { low: 'm1-low' } }, { bad: true }]
+    }
+  ]);
+  assert.equal(clean.length, 1);
+  assert.equal(clean[0].models.length, 1);
+  assert.equal(clean[0].models[0].variants?.low, 'm1-low');
+});
+
+test('[happy] agyModeFor uses plan for ask mode and auto for edit mode', () => {
+  assert.equal(agyModeFor('ask'), 'plan');
+  assert.equal(agyModeFor('edit'), 'auto');
+  assert.equal(agyModeFor(undefined), 'auto');
+});
+
+test('[edge] [error] isUnsupportedAgyAutoMode detects older agy rejections without false positives', () => {
+  assert.equal(isUnsupportedAgyAutoMode({ code: 2, stderr: "error: invalid value 'auto' for '--mode <MODE>'" }), true);
+  assert.equal(isUnsupportedAgyAutoMode({ code: 1, stderr: 'unknown mode: auto' }), true);
+  assert.equal(isUnsupportedAgyAutoMode({ code: 0, stderr: "invalid value 'auto'" }), false);
+  assert.equal(isUnsupportedAgyAutoMode({ code: 1, stderr: 'network timeout' }), false);
+});
+
+test('[happy] [error] parseSlimeJson validates optional open action for browser and file', () => {
+  const web = parse('{"reply":"Opening Google","open":{"type":"browser","url":"https://www.google.com"}}');
+  assert.deepEqual(web.open, { type: 'browser', url: 'https://www.google.com/' });
+
+  const file = parse('{"reply":"See sass.json","open":{"type":"file","path":"config/sass.json#L3-L6"}}');
+  assert.deepEqual(file.open, { type: 'file', path: 'config/sass.json#L3-L6' });
+
+  const badJs = parse('{"reply":"x","open":{"type":"browser","url":"javascript:alert(1)"}}');
+  assert.equal(badJs.open, undefined);
+
+  const badFileProto = parse('{"reply":"x","open":{"type":"browser","url":"file:///C:/Windows/win.ini"}}');
+  assert.equal(badFileProto.open, undefined);
+
+  const badType = parse('{"reply":"x","open":{"type":"shell","cmd":"rm -rf /"}}');
+  assert.equal(badType.open, undefined);
+});
+
+test('[edge] parseSlimeJson extracts final reply from multiple concatenated JSON objects', () => {
+  const multi = [
+    '{"reply":"กำลังเปิดให้ครับ...","emotion":"idle","effect":"bubbles","remember":["prefers dark"]}',
+    '{"reply":"เปิด Google ใน Built-in Browser แล้วครับ","emotion":"happy","effect":"sparkles","open":{"type":"browser","url":"https://www.google.com"}}'
+  ].join('\n');
+  const parsed = parse(multi);
+  assert.equal(parsed.reply, 'เปิด Google ใน Built-in Browser แล้วครับ');
+  assert.equal(parsed.emotion, 'happy');
+  assert.deepEqual(parsed.open, { type: 'browser', url: 'https://www.google.com/' });
+  assert.deepEqual(parsed.remember, ['prefers dark']);
+});
+
+test('[happy] buildConversationPrompt steers /browser requests strictly to Mochi Built-in Browser', () => {
+  const p = buildConversationPrompt(
+    'ลองใช้งาน /browser เปิด google หน่อยครับ',
+    [],
+    'medium',
+    { root: null } as Workspace,
+    'ask'
+  );
+  assert.match(p, /Mochi in-app \/browser/);
+  assert.match(p, /Do NOT call any external browser subagent/);
 });

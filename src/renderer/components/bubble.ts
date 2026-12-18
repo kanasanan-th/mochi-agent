@@ -1,4 +1,5 @@
 import { formatModelName } from '../logic/model-format';
+import { formatErrorLog } from '../logic/live-timeline';
 import { iconSvg } from '../libs/icons';
 import { decorateMochiBlocks, lockOldWidgets } from './playbook-ui';
 import { decorateCodeBlocks, renderMarkdown } from '../libs/markdown';
@@ -11,6 +12,9 @@ import { autoGrowInput } from './composer';
 import { widgetContext } from '../context/widget-context';
 import { api } from '../libs/api';
 import { showNotice } from './notice';
+import { openFileInInspector, openUrlInInspector } from './right-inspector';
+import { tokenize, type CommandKind } from '../logic/input-tokens';
+import { BUILTIN_COMMANDS } from './slash-menu';
 import type { ChatMessage, MessageChanges } from '../../shared/types/slime-api';
 
 /* A stored reply that changed files (the change viewer needs its id). */
@@ -31,6 +35,63 @@ export function findPrecedingUserText(bubbleEl: Element | null) {
 export function isErrorReply(msg: ChatMessage | null | undefined) {
   const c = String(msg?.content || '');
   return msg?.emotion === 'confused' || /No response came back|failed:|Error:/i.test(c);
+}
+
+/* Styles a failed assistant bubble with a clear status header plus Retry and Copy Log actions. */
+export function decorateFailedBubble(div: HTMLElement, msg: ChatMessage): void {
+  if (!isErrorReply(msg) || div.classList.contains('failed')) return;
+  div.classList.add('failed');
+
+  const banner = document.createElement('div');
+  banner.className = 'fail-banner';
+  const title = document.createElement('span');
+  title.className = 'fail-banner-title';
+  title.textContent = '✕ ทำงานไม่สำเร็จ';
+  const prov = msg.provider ? state.providers.find((p) => p.id === msg.provider)?.name || msg.provider : '';
+  const tag = document.createElement('span');
+  tag.className = 'fail-banner-prov';
+  tag.textContent = prov;
+  banner.append(title, tag);
+  div.prepend(banner);
+
+  const bar = document.createElement('div');
+  bar.className = 'fail-actions';
+
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
+  retryBtn.className = 'fail-btn primary';
+  retryBtn.title = 'ลองส่งคำสั่งเดิมอีกครั้ง';
+  retryBtn.innerHTML = `${iconSvg('retry', 12)}<span>ลองใหม่</span>`;
+  retryBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.isBusy) return;
+    const prompt = findPrecedingUserText(div);
+    if (!prompt) return;
+    els.chatInput.value = prompt;
+    autoGrowInput();
+    els.chatForm.requestSubmit();
+  });
+
+  const copyLogBtn = document.createElement('button');
+  copyLogBtn.type = 'button';
+  copyLogBtn.className = 'fail-btn';
+  copyLogBtn.title = 'คัดลอกข้อความผิดพลาดและ log ของงาน';
+  copyLogBtn.innerHTML = `${iconSvg('copy', 12)}<span>คัดลอก Log</span>`;
+  copyLogBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(formatErrorLog(msg));
+      copyLogBtn.innerHTML = `${iconSvg('check', 12)}<span>คัดลอกแล้ว</span>`;
+      setTimeout(() => {
+        copyLogBtn.innerHTML = `${iconSvg('copy', 12)}<span>คัดลอก Log</span>`;
+      }, 1600);
+    } catch {}
+  });
+
+  bar.append(retryBtn, copyLogBtn);
+  const meta = div.querySelector(':scope > .meta');
+  if (meta) div.insertBefore(bar, meta);
+  else div.appendChild(bar);
 }
 export function metaNode(msg: ChatMessage) {
   const meta = document.createElement('div');
@@ -65,21 +126,24 @@ export function metaNode(msg: ChatMessage) {
   });
   actions.appendChild(copyBtn);
 
-  const retryBtn = document.createElement('button');
-  retryBtn.type = 'button';
-  retryBtn.className = `msg-act-btn${isErrorReply(msg) ? ' retry-prominent' : ''}`;
-  retryBtn.title = 'Retry previous message';
-  retryBtn.innerHTML = `${iconSvg('retry', 12)}<span>Retry</span>`;
-  retryBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (state.isBusy) return;
-    const prompt = findPrecedingUserText(meta.closest('.bubble'));
-    if (!prompt) return;
-    els.chatInput.value = prompt;
-    autoGrowInput();
-    els.chatForm.requestSubmit();
-  });
-  actions.appendChild(retryBtn);
+  /* Failed bubbles already show a primary Retry button in .fail-actions; avoid duplicating it in .meta. */
+  if (!isErrorReply(msg)) {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'msg-act-btn';
+    retryBtn.title = 'Retry previous message';
+    retryBtn.innerHTML = `${iconSvg('retry', 12)}<span>Retry</span>`;
+    retryBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.isBusy) return;
+      const prompt = findPrecedingUserText(meta.closest('.bubble'));
+      if (!prompt) return;
+      els.chatInput.value = prompt;
+      autoGrowInput();
+      els.chatForm.requestSubmit();
+    });
+    actions.appendChild(retryBtn);
+  }
 
   meta.appendChild(actions);
   return meta;
@@ -96,13 +160,33 @@ export function markTails() {
 }
 // Long messages fold to this height; a toggle appears only when they overflow.
 export const COLLAPSE_PX = 240;
+function userCommandMap(): Map<string, CommandKind> {
+  const map = new Map<string, CommandKind>();
+  for (const c of state.toolsData.skills) map.set(c.name, 'skill');
+  for (const c of state.toolsData.commands) map.set(c.name, 'command');
+  for (const c of BUILTIN_COMMANDS) map.set(c.name, 'built-in');
+  return map;
+}
+
 export function fillBody(body: HTMLElement, role: string, content: string) {
   if (role === 'assistant') {
     body.innerHTML = renderMarkdown(content);
     decorateMochiBlocks(body, widgetContext); // questions, plans and mock-ups become interactive
     decorateCodeBlocks(body);
   } else {
-    body.textContent = content;
+    /* Render user text safely with textContent while preserving /command and @mention colours. */
+    body.replaceChildren();
+    const segs = tokenize(content, { commands: userCommandMap(), resolved: new Map() });
+    for (const s of segs) {
+      if (s.type === null) {
+        body.append(document.createTextNode(s.text));
+      } else {
+        const span = document.createElement('span');
+        span.className = `tk tk-${s.type}`;
+        span.textContent = s.text;
+        body.append(span);
+      }
+    }
   }
 }
 export function makeCollapsible(bubble: HTMLElement, body: HTMLElement, startCollapsed: boolean) {
@@ -149,6 +233,7 @@ export function bubbleNode(msg: ChatMessage, { collapsed = true }: { collapsed?:
     if (hasChanges(msg)) div.appendChild(changesUI.card(msg));
     if (hasActivity(msg)) div.appendChild(activityCard(msg));
     div.appendChild(metaNode(msg));
+    decorateFailedBubble(div, msg);
   }
   return div;
 }
@@ -159,13 +244,24 @@ export const changesUI = createChangesUI({
   onSound: () => soundEngine.playTypePop(),
   onNotice: (text: string) => showNotice(text)
 });
-// Links inside replies open in the system browser, never inside the pet window.
+/* Links inside replies: http(s) opens in the right-hand Built-in Browser, mailto opens externally,
+   and file:/// or project-relative paths open directly in the right-hand IDE File Viewer. */
 export function handleLinkClick(e: Event) {
   const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
   if (!a) return false;
   e.preventDefault();
   e.stopPropagation();
-  api.openExternal(a.getAttribute('href') ?? '');
+  const href = (a.getAttribute('href') ?? '').trim();
+  if (!href) return true;
+  if (/^mailto:/i.test(href)) {
+    void api.openExternal(href).then((ok) => {
+      if (ok) showNotice('เปิดแอปอีเมลภายนอกแล้ว');
+    });
+  } else if (/^https?:/i.test(href)) {
+    openUrlInInspector(href);
+  } else {
+    void openFileInInspector(href);
+  }
   return true;
 }
 export function bindBubble(): void {

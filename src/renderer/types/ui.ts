@@ -1,6 +1,6 @@
 import type { Insight, InsightAction } from './companion.types';
 
-export type UiTab = 'chat' | 'jobs' | 'history' | 'achievements' | 'settings';
+export type UiTab = 'chat' | 'jobs' | 'history' | 'achievements' | 'productivity' | 'plugins' | 'settings';
 
 export type Timer = ReturnType<typeof setTimeout>;
 

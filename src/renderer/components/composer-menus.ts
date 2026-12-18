@@ -4,6 +4,7 @@ import { state } from '../store/state';
 import { els } from '../store/elements';
 import { slime } from '../store/slime';
 import { queueSettingsSummary } from '../pages/shell';
+import { refreshEmptyState } from '../pages/chat';
 import { api } from '../libs/api';
 import { closePopups, menuItem, popupOpen, togglePopup } from './popup-menu';
 import { addFilesFromDialog, attachClipboardImage, attachScreenshot } from './attachments';
@@ -35,6 +36,7 @@ export function setMode(mode: ChatMode) {
   state.settings.mode = mode;
   slime.setMode(mode);
   renderModeButton();
+  refreshEmptyState();
   queueSettingsSummary();
   api.saveSettings({ mode });
   soundEngine.playTypePop();

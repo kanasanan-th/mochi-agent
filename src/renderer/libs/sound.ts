@@ -347,6 +347,27 @@ class SlimeSoundEngine {
       osc.stop(t + 0.15);
     });
   }
+
+  // Soft 3-note chime when a Pomodoro focus or break session finishes
+  playFocusChime() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const t = now + i * 0.09;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(gain);
+      gain.connect(this._out(ctx));
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
 }
 
 export const soundEngine = new SlimeSoundEngine();

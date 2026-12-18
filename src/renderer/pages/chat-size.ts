@@ -26,6 +26,8 @@ export const grip = $('panel-grip');
 export const gripLeft = $('grip-left');
 export const gripRight = $('grip-right');
 export const btnSize = $('btn-size');
+export const btnFullscreen = $('btn-fullscreen');
+let fullscreen = false;
 let size: PanelSize = {
   chatHeight: null,
   chatWidth: null,
@@ -40,6 +42,7 @@ export const panelHeight = () => Math.round(els.chatPanel.getBoundingClientRect(
 export const panelWidth = () => Math.round(els.chatPanel.getBoundingClientRect().width);
 export const clampH = (h: number) => Math.min(Math.max(Math.round(h), size.minHeight), size.maxHeight);
 export const clampW = (w: number) => Math.min(Math.max(Math.round(w), size.minWidth), size.maxWidth);
+export const isFullscreen = () => fullscreen;
 export const isExpanded = () =>
   (typeof size.chatHeight === 'number' && size.chatHeight >= size.maxHeight - 6) ||
   (typeof size.chatWidth === 'number' && size.chatWidth >= size.maxWidth - 6);
@@ -47,6 +50,11 @@ export const isExpanded = () =>
    the window holds. `--cover` is how far it reaches over the slime's area. */
 export function applyPanelSize() {
   const panel = els.chatPanel;
+  if (fullscreen) {
+    panel.style.removeProperty('--chat-h');
+    panel.style.removeProperty('--cover');
+    return;
+  }
   if (typeof size.chatHeight === 'number') {
     const h = Math.max(size.minHeight, Math.min(size.chatHeight, window.innerHeight - 16));
     panel.style.setProperty('--chat-h', `${h}px`);
@@ -62,12 +70,28 @@ export function updateSizeButton() {
   btnSize.title = expanded ? 'Back to the default size' : 'Make the chat as large as the screen allows';
   btnSize.setAttribute('aria-label', btnSize.title);
 }
+export function updateFullscreenButton() {
+  appRoot.classList.toggle('fullscreen', fullscreen);
+  btnFullscreen.innerHTML = iconSvg(fullscreen ? 'unfullscreen' : 'fullscreen');
+  btnFullscreen.title = fullscreen ? 'Exit full screen' : 'Full screen';
+  btnFullscreen.setAttribute('aria-label', btnFullscreen.title);
+}
 export function takeSize(info: ChatSizeInfo | null | undefined) {
   if (!info) return;
+  if (typeof info.fullscreen === 'boolean') fullscreen = info.fullscreen;
   size = { ...size, ...info };
   applyPanelSize();
   if (typeof info.flipped === 'boolean') applyLayoutFlip(info.flipped);
   updateSizeButton();
+  updateFullscreenButton();
+}
+export async function setChatFullscreen(enabled: boolean) {
+  fullscreen = Boolean(enabled);
+  updateFullscreenButton();
+  applyPanelSize();
+  const res = await api.setChatFullscreen(fullscreen);
+  takeSize(res);
+  return res;
 }
 export async function refreshChatLimits() {
   try {
@@ -181,8 +205,16 @@ export function bindSize(): void {
   }
   btnSize.addEventListener('click', () => {
     soundEngine.playTypePop();
+    if (fullscreen) {
+      void setChatFullscreen(false);
+      return;
+    }
     if (isExpanded()) setChatSize({ chatHeight: null, chatWidth: null }, true);
     else setChatSize({ chatHeight: size.maxHeight, chatWidth: Math.min(size.maxWidth, 900) }, true);
+  });
+  btnFullscreen.addEventListener('click', () => {
+    soundEngine.playTypePop();
+    void setChatFullscreen(!fullscreen);
   });
   window.addEventListener('resize', () => {
     applyPanelSize();

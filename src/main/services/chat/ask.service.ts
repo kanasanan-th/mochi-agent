@@ -26,6 +26,9 @@ export async function askAI({
   sessionId = null,
   title = null,
   slashFirst = false,
+  personality = 'calm',
+  aceMode = true,
+  customInstructions = [],
   onLog,
   onJobsChange
 }: AskParams): Promise<SlimePayload> {
@@ -125,7 +128,19 @@ export async function askAI({
     }
   };
 
-  const prompt = buildConversationPrompt(text, history, effort, workspace, mode, attachments, memories, slashFirst);
+  const prompt = buildConversationPrompt(
+    text,
+    history,
+    effort,
+    workspace,
+    mode,
+    attachments,
+    memories,
+    slashFirst,
+    personality,
+    aceMode,
+    customInstructions
+  );
   /* The name after the leading slash, so the adapter can check that the CLI really expanded it. */
   const expectSlash = slashFirst ? (/^\/([\w.:-]+)/.exec(text)?.[1] ?? null) : null;
   const ctx: RunContext = {

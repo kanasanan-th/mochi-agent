@@ -1,19 +1,31 @@
 import path from 'path';
 import { ipcMain } from 'electron';
 import type { IpcDeps } from './types';
-import { detectProviders, getJobsSnapshot, listScopes } from '../services/cli-runner.service';
+import { detectProviders, detectProvidersFast, getJobsSnapshot, listScopes } from '../services/cli-runner.service';
 import * as progression from '../services/progression.service';
-import { setLastProviders } from '../libs/provider-cache';
-import { isLayoutFlipped } from '../services/window.service';
+import { sanitizeCachedProviders, setLastProviders } from '../libs/provider-cache';
+import { emitProvidersToRenderer, isLayoutFlipped } from '../services/window.service';
 import { asId, asRecord, asString, isRecord, isUsableDir } from '../validation/ipc-input';
 import type { NewSessionInput, Session } from '../types/database.types';
 
 /* App start-up state, settings, chat sessions and message history. */
 export function registerSessionsIpc({ db }: IpcDeps): void {
   ipcMain.handle('app:get-initial-state', async () => {
-    const providers = await detectProviders();
-    setLastProviders(providers);
     const settings = db.getAllSettings();
+    const cached = sanitizeCachedProviders(settings.cached_providers);
+    /* Fast startup: check PATH binaries + cached model lists immediately (~100ms), then
+       refresh slow CLI model lists (agy/opencode/ollama) in the background without blocking UI. */
+    const providers = await detectProvidersFast(cached);
+    setLastProviders(providers);
+    void detectProviders()
+      .then((fresh) => {
+        setLastProviders(fresh);
+        db.setSetting('cached_providers', fresh);
+        emitProvidersToRenderer(fresh);
+      })
+      .catch(() => {
+        /* Background refresh failure is non-fatal; user can still use fast-detected providers or rescan. */
+      });
 
     let provider = asString(settings.provider);
     if (!provider || !providers.some((p) => p.id === provider && p.available)) {

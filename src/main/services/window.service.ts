@@ -11,8 +11,9 @@ export {
   saveWindowPosition,
   getChatSizeInfo,
   setChatSize,
+  setChatFullscreen,
   restoreWindowPreferences,
   watchDisplays
 } from './window/geometry';
-export { createWindow, emitLogToRenderer, emitJobsToRenderer } from './window/create-window';
+export { createWindow, emitLogToRenderer, emitJobsToRenderer, emitProvidersToRenderer } from './window/create-window';
 export { setPetVisible, createTray, registerHotkeys, showRunningInstance, notifyIfHidden } from './window/tray';

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mochi — Habits &amp; Timed Reminders Mock-up</title>
+    <style>
+      :root {
+        --bg: #15171c;
+        --surface: #1b1e25;
+        --surface-2: #22262f;
+        --surface-3: #282d37;
+        --text: #e6e9ef;
+        --text-2: #c4cad4;
+        --text-strong: #ffffff;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --ok: #5fc68a;
+        --edit: #f0b95a;
+        --edit-bg: rgba(240, 185, 90, 0.14);
+        --danger: #c95b4f;
+        --danger-soft: rgba(201, 91, 79, 0.14);
+        --danger-text: #f3a59c;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-soft: rgba(255, 255, 255, 0.06);
+        --chip-bg: #1d3f66;
+        --radius: 12px;
+        --font: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+        --font-mono: 'Cascadia Code', 'Consolas', monospace;
+      }
+      body.wireframe {
+        --bg: #f6f6f6;
+        --surface: #ffffff;
+        --surface-2: #efefef;
+        --surface-3: #e3e3e3;
+        --text: #111111;
+        --text-2: #333333;
+        --text-strong: #000000;
+        --muted: #555555;
+        --accent: #222222;
+        --accent-ink: #ffffff;
+        --ok: #333333;
+        --edit: #333333;
+        --edit-bg: #e8e8e8;
+        --danger: #222222;
+        --danger-soft: #e5e5e5;
+        --danger-text: #111111;
+        --line: #b5b5b5;
+        --line-soft: #cccccc;
+        --chip-bg: #dddddd;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #0d0f13;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      body.wireframe {
+        background: #eaeaea;
+      }
+      .toolbar,
+      .shell {
+        max-width: 720px;
+        margin: 0 auto 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+      }
+      .toolbar {
+        padding: 10px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toolbar h1 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text-strong);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .btn {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn.active,
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .subtabs {
+        display: flex;
+        gap: 4px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .subtab {
+        padding: 4px 10px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 12px;
+      }
+      .subtab.active {
+        background: var(--surface-2);
+        color: var(--text-strong);
+        border-color: var(--line);
+        font-weight: 600;
+      }
+      .body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .title {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-strong);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .input-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .input {
+        flex: 1;
+        min-width: 140px;
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 9px;
+        font: inherit;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--surface-2);
+        border: 1px solid var(--line-soft);
+      }
+      .dots {
+        display: inline-flex;
+        gap: 3px;
+        margin-left: 8px;
+      }
+      .dots i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--surface-3);
+        display: inline-block;
+      }
+      .dots i.on {
+        background: var(--ok);
+      }
+      .streak {
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 99px;
+        background: var(--edit-bg);
+        color: var(--edit);
+      }
+      .time-tag {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: var(--chip-bg);
+        color: var(--text-strong);
+      }
+      .state-box {
+        padding: 20px;
+        text-align: center;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+      .state-box.error {
+        border-color: var(--danger);
+        background: var(--danger-soft);
+        color: var(--danger-text);
+      }
+      .skel {
+        height: 14px;
+        border-radius: 6px;
+        background: var(--surface-3);
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>Mochi — Habits &amp; Timed Reminders Mock-up</h1>
+      <div class="controls">
+        <button class="btn" id="btn-wire" type="button">Wireframe (Low-fi)</button>
+        <button class="btn active" data-state="normal" type="button">Normal</button>
+        <button class="btn" data-state="empty" type="button">Empty</button>
+        <button class="btn" data-state="loading" type="button">Loading</button>
+        <button class="btn" data-state="error" type="button">Error</button>
+        <button class="btn" data-state="notfound" type="button">Not Found</button>
+      </div>
+    </div>
+
+    <main class="shell">
+      <nav class="subtabs" aria-label="Focus sub-tabs">
+        <span class="subtab">Pomodoro</span>
+        <span class="subtab">Tasks</span>
+        <span class="subtab active">Habits</span>
+        <span class="subtab">Notes</span>
+        <span class="subtab">Stats</span>
+      </nav>
+
+      <!-- NORMAL -->
+      <div class="body" id="st-normal">
+        <section class="card">
+          <div class="head">
+            <span class="title">Daily Habits</span>
+            <span class="muted">+10 XP per daily check-in</span>
+          </div>
+          <div class="input-row">
+            <input class="input" type="text" placeholder="Add a daily habit (e.g. Drink water, Stretch)..." />
+            <button class="btn primary" type="button">Add Habit</button>
+          </div>
+          <div class="list">
+            <div class="item">
+              <div>
+                <input type="checkbox" checked aria-label="Drink water" />
+                <strong>Drink water</strong>
+                <span class="dots" title="Last 7 days">
+                  <i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i
+                  ><i class="on"></i>
+                </span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span class="streak">4d</span>
+                <button class="btn" type="button">×</button>
+              </div>
+            </div>
+            <div class="item">
+              <div>
+                <input type="checkbox" aria-label="Stretch 5m" />
+                <span>Stretch 5 minutes</span>
+                <span class="dots" title="Last 7 days">
+                  <i></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+                </span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span class="streak">0d</span>
+                <button class="btn" type="button">×</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="head">
+            <span class="title">Timed Reminders</span>
+            <span class="muted">Mochi chimes &amp; notifies when due</span>
+          </div>
+          <div class="input-row">
+            <input class="input" type="text" placeholder="Remind me to..." />
+            <button class="btn active" type="button">15m</button>
+            <button class="btn" type="button">30m</button>
+            <button class="btn" type="button">60m</button>
+            <button class="btn primary" type="button">Set</button>
+          </div>
+          <div class="list">
+            <div class="item">
+              <div>
+                <strong>Stand up &amp; rest eyes</strong>
+                <div class="muted">Due at 09:45</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span class="time-tag">in 14m</span>
+                <button class="btn" type="button">×</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- EMPTY -->
+      <div class="body hidden" id="st-empty">
+        <div class="state-box">
+          <strong>No habits or reminders yet</strong>
+          <p class="muted">Create a daily habit to build streaks and earn Slime XP, or set a quick reminder.</p>
+        </div>
+      </div>
+
+      <!-- LOADING -->
+      <div class="body hidden" id="st-loading">
+        <div class="card">
+          <div class="skel" style="width: 50%"></div>
+          <div class="skel" style="width: 100%; height: 32px"></div>
+          <div class="skel" style="width: 85%"></div>
+        </div>
+      </div>
+
+      <!-- ERROR -->
+      <div class="body hidden" id="st-error">
+        <div class="state-box error">
+          <strong>Could not save habit or reminder</strong>
+          <p>Local database write failed. Please retry.</p>
+          <button class="btn" type="button">Retry</button>
+        </div>
+      </div>
+
+      <!-- NOT FOUND -->
+      <div class="body hidden" id="st-notfound">
+        <div class="state-box">
+          <strong>Item not found</strong>
+          <p class="muted">That habit or reminder was already deleted.</p>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const states = ['normal', 'empty', 'loading', 'error', 'notfound'];
+      document.querySelectorAll('[data-state]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-state]').forEach((x) => x.classList.toggle('active', x === b));
+          states.forEach((s) => document.getElementById('st-' + s).classList.toggle('hidden', s !== b.dataset.state));
+        });
+      });
+      document.getElementById('btn-wire').addEventListener('click', (e) => {
+        document.body.classList.toggle('wireframe');
+        e.target.classList.toggle('active');
+        e.target.textContent = document.body.classList.contains('wireframe')
+          ? 'High-fi (Tokens)'
+          : 'Wireframe (Low-fi)';
+      });
+    </script>
+  </body>
+</html>

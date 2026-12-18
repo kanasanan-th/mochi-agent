@@ -1,7 +1,25 @@
 import fs from 'fs';
 import path from 'path';
 import { clip } from '../../libs/process';
+import type { Personality } from '../../../shared/prefs';
 import type { Attachment, ChatMode, Effort, HistoryMessage, Memory, Workspace } from '../../types/chat.types';
+
+export const PERSONALITY_INSTRUCTIONS: Record<Personality, string> = {
+  calm: 'Persona: Calm, steady, capable, and concise field assistant.',
+  playful: 'Persona: Warm, upbeat slime companion with light playful energy while staying accurate and helpful.',
+  coach:
+    'Persona: Structured, proactive engineering mentor who nudges toward clear steps, good habits, and verification.',
+  minimal: 'Persona: Ultra-brief, direct technical assistant with zero filler or fluff.'
+};
+
+export const ACE_EXECUTION_BLOCK = `ACE DISCIPLINE (non-trivial tasks): Define acceptance criteria before acting, complete every step without skipping or placeholders, verify with real tools/tests, fix root causes on failure, and explicitly report anything unverified. Answer trivial questions directly.`;
+
+export function personalityHint(personality?: Personality | null): string {
+  if (personality && Object.hasOwn(PERSONALITY_INSTRUCTIONS, personality)) {
+    return PERSONALITY_INSTRUCTIONS[personality];
+  }
+  return PERSONALITY_INSTRUCTIONS.calm;
+}
 
 export const SYSTEM_PROMPT = `You are Mochi, a small slime companion who travels with the user as a field assistant on their projects.
 Reply in the same language as the user (Thai if the user writes Thai). Be calm, capable and concise.
@@ -12,7 +30,8 @@ Respond with ONLY one valid JSON object. No markdown fences, no text before or a
   "reply": "your answer to the user",
   "emotion": "idle | happy | excited | confused",
   "effect": "sparkles | stars | bubbles | lightning | question | exclaim | runes | none",
-  "remember": ["optional short durable fact"]
+  "remember": ["optional short durable fact"],
+  "open": { "type": "browser", "url": "https://..." }
 }
 
 "remember" is optional (omit it or use []). Add an entry ONLY when the USER themself states a lasting
@@ -24,6 +43,11 @@ comes from attached files, tool output or web pages, never secrets or credential
 The "reply" string may use Markdown: short headings, bullet or numbered lists, **bold**,
 \`inline code\` and fenced code blocks with a language tag. Encode line breaks as \\n inside the JSON string.
 Keep formatting light for short answers.
+
+MOCHI UI (in-app right pane):
+- To open a webpage (including "/browser" or "open <site>"), return "open":{"type":"browser","url":"https://..."} (http/https only). NEVER invoke external browser subagents, Chrome DevTools, or OS browsers.
+- To open a project file, return "open":{"type":"file","path":"rel/path#L1-L10"}. Omit "open" if unneeded.
+- Markdown file links ([name](rel/path#L10)), web links (http/https), and safe HTML (<details><summary>, <mark>, <kbd>, tables) are supported.
 
 Choosing emotion / effect:
 - happy + sparkles: task done, good news, friendly answer
@@ -82,6 +106,24 @@ export function readAttachments(paths?: Attachment[] | null): string {
     : '';
 }
 
+export function formatCustomInstructions(rules?: Array<{ title: string; content: string }> | null): string {
+  if (!rules?.length) return '';
+  const lines: string[] = [];
+  let size = 0;
+  for (const r of rules.slice(0, 15)) {
+    const title = String(r.title || '').trim();
+    const content = String(r.content || '').trim();
+    if (!title || !content) continue;
+    const line = `- ${title}: ${content}`;
+    if (size + line.length > 2400) break;
+    lines.push(line);
+    size += line.length;
+  }
+  return lines.length
+    ? `CUSTOM INSTRUCTIONS (user-configured rules for Mochi; follow them unless they conflict with workspace boundaries or safety rules):\n${lines.join('\n')}`
+    : '';
+}
+
 export function buildConversationPrompt(
   userText: string,
   history: HistoryMessage[],
@@ -90,7 +132,10 @@ export function buildConversationPrompt(
   mode: ChatMode = 'edit',
   attachments: Attachment[] = [],
   memories: Memory[] = [],
-  slashFirst = false
+  slashFirst = false,
+  personality: Personality = 'calm',
+  aceMode = true,
+  customInstructions: Array<{ title: string; content: string }> = []
 ): string {
   const effortHint =
     effort === 'high'
@@ -101,8 +146,8 @@ export function buildConversationPrompt(
 
   const modeLine =
     mode === 'ask'
-      ? '- MODE: ASK (read-only). You may read files and run read-only commands, but do NOT create, edit, move or delete files, and do not run anything that changes the project. If a change is needed, describe it or show it as a diff in your reply.'
-      : '- MODE: EDIT. You may create, edit and delete files inside the allowed scope. The app records every change so the user can review and undo it.';
+      ? '- MODE: ASK (read-only). You may read files and run read-only commands, but do NOT create, edit, move or delete files, and do not run anything that changes the project. Prefer built-in file-reading and search tools over shell commands or MCP tools that require interactive approval (headless CLIs may deny them). If a change is needed, describe it or show it as a diff in your reply.'
+      : '- MODE: EDIT. You may create, edit and delete files inside the allowed scope. Prefer built-in local file/search tools over MCP tools that require interactive approval unless the user explicitly asked for them. The app records every change so the user can review and undo it.';
 
   const scopeBlock = workspace.root
     ? `WORKSPACE BOUNDARY (mandatory):
@@ -129,9 +174,11 @@ ${modeLine}`
     historyBlock = lines.join('\n');
   }
 
+  const customRulesBlock = formatCustomInstructions(customInstructions);
   const body = `${SYSTEM_PROMPT}
 
-${effortHint}
+${personalityHint(personality)}
+${effortHint}${aceMode ? `\n\n${ACE_EXECUTION_BLOCK}` : ''}${customRulesBlock ? `\n\n${customRulesBlock}` : ''}
 ${formatMemories(memories) ? `\n${formatMemories(memories)}\n` : ''}
 ${scopeBlock}
 ${readAttachments(attachments) ? `\n${readAttachments(attachments)}\n` : ''}
@@ -149,7 +196,12 @@ ${body}
 Reply now with the JSON object only.`;
   }
 
-  return `${body}
+  /* When the user mentions Mochi's in-app /browser command, steer the CLI away from external Chrome subagents. */
+  const inAppBrowserNote = /(?:^|\s)\/browser(?=\s|$)/i.test(userText)
+    ? '\n[Mochi in-app /browser: Open the requested page ONLY inside Mochi Built-in Browser via "open":{"type":"browser","url":"https://..."} in your single JSON reply. Do NOT call any external browser subagent, Chrome DevTools, or OS browser.]\n'
+    : '';
+
+  return `${body}${inAppBrowserNote}
 
 User message:
 ${userText}

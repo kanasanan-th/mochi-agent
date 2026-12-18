@@ -61,11 +61,13 @@ export function sanitizeActivity(value: unknown): Activity | null {
       if (!isRecord(raw)) continue;
       const kind = typeof raw.kind === 'string' && KINDS.has(raw.kind) ? (raw.kind as ActivityKind) : 'tool';
       const status = typeof raw.status === 'string' && STATUSES.has(raw.status) ? (raw.status as ActivityStatus) : 'ok';
+      const out = text(raw.output, ACTIVITY_LIMITS.output);
       items.push({
         id: text(raw.id, 80),
         kind,
         name: text(raw.name, 80) || 'tool',
         detail: text(raw.detail, ACTIVITY_LIMITS.detail),
+        ...(out ? { output: out } : {}),
         status,
         startedAt: num(raw.startedAt) ?? 0,
         ms: num(raw.ms)

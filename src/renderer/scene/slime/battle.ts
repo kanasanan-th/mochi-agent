@@ -18,6 +18,7 @@ export function startBattle(
   { mode = 'ask', effort = 'medium', unlockedSkills = ['water_blade'], monster, skill }: StartBattleOptions = {}
 ) {
   if (!slime.battleEnabled) return;
+  slime._ensureBattleStage();
   const pool = skill ? [skill] : slime._skillPool(unlockedSkills, mode, effort);
   const firstSkill = pool[Math.floor(Math.random() * pool.length)];
 

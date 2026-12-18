@@ -31,6 +31,7 @@ export const DEFAULT_PREFS: CompanionPrefs = {
   enabled: true,
   level: 'normal',
   clipboard: false, // reading the clipboard is opt-in
+  meetingWatch: false, // reading foreground window title for meeting auto-quiet is opt-in
   categories: { work: true, health: true, quest: true, mood: true, tip: true, clipboard: true }
 };
 
@@ -44,6 +45,7 @@ export function normalizePrefs(raw: unknown): CompanionPrefs {
   if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled;
   if (typeof raw.level === 'string' && Object.hasOwn(LEVELS, raw.level)) out.level = raw.level as CompanionLevel;
   if (typeof raw.clipboard === 'boolean') out.clipboard = raw.clipboard;
+  if (typeof raw.meetingWatch === 'boolean') out.meetingWatch = raw.meetingWatch;
   const cats = isRecord(raw.categories) ? raw.categories : {};
   for (const c of CATEGORIES) {
     const v = cats[c];

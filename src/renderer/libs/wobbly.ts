@@ -126,13 +126,15 @@ export interface DragSpring {
 
 export const DRAG_WOBBLE = {
   /* Drag speed (px/s) that moves a spring all the way. */
-  fullSpeed: 1600,
+  fullSpeed: 900,
   /* Spring constants: higher stiffness = quicker, lower damping = more jiggle. */
   stiffness: 170,
-  damping: 11,
-  /* How far a full spring moves the chat: skew in degrees and stretch as a fraction. */
-  maxSkewDeg: 1.1,
-  maxStretch: 0.02,
+  damping: 8.5,
+  /* How far a full spring moves the chat: horizontal lag (px), tilt (deg), shear (deg), and stretch. */
+  maxShiftPx: 12,
+  maxRotateDeg: 3.2,
+  maxSkewDeg: 4.2,
+  maxStretch: 0.045,
   /* Overshoot cap so a violent flick cannot throw the chat out of the window. */
   limit: 1.25
 } as const;
@@ -162,10 +164,16 @@ export const isSettled = (s: DragSpring): boolean =>
   Math.abs(s.sway) < 0.004 && Math.abs(s.swayV) < 0.02 && Math.abs(s.stretch) < 0.004 && Math.abs(s.stretchV) < 0.02;
 
 export function dragTransform(s: DragSpring): string {
-  const skew = (s.sway * DRAG_WOBBLE.maxSkewDeg).toFixed(3);
+  const txVal = s.sway * DRAG_WOBBLE.maxShiftPx;
+  const rotVal = s.sway * DRAG_WOBBLE.maxRotateDeg;
+  /* With transform-origin at the bottom (the slime), positive skewX leans the top edge left. */
+  const skewVal = -s.sway * DRAG_WOBBLE.maxSkewDeg;
+  const tx = (Math.abs(txVal) < 1e-6 ? 0 : txVal).toFixed(2);
+  const rot = (Math.abs(rotVal) < 1e-6 ? 0 : rotVal).toFixed(3);
+  const skew = (Math.abs(skewVal) < 1e-6 ? 0 : skewVal).toFixed(3);
   const sy = (1 + s.stretch * DRAG_WOBBLE.maxStretch).toFixed(4);
   const sx = (1 - s.stretch * DRAG_WOBBLE.maxStretch * 0.5).toFixed(4);
-  return `scale(${sx}, ${sy}) skewX(${skew}deg)`;
+  return `translateX(${tx}px) rotate(${rot}deg) scale(${sx}, ${sy}) skewX(${skew}deg)`;
 }
 
 export interface DragWobble {

@@ -36,7 +36,12 @@ export function createCompanion(deps: CompanionDeps): Companion {
   let lastActive = t0;
   let sessionStart = t0;
   let pendingAway: { min: number; since: number } | null = null; // for one tick after the user comes back
-  let snap: Required<CompanionSnapshot> & { at: number } = { at: 0, git: { isRepo: false }, clipboardText: '' };
+  let snap: Required<CompanionSnapshot> & { at: number } = {
+    at: 0,
+    git: { isRepo: false },
+    clipboardText: '',
+    inMeeting: false
+  };
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const persist = () => deps.save?.({ prefs, memory });
@@ -81,7 +86,8 @@ export function createCompanion(deps: CompanionDeps): Companion {
         snap = {
           at: t,
           git: s?.git || { isRepo: false },
-          clipboardText: prefs.clipboard ? s?.clipboardText || '' : ''
+          clipboardText: prefs.clipboard ? s?.clipboardText || '' : '',
+          inMeeting: prefs.meetingWatch ? Boolean(s?.inMeeting) : false
         };
       } catch {
         snap = { ...snap, at: t };
@@ -92,7 +98,7 @@ export function createCompanion(deps: CompanionDeps): Companion {
     return {
       now: t,
       hour: new Date(t).getHours(),
-      busy: Boolean(st.busy),
+      busy: Boolean(st.busy || (prefs.meetingWatch && snap.inMeeting)),
       activeMin: (t - sessionStart) / MIN,
       awayMin: pendingAway ? pendingAway.min : 0,
       finishedWhileAway: jf.finishedWhileAway,

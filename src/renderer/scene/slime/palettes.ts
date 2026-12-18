@@ -33,3 +33,18 @@ export const toColor = (hex: string): THREE.Color => new THREE.Color(hex);
     p.glow = shift(p.glow, -0.03, 1.0);
   }
 }
+
+/* Color-only elemental skin overrides. "aqua" returns the untouched original PALETTES so the classic slime never changes. */
+export const SKIN_PALETTES: Record<string, Omit<PaletteDef, 'glowAmt'>> = {
+  forest: { top: '#b2f0c8', bottom: '#5fc68a', deep: '#2f8f5b', glow: '#b8ffcf' },
+  ember: { top: '#ffd8a8', bottom: '#f0955a', deep: '#c85a32', glow: '#ffe29c' },
+  sakura: { top: '#ffd8eb', bottom: '#f29bc4', deep: '#c85d92', glow: '#ffe6f2' },
+  void: { top: '#d2c4ff', bottom: '#9b82f2', deep: '#5c42b8', glow: '#dfd4ff' }
+};
+
+export function applySkinColors(base: PaletteDef, skin: string): PaletteDef {
+  if (!skin || skin === 'aqua') return base;
+  const override = SKIN_PALETTES[skin];
+  if (!override) return base;
+  return { ...override, glowAmt: base.glowAmt };
+}

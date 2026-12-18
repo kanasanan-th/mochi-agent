@@ -1,4 +1,4 @@
-import type { CosmeticKey, Rank, SkillUnlock } from '../../types/progression.types';
+import type { CosmeticKey, Rank, SkillUnlock, SkinKey } from '../../types/progression.types';
 
 const RANKS: Rank[] = [
   { minLevel: 1, id: 'slime', name: 'Slime', titleTh: 'สไลม์เริ่มต้น' },
@@ -18,6 +18,16 @@ const COSMETIC_UNLOCKS: Record<CosmeticKey, number> = {
 
 const COSMETIC_KEYS: readonly CosmeticKey[] = ['darkAura', 'magicRing', 'halo', 'crown', 'prism'];
 
+const SKIN_UNLOCKS: Record<SkinKey, number> = {
+  aqua: 1,
+  forest: 3,
+  ember: 6,
+  sakura: 10,
+  void: 15
+};
+
+const SKIN_KEYS: readonly SkinKey[] = ['aqua', 'forest', 'ember', 'sakura', 'void'];
+
 const SKILL_UNLOCKS: SkillUnlock[] = [
   { id: 'water_blade', name: 'Water Blade', minLevel: 1 },
   { id: 'slime_bullet', name: 'Slime Bullet', minLevel: 2 },
@@ -33,4 +43,13 @@ const SKILL_UNLOCKS: SkillUnlock[] = [
 const HERB_COOLDOWN_MS = 30_000;
 const DAILY_CHEST_BONUS = 80;
 
-export { RANKS, COSMETIC_UNLOCKS, COSMETIC_KEYS, SKILL_UNLOCKS, HERB_COOLDOWN_MS, DAILY_CHEST_BONUS };
+export {
+  RANKS,
+  COSMETIC_UNLOCKS,
+  COSMETIC_KEYS,
+  SKIN_UNLOCKS,
+  SKIN_KEYS,
+  SKILL_UNLOCKS,
+  HERB_COOLDOWN_MS,
+  DAILY_CHEST_BONUS
+};

@@ -3,6 +3,7 @@ import { $ } from '../utils/dom';
 import { els } from '../store/elements';
 import { api } from '../libs/api';
 import { setChatOpen, switchTab } from '../pages/shell';
+import { focusPillText } from '../pages/productivity';
 
 // ---------------------------------------------------------------------------
 /* Slime behaviours tied to the work: a small copy per running job, a status
@@ -12,13 +13,25 @@ export const wpText = $('wp-text');
 export const wpJobs = $('wp-jobs');
 export function updateWorkPill() {
   const running = state.jobs.filter((j) => j.status === 'running');
-  const show = running.length > 0 && !state.settings.chat_open && els.speechToast.classList.contains('hidden');
+  const focusText = running.length === 0 ? focusPillText() : null;
+  const show =
+    (running.length > 0 || Boolean(focusText)) &&
+    !state.settings.chat_open &&
+    els.speechToast.classList.contains('hidden');
   els.workPill.classList.toggle('hidden', !show);
   if (!show) return;
-  const oldest = Math.min(...running.map((j) => j.startedAt || Date.now()));
-  const secs = Math.max(0, Math.round((Date.now() - oldest) / 1000));
-  wpText.textContent = `Working · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  wpJobs.textContent = running.length > 1 ? `${running.length} jobs` : '';
+  const stopBtn = $('wp-stop');
+  if (running.length > 0) {
+    stopBtn.classList.remove('hidden');
+    const oldest = Math.min(...running.map((j) => j.startedAt || Date.now()));
+    const secs = Math.max(0, Math.round((Date.now() - oldest) / 1000));
+    wpText.textContent = `Working · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    wpJobs.textContent = running.length > 1 ? `${running.length} jobs` : '';
+  } else if (focusText) {
+    stopBtn.classList.add('hidden');
+    wpText.textContent = focusText;
+    wpJobs.textContent = '';
+  }
 }
 export const MAX_MINIS = 4;
 export const miniEls = new Map<number, { el: HTMLButtonElement; leaving: boolean }>(); // job id -> { el, leaving }

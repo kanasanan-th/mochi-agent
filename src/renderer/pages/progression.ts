@@ -9,6 +9,7 @@ import { api } from '../libs/api';
 import { FOOD_LINES, SKILL_NAMES } from '../store/constants';
 import { showInsight } from './companion';
 import { switchTab } from './shell';
+import { syncNavDrawer } from '../components/nav-drawer';
 import type { AchievementUnlock, ProgressionSnapshot, RpgEvent } from '../../shared/types/slime-api';
 import type { ProgressEvent } from '../types/ui';
 
@@ -19,11 +20,13 @@ export function applyProgression(
   if (!next) return;
   state.progression = next;
   if (els.lvLabel) els.lvLabel.textContent = `Lv.${next.level}`;
+  syncNavDrawer();
   if (els.lvBarFill) {
     const pct = Math.min(100, Math.round((next.xp / Math.max(1, next.xpNeeded)) * 100));
     els.lvBarFill.style.width = `${pct}%`;
   }
   slime.setIdleSkills(next.unlockedSkills);
+  slime.setSkin(next.activeSkin || 'aqua');
   slime.setRpgPrefs({
     meadow: next.prefs?.meadow !== false,
     battle: next.prefs?.battle !== false,

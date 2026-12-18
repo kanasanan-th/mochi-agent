@@ -1,0 +1,1483 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mochi — Playwright Testing, Video Replay &amp; Project Sync Mock-up (v3)</title>
+    <style>
+      :root {
+        --bg: #15171c;
+        --surface: #1b1e25;
+        --surface-2: #22262f;
+        --surface-3: #282d37;
+        --raised: #2e3440;
+        --code-bg: #0f1115;
+        --text: #e6e9ef;
+        --text-2: #c4cad4;
+        --text-strong: #ffffff;
+        --muted: #9aa3b2;
+        --faint: #7a8393;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --ok: #5fc68a;
+        --ok-soft: rgba(95, 198, 138, 0.14);
+        --edit: #f0b95a;
+        --edit-bg: rgba(240, 185, 90, 0.14);
+        --danger: #c95b4f;
+        --danger-soft: rgba(201, 91, 79, 0.14);
+        --danger-text: #f3a59c;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-soft: rgba(255, 255, 255, 0.06);
+        --tint-1: rgba(255, 255, 255, 0.04);
+        --tint-2: rgba(255, 255, 255, 0.08);
+        --radius: 12px;
+        --font: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+        --font-mono: 'Cascadia Code', 'Consolas', monospace;
+      }
+      body.wireframe {
+        --bg: #f6f6f6;
+        --surface: #ffffff;
+        --surface-2: #efefef;
+        --surface-3: #e3e3e3;
+        --raised: #dedede;
+        --code-bg: #f9f9f9;
+        --text: #111111;
+        --text-2: #333333;
+        --text-strong: #000000;
+        --muted: #555555;
+        --faint: #666666;
+        --accent: #222222;
+        --accent-ink: #ffffff;
+        --ok: #222222;
+        --ok-soft: #e6e6e6;
+        --edit: #222222;
+        --edit-bg: #e8e8e8;
+        --danger: #222222;
+        --danger-soft: #e5e5e5;
+        --danger-text: #111111;
+        --line: #b5b5b5;
+        --line-soft: #cccccc;
+        --tint-1: #f0f0f0;
+        --tint-2: #e2e2e2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 18px;
+        background: #0d0f13;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      body.wireframe {
+        background: #eaeaea;
+      }
+      .icon {
+        display: inline-block;
+        flex-shrink: 0;
+        vertical-align: middle;
+      }
+
+      /* Top Mockup Switcher */
+      .toolbar {
+        max-width: 1140px;
+        margin: 0 auto 14px;
+        padding: 10px 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toolbar h1 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text-strong);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .btn {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 10px;
+        min-height: 28px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+      }
+      .btn:hover {
+        background: var(--surface-3);
+      }
+      .btn.active,
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .btn.danger {
+        background: var(--danger-soft);
+        color: var(--danger-text);
+        border-color: var(--danger);
+      }
+      .btn.sm {
+        padding: 3px 8px;
+        min-height: 24px;
+        font-size: 11.5px;
+      }
+      .btn.icon-only {
+        padding: 0;
+        width: 26px;
+        height: 26px;
+        min-height: 26px;
+      }
+
+      /* Workspace Split Layout */
+      .workspace {
+        max-width: 1140px;
+        margin: 0 auto;
+        height: 730px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+      }
+
+      /* Left Chat Pane */
+      .chat-pane {
+        flex: 1;
+        min-width: 320px;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+      }
+      .chat-head {
+        height: 44px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--surface);
+      }
+      .chat-head-title {
+        font-weight: 600;
+        color: var(--text-strong);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pill {
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--muted);
+        border: 1px solid var(--line);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .pill.ok {
+        background: var(--ok-soft);
+        color: var(--ok);
+        border-color: transparent;
+      }
+      .pill.warn {
+        background: var(--edit-bg);
+        color: var(--edit);
+        border-color: transparent;
+      }
+      .pill.err {
+        background: var(--danger-soft);
+        color: var(--danger-text);
+        border-color: transparent;
+      }
+      .chat-body {
+        flex: 1;
+        padding: 14px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .msg {
+        max-width: 88%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 12.5px;
+      }
+      .msg.user {
+        align-self: flex-end;
+        background: #2a3a4f;
+        color: var(--text-strong);
+      }
+      body.wireframe .msg.user {
+        background: #dddddd;
+        color: #000000;
+      }
+      .msg.ai {
+        align-self: flex-start;
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .chat-composer {
+        padding: 10px 12px;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .composer-box {
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+        color: var(--muted);
+        font-size: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* Right Inspector Drawer (Playwright Tab) */
+      .inspector {
+        width: 500px;
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+      }
+      .insp-head {
+        height: 44px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .insp-title {
+        font-weight: 600;
+        color: var(--text-strong);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .insp-subtabs {
+        display: flex;
+        gap: 4px;
+        padding: 8px 12px 0;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .subtab {
+        padding: 6px 10px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--muted);
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .subtab:hover {
+        color: var(--text);
+      }
+      .subtab.active {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+        font-weight: 600;
+      }
+      .insp-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Cards */
+      .card {
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card.banner-login {
+        background: var(--edit-bg);
+        border-color: var(--edit);
+      }
+      .card.banner-error {
+        background: var(--danger-soft);
+        border-color: var(--danger);
+      }
+      .sec-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sec-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .field-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      select {
+        background: var(--code-bg);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 8px;
+        font: inherit;
+        font-size: 12px;
+        flex: 1;
+        min-height: 28px;
+      }
+      .meta-line {
+        font-size: 11.5px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+      }
+
+      /* Synced Suite Strip */
+      .sync-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .sync-item {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 9px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sync-item-main {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      .sync-path {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tag {
+        font-size: 10.5px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--surface-3);
+        color: var(--text-2);
+        border: 1px solid var(--line);
+      }
+
+      /* Test Results */
+      .test-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .test-row {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .test-row.fail {
+        border-color: var(--danger);
+      }
+      .test-row-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .test-name {
+        font-weight: 500;
+        color: var(--text-strong);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .dot.ok {
+        background: var(--ok);
+      }
+      .dot.fail {
+        background: var(--danger);
+      }
+      .dot.run {
+        background: var(--accent);
+      }
+      .dot.idle {
+        background: var(--faint);
+      }
+      .err-box {
+        background: var(--code-bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 7px 8px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--danger-text);
+        white-space: pre-wrap;
+      }
+
+      /* Video Replay Player */
+      .video-card {
+        background: var(--code-bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .video-top-bar {
+        padding: 6px 10px;
+        background: var(--surface-3);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11.5px;
+        color: var(--text-2);
+      }
+      .video-viewport {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: linear-gradient(155deg, var(--surface-2), var(--code-bg));
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 12px;
+      }
+      .video-browser-chrome {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+      }
+      .v-addr {
+        height: 24px;
+        padding: 0 8px;
+        background: var(--surface-2);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .v-body {
+        flex: 1;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+      }
+      .v-ui-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .v-mock-btn {
+        padding: 4px 9px;
+        border-radius: 6px;
+        font-size: 11px;
+        border: 1px solid var(--line);
+        background: var(--surface-3);
+        color: var(--text);
+      }
+      .v-mock-btn.lit {
+        border-color: var(--accent);
+        background: var(--tint-2);
+        color: var(--text-strong);
+      }
+      .v-mock-btn.err-lit {
+        border-color: var(--danger);
+        background: var(--danger-soft);
+        color: var(--danger-text);
+      }
+      .v-cursor {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--accent);
+        background: rgba(124, 196, 242, 0.25);
+        transform: translate(-50%, -50%);
+        transition:
+          left 0.35s ease,
+          top 0.35s ease;
+        pointer-events: none;
+      }
+      .v-rec-badge {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        font-size: 10px;
+        font-family: var(--font-mono);
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(15, 17, 21, 0.78);
+        border: 1px solid var(--line);
+        color: var(--text);
+      }
+      .video-controls {
+        padding: 8px 10px;
+        background: var(--surface-2);
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .seek-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .seek-bar {
+        flex: 1;
+        height: 6px;
+        background: var(--code-bg);
+        border-radius: 999px;
+        position: relative;
+        cursor: pointer;
+      }
+      .seek-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent);
+        border-radius: 999px;
+      }
+      .seek-fail-mark {
+        position: absolute;
+        top: -2px;
+        left: 88%;
+        width: 4px;
+        height: 10px;
+        border-radius: 2px;
+        background: var(--danger);
+      }
+      .video-btn-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .video-btn-group {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      /* Timestamp Bookmarks */
+      .bookmark-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .bm-item {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 9px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        cursor: pointer;
+        text-align: left;
+        width: 100%;
+        color: var(--text);
+        font: inherit;
+        font-size: 12px;
+      }
+      .bm-item:hover {
+        background: var(--surface-3);
+      }
+      .bm-item.active {
+        border-color: var(--accent);
+        background: var(--tint-2);
+      }
+      .bm-item.fail-bm {
+        border-color: var(--danger);
+      }
+
+      /* Progress bar */
+      .prog-track {
+        height: 6px;
+        background: var(--code-bg);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .prog-fill {
+        height: 100%;
+        width: 58%;
+        background: var(--accent);
+        border-radius: 999px;
+      }
+
+      /* Empty / Not Found */
+      .empty-box {
+        padding: 24px 14px;
+        text-align: center;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+      }
+      .empty-box strong {
+        color: var(--text-strong);
+      }
+
+      /* Right Rail */
+      .rail {
+        width: 40px;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 8px 0;
+        gap: 6px;
+      }
+      .rail-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .rail-btn.active {
+        background: var(--surface-2);
+        color: var(--accent);
+        border-color: var(--line);
+      }
+
+      .state-panel {
+        display: none;
+      }
+      .state-panel.active {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .notes {
+        max-width: 1140px;
+        margin: 14px auto 0;
+        padding: 12px 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        font-size: 12px;
+        color: var(--text-2);
+      }
+      .notes h2 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: var(--text-strong);
+      }
+      .notes ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>
+        <span data-icon="flask" data-size="16"></span>
+        Mochi Mock-up (v3) — Playwright Runner, Video Replay &amp; Project Sync
+      </h1>
+      <div class="controls">
+        <button class="btn active" data-state="ready">1. ปกติ &amp; Sync</button>
+        <button class="btn" data-state="replay">2. Video Replay (.webm)</button>
+        <button class="btn" data-state="login">3. กำลัง Login</button>
+        <button class="btn" data-state="running">4. กำลังรัน (Recording)</button>
+        <button class="btn" data-state="empty">5. ว่าง (Empty)</button>
+        <button class="btn" data-state="notfound">6. ไม่พบไฟล์เทส</button>
+        <button class="btn" data-state="error">7. ผิดพลาด / No Browser</button>
+        <button class="btn" id="toggle-wireframe">Wireframe / High-Fi</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- Left: Chat Pane -->
+      <section class="chat-pane">
+        <header class="chat-head">
+          <div class="chat-head-title">
+            <span>Mochi · ai-pet</span>
+            <span class="pill">Edit</span>
+          </div>
+          <span class="pill ok">
+            <span data-icon="check" data-size="12"></span>
+            Playwright · Edge
+          </span>
+        </header>
+        <div class="chat-body">
+          <div class="msg user">ช่วย sync เทส E2E ของโปรเจกต์ แล้วรันหน้า Checkout พร้อมบันทึกวิดีโอการทดสอบหน่อย</div>
+          <div class="msg ai">
+            ซิงก์ไฟล์เทสจากโปรเจกต์แล้ว (พบ <span class="mono">test/e2e/</span> 4 ไฟล์ และสคริปต์
+            <span class="mono">npm run test:e2e</span>) เปิดบันทึกวิดีโอ <strong>On (WebM)</strong> ไว้เรียบร้อยครับ
+          </div>
+          <div class="msg ai">
+            <strong>ผลรันล่าสุด:</strong> ผ่าน 2 · ตก 1 (<span class="mono">checkout.spec.ts:42</span>)<br />
+            บันทึกวิดีโอ <span class="mono">checkout-confirm.webm (4.8s)</span> ไว้แล้ว กดแท็บ <strong>Video Replay</strong>
+            ด้านขวาเพื่อดูย้อนหลังหรือส่งช่วงที่ตกให้ผมช่วยแก้ได้เลยครับ
+          </div>
+        </div>
+        <footer class="chat-composer">
+          <div class="composer-box">
+            <span>พิมพ์ข้อความ หรือ /test เพื่อเปิดแถบ Playwright...</span>
+            <span class="pill">Ctrl+Enter</span>
+          </div>
+        </footer>
+      </section>
+
+      <!-- Middle: Right Inspector (Playwright Tab) -->
+      <aside class="inspector" aria-label="Playwright Test Inspector">
+        <header class="insp-head">
+          <div class="insp-title">
+            <span data-icon="flask" data-size="16"></span>
+            <span>Playwright Tests</span>
+            <span class="pill" id="runtime-pill">msedge · Ready</span>
+          </div>
+          <button class="btn sm" title="ซิงก์ไฟล์เทสและสคริปต์จากโปรเจกต์">
+            <span data-icon="refresh" data-size="12"></span>
+            Sync Project
+          </button>
+        </header>
+
+        <div class="insp-subtabs" role="tablist">
+          <button class="subtab active" data-state-tab="ready" role="tab">
+            <span data-icon="play" data-size="12"></span>
+            Runner &amp; Sync
+          </button>
+          <button class="subtab" data-state-tab="replay" role="tab">
+            <span data-icon="video" data-size="12"></span>
+            Video Replay (2)
+          </button>
+        </div>
+
+        <div class="insp-body">
+          <!-- STATE 1: READY + PROJECT SYNC + VIDEO RECORDING OPTION -->
+          <div class="state-panel active" id="state-ready">
+            <div class="card">
+              <div class="sec-row">
+                <span class="sec-label">
+                  <span data-icon="lock" data-size="12"></span>
+                  Target &amp; Auth Profile
+                </span>
+                <button class="btn sm">
+                  <span data-icon="plus" data-size="12"></span>
+                  Profile
+                </button>
+              </div>
+              <div class="field-row">
+                <select aria-label="Auth Profile">
+                  <option>staging-admin · Web (https://staging.example.com)</option>
+                  <option>local-dev · Web (http://localhost:3000)</option>
+                  <option>mochi-desktop · Electron (dist-electron/main.cjs)</option>
+                </select>
+              </div>
+              <div class="meta-line">
+                <span class="pill ok">
+                  <span data-icon="shield" data-size="12"></span>
+                  Session พร้อมใช้ · 12 นาทีก่อน
+                </span>
+                <span>safeStorage</span>
+              </div>
+              <div class="field-row">
+                <button class="btn sm">
+                  <span data-icon="lock" data-size="12"></span>
+                  Login ใหม่
+                </button>
+                <button class="btn sm">
+                  <span data-icon="trash" data-size="12"></span>
+                  ล้าง Session
+                </button>
+                <button class="btn sm">
+                  <span data-icon="settings" data-size="12"></span>
+                  ตั้งค่า
+                </button>
+              </div>
+            </div>
+
+            <!-- Project Test Sync Card -->
+            <div class="card">
+              <div class="sec-row">
+                <span class="sec-label">
+                  <span data-icon="folder" data-size="12"></span>
+                  Synced Project Tests · 4 ไฟล์
+                </span>
+                <span class="pill">test:e2e</span>
+              </div>
+              <div class="meta-line">
+                <span>ซิงก์จาก <span class="mono">package.json</span> และ <span class="mono">test/e2e/</span></span>
+              </div>
+              <div class="sync-grid">
+                <div class="sync-item">
+                  <div class="sync-item-main">
+                    <span class="dot fail"></span>
+                    <span class="sync-path">test/e2e/checkout.spec.ts</span>
+                    <span class="tag">spec</span>
+                  </div>
+                  <div class="field-row">
+                    <button class="btn sm" data-jump="replay" title="ดูวิดีโอ Replay">
+                      <span data-icon="video" data-size="12"></span>
+                      Video
+                    </button>
+                    <button class="btn primary sm" title="รันไฟล์นี้">
+                      <span data-icon="play" data-size="12"></span>
+                      Run
+                    </button>
+                  </div>
+                </div>
+                <div class="sync-item">
+                  <div class="sync-item-main">
+                    <span class="dot ok"></span>
+                    <span class="sync-path">test/e2e/app.e2e.ts</span>
+                    <span class="tag">project</span>
+                  </div>
+                  <button class="btn sm" title="รันไฟล์นี้">
+                    <span data-icon="play" data-size="12"></span>
+                    Run
+                  </button>
+                </div>
+                <div class="sync-item">
+                  <div class="sync-item-main">
+                    <span class="dot ok"></span>
+                    <span class="sync-path">test/e2e/workspace.e2e.ts</span>
+                    <span class="tag">project</span>
+                  </div>
+                  <button class="btn sm" title="รันไฟล์นี้">
+                    <span data-icon="play" data-size="12"></span>
+                    Run
+                  </button>
+                </div>
+              </div>
+              <div class="field-row">
+                <select aria-label="Browser Mode" style="max-width: 108px">
+                  <option>Headless</option>
+                  <option>Headed</option>
+                </select>
+                <select aria-label="Record Video" style="max-width: 146px">
+                  <option>Video: Always</option>
+                  <option>Video: On Fail</option>
+                  <option>Video: Off</option>
+                </select>
+                <button class="btn sm" style="flex: 1">
+                  <span data-icon="play" data-size="12"></span>
+                  Run All Synced
+                </button>
+              </div>
+            </div>
+
+            <!-- Latest Results -->
+            <div class="sec-row">
+              <span class="sec-label">ผลรันล่าสุด · 2 ผ่าน / 1 ตก (4.8s)</span>
+              <button class="btn sm">
+                <span data-icon="tools" data-size="12"></span>
+                ส่งผลที่ตกให้ Agent แก้
+              </button>
+            </div>
+
+            <div class="test-list">
+              <div class="test-row">
+                <div class="test-row-top">
+                  <span class="test-name"><span class="dot ok"></span>เปิดหน้า Dashboard ด้วย Session ที่บันทึกไว้</span>
+                  <div class="field-row">
+                    <span class="mono">1.1s</span>
+                    <button class="btn sm" data-jump="replay">
+                      <span data-icon="video" data-size="12"></span>
+                      Watch
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="test-row fail">
+                <div class="test-row-top">
+                  <span class="test-name"><span class="dot fail"></span>ยืนยันคำสั่งซื้อและแสดงใบเสร็จ</span>
+                  <div class="field-row">
+                    <span class="mono">2.3s</span>
+                    <button class="btn sm" data-jump="replay">
+                      <span data-icon="video" data-size="12"></span>
+                      Watch
+                    </button>
+                  </div>
+                </div>
+                <div class="err-box">
+                  Error: expect(locator('[data-testid="receipt-id"]')).toBeVisible() Expected: visible | Received:
+                  hidden (timeout 2000ms) [Secret redacted: Authorization header omitted]
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE 2: VIDEO REPLAY (.webm) -->
+          <div class="state-panel" id="state-replay">
+            <div class="field-row">
+              <select aria-label="เลือกวิดีโอการทดสอบ" id="video-select">
+                <option value="checkout">checkout-confirm.webm · Failed (00:04.8)</option>
+                <option value="dashboard">dashboard-session.webm · Passed (00:01.1)</option>
+              </select>
+              <button class="btn sm" title="เปิดไฟล์วิดีโอ .webm ภายนอก">
+                <span data-icon="external" data-size="12"></span>
+                Open .webm
+              </button>
+            </div>
+
+            <div class="video-card">
+              <div class="video-top-bar">
+                <span class="mono">checkout-confirm.webm · 1280×720 · VP9</span>
+                <span class="pill err" id="v-status-badge">Failed @ 00:04.2</span>
+              </div>
+
+              <!-- Simulated HTML5 <video> Viewport -->
+              <div class="video-viewport">
+                <div class="video-browser-chrome">
+                  <div class="v-addr">
+                    <span id="v-url">https://staging.example.com/checkout</span>
+                    <span id="v-phase">Playing</span>
+                  </div>
+                  <div class="v-body">
+                    <div class="v-ui-row">
+                      <strong style="font-size: 12px; color: var(--text-strong)">Checkout · Staging</strong>
+                      <span class="pill ok">staging-admin</span>
+                    </div>
+                    <div class="v-ui-row">
+                      <span class="v-mock-btn" id="v-el-add">Add Item</span>
+                      <span class="v-mock-btn" id="v-el-submit">Submit Order</span>
+                      <span class="v-mock-btn" id="v-el-receipt">Receipt ID (hidden)</span>
+                    </div>
+                    <div class="meta-line" id="v-caption">
+                      กำลังแสดงวิดีโอที่ Playwright เรนเดอร์จากการรันเทสจริง (HTML5 &lt;video&gt; .webm)
+                    </div>
+                    <div class="v-cursor" id="v-cursor" style="left: 20%; top: 52%"></div>
+                  </div>
+                </div>
+                <span class="v-rec-badge" id="v-timecode">00:00.0 / 00:04.8</span>
+              </div>
+
+              <!-- Video Player Controls -->
+              <div class="video-controls">
+                <div class="seek-row">
+                  <span class="mono" id="v-cur-t">00:00.0</span>
+                  <div class="seek-bar" id="v-seek-bar" title="คลิกเพื่อเลื่อนเวลาวิดีโอ">
+                    <div class="seek-fill" id="v-seek-fill"></div>
+                    <div class="seek-fail-mark" title="จุดที่เทสตก (00:04.2)"></div>
+                  </div>
+                  <span class="mono">00:04.8</span>
+                </div>
+
+                <div class="video-btn-row">
+                  <div class="video-btn-group">
+                    <button class="btn primary sm" id="v-play-btn">
+                      <span data-icon="play" data-size="12"></span>
+                      <span id="v-play-label">Play</span>
+                    </button>
+                    <button class="btn icon-only" id="v-rew-btn" title="ย้อนกลับ 1 วินาที">
+                      <span data-icon="back" data-size="12"></span>
+                    </button>
+                    <button class="btn icon-only" id="v-fwd-btn" title="ข้ามไป 1 วินาที">
+                      <span data-icon="forward" data-size="12"></span>
+                    </button>
+                    <button class="btn sm" id="v-speed-btn" title="เปลี่ยนความเร็ววิดีโอ">1x</button>
+                  </div>
+                  <div class="video-btn-group">
+                    <button class="btn sm" title="เปิด Playwright Trace Viewer">
+                      <span data-icon="eye" data-size="12"></span>
+                      Trace
+                    </button>
+                    <button class="btn sm" title="ส่งจุดที่ตกให้ Agent ช่วยวิเคราะห์">
+                      <span data-icon="tools" data-size="12"></span>
+                      ส่งให้ Agent
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Timestamp Bookmarks synced with Video -->
+            <div class="sec-row">
+              <span class="sec-label">
+                <span data-icon="timer" data-size="12"></span>
+                Timestamp ของแต่ละขั้น (คลิกเพื่อกระโดดในวิดีโอ)
+              </span>
+            </div>
+            <div class="bookmark-list" id="v-bookmarks">
+              <button class="bm-item active" data-t="0.4">
+                <span class="test-name"><span class="dot ok"></span>goto /checkout (โหลด Session)</span>
+                <span class="mono">00:00.4</span>
+              </button>
+              <button class="bm-item" data-t="1.4">
+                <span class="test-name"><span class="dot ok"></span>click [data-testid="add-item"]</span>
+                <span class="mono">00:01.4</span>
+              </button>
+              <button class="bm-item" data-t="2.6">
+                <span class="test-name"><span class="dot ok"></span>click [data-testid="submit-order"]</span>
+                <span class="mono">00:02.6</span>
+              </button>
+              <button class="bm-item fail-bm" data-t="4.2">
+                <span class="test-name"><span class="dot fail"></span>expect [data-testid="receipt-id"] visible</span>
+                <span class="mono">00:04.2</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- STATE 3: HUMAN-IN-THE-LOOP LOGIN -->
+          <div class="state-panel" id="state-login">
+            <div class="card banner-login">
+              <div class="sec-row">
+                <strong style="color: var(--text-strong); display: inline-flex; align-items: center; gap: 6px">
+                  <span data-icon="lock" data-size="14"></span>
+                  กำลังรอการ Login ในเบราว์เซอร์...
+                </strong>
+                <span class="pill warn">Headed</span>
+              </div>
+              <div style="font-size: 12px">
+                Mochi เปิดหน้าต่าง <strong>Microsoft Edge</strong> ไปที่
+                <span class="mono">https://staging.example.com/login</span> แล้ว กรุณากรอกรหัสผ่าน / ยืนยัน 2FA หรือ SSO
+                ในหน้าต่างนั้นให้เรียบร้อย จากนั้นกดปุ่มด้านล่างเพื่อบันทึก Session
+              </div>
+              <div class="meta-line">
+                <span data-icon="shield" data-size="12"></span>
+                <span>รหัสผ่านและ Cookie จะถูกเข้ารหัสด้วย safeStorage และไม่ถูกส่งให้ AI</span>
+              </div>
+              <div class="field-row">
+                <button class="btn primary">
+                  <span data-icon="check" data-size="12"></span>
+                  ล็อกอินเสร็จแล้ว — บันทึก Session
+                </button>
+                <button class="btn danger">
+                  <span data-icon="close" data-size="12"></span>
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE 4: RUNNING + RECORDING VIDEO -->
+          <div class="state-panel" id="state-running">
+            <div class="card">
+              <div class="sec-row">
+                <strong style="color: var(--text-strong); display: inline-flex; align-items: center; gap: 6px">
+                  <span data-icon="video" data-size="14"></span>
+                  กำลังรัน Playwright &amp; บันทึกวิดีโอ... (0:06)
+                </strong>
+                <button class="btn danger sm">
+                  <span data-icon="stop" data-size="12"></span>
+                  Stop
+                </button>
+              </div>
+              <div class="prog-track"><div class="prog-fill"></div></div>
+              <div class="meta-line">
+                <span>Profile: <span class="mono">staging-admin</span></span>
+                <span>Browser: <span class="mono">msedge</span></span>
+                <span class="pill err">REC · WebM</span>
+              </div>
+            </div>
+
+            <div class="test-list">
+              <div class="test-row">
+                <div class="test-row-top">
+                  <span class="test-name"><span class="dot ok"></span>เปิดหน้า Dashboard ด้วย Session ที่บันทึกไว้</span>
+                  <span class="mono">1.1s</span>
+                </div>
+              </div>
+              <div class="test-row">
+                <div class="test-row-top">
+                  <span class="test-name"><span class="dot run"></span>ยืนยันคำสั่งซื้อและแสดงใบเสร็จ...</span>
+                  <span class="mono">recording</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE 5: EMPTY -->
+          <div class="state-panel" id="state-empty">
+            <div class="empty-box">
+              <span data-icon="flask" data-size="16"></span>
+              <strong>ยังไม่มี Profile สำหรับทดสอบ</strong>
+              <span>สร้าง Profile เพื่อกำหนด URL ของเว็บ หรือแอป Electron และบันทึก Session สำหรับเคสที่ต้อง Login</span>
+              <div class="field-row" style="margin-top: 4px">
+                <button class="btn primary">
+                  <span data-icon="plus" data-size="12"></span>
+                  สร้าง Web Profile
+                </button>
+                <button class="btn">
+                  <span data-icon="plus" data-size="12"></span>
+                  สร้าง Electron Profile
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE 6: NOT FOUND -->
+          <div class="state-panel" id="state-notfound">
+            <div class="card">
+              <div class="sec-row">
+                <span class="sec-label">
+                  <span data-icon="lock" data-size="12"></span>
+                  Target &amp; Auth Profile
+                </span>
+                <span class="pill ok">local-dev · Ready</span>
+              </div>
+            </div>
+            <div class="empty-box">
+              <span data-icon="search" data-size="16"></span>
+              <strong>ไม่พบไฟล์เทส Playwright ในโปรเจกต์นี้</strong>
+              <span
+                >ตรวจสอบ <span class="mono">playwright.config.*</span>, <span class="mono">test/e2e/</span> และ
+                <span class="mono">*.spec.ts</span> แล้วไม่พบไฟล์</span
+              >
+              <div class="field-row" style="margin-top: 4px">
+                <button class="btn primary">
+                  <span data-icon="tools" data-size="12"></span>
+                  ให้ Agent สร้างเทสแรก
+                </button>
+                <button class="btn">
+                  <span data-icon="refresh" data-size="12"></span>
+                  Sync ใหม่
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STATE 7: ERROR / RUNTIME MISSING -->
+          <div class="state-panel" id="state-error">
+            <div class="card banner-error">
+              <strong style="color: var(--danger-text); display: inline-flex; align-items: center; gap: 6px">
+                <span data-icon="alert" data-size="14"></span>
+                ไม่พบเบราว์เซอร์ที่พร้อมใช้งาน หรือ Playwright ล้มเหลว
+              </strong>
+              <div style="font-size: 12px">
+                ไม่พบ Google Chrome / Microsoft Edge บนเครื่อง และยังไม่ได้ติดตั้ง Playwright Chromium
+              </div>
+              <div class="err-box">Browser executable not found (checked: msedge, chrome, playwright-chromium)</div>
+              <div class="field-row">
+                <button class="btn primary">
+                  <span data-icon="download" data-size="12"></span>
+                  ติดตั้ง Playwright Chromium
+                </button>
+                <button class="btn">
+                  <span data-icon="refresh" data-size="12"></span>
+                  ตรวจหาใหม่
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Far Right: Inspector Rail -->
+      <nav class="rail" aria-label="Right Inspector Tabs">
+        <button class="rail-btn" title="Context"><span data-icon="context" data-size="16"></span></button>
+        <button class="rail-btn" title="Process &amp; Stream"><span data-icon="terminal" data-size="16"></span></button>
+        <button class="rail-btn" title="Snapshot Diff"><span data-icon="diff" data-size="16"></span></button>
+        <button class="rail-btn" title="File Viewer"><span data-icon="file" data-size="16"></span></button>
+        <button class="rail-btn" title="Built-in Browser"><span data-icon="globe" data-size="16"></span></button>
+        <button class="rail-btn active" title="Playwright Tests"><span data-icon="flask" data-size="16"></span></button>
+      </nav>
+    </div>
+
+    <section class="notes">
+      <h2>สิ่งที่ปรับปรุงใน Mock-up v3</h2>
+      <ul>
+        <li>
+          <strong>Video Replay (.webm):</strong> Playwright เรนเดอร์วิดีโอการทำงานจริง (<code>recordVideo</code> — เลือกได้ทั้ง
+          <code>Always</code> / <code>On Fail</code> / <code>Off</code>) และเล่นย้อนหลังได้ในตัวเล่น
+          <code>&lt;video&gt;</code> พร้อม Seekbar, จุดมาร์กเวลาที่เทสตก, ปรับความเร็ว <code>0.5x–2x</code>, ปุ่มเปิดไฟล์
+          <code>.webm</code> และรายการ Timestamp ที่คลิกกระโดดช่วงเวลาได้
+        </li>
+        <li><strong>ไม่ใช้ Emoji:</strong> ใช้ชุด Stroke SVG Icon ของระบบทั้งหมด (<code>12 / 14 / 16px</code>)</li>
+        <li>
+          <strong>Sync กับ Test ของโปรเจกต์:</strong> ซิงก์จาก <code>package.json</code>,
+          <code>playwright.config.*</code> และ <code>test/e2e/</code> / <code>*.spec.ts</code>
+        </li>
+      </ul>
+    </section>
+
+    <script>
+      const ICONS = {
+        flask: `<path d="M6 2.5h4M6.8 2.5v3.6L3.6 11.8A1.2 1.2 0 004.7 13.5h6.6a1.2 1.2 0 001.1-1.7L9.2 6.1V2.5M5 9.5h6"/>`,
+        play: `<path d="M5 3.5l7.5 4.5L5 12.5z"/>`,
+        pause: `<path d="M5.5 3.5v9M10.5 3.5v9"/>`,
+        video: `<rect x="2" y="4" width="8.5" height="8" rx="1.4"/><path d="M10.5 6.8L14 4.8v6.4l-3.5-2z"/>`,
+        external: `<path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v3.5A1 1 0 0111 13.5H3.5a1 1 0 01-1-1V5a1 1 0 011-1H7"/>`,
+        refresh: `<path d="M13 8a5 5 0 10-1.6 3.7M13 3v3.5H9.5"/>`,
+        lock: `<rect x="3.5" y="7" width="9" height="6" rx="1.4"/><path d="M5.5 7V5.5a2.5 2.5 0 015 0V7"/>`,
+        shield: `<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>`,
+        trash: `<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8h5.8l.6-8"/>`,
+        settings: `<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>`,
+        plus: `<path d="M8 3v10M3 8h10"/>`,
+        folder: `<path d="M2 4.5h4l1.2 1.3H14V12H2z"/>`,
+        tools: `<path d="M8 2l1.1 3L12 6.1 9.1 7.2 8 10.2 6.9 7.2 4 6.1 6.9 5zM12.5 10.5l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z"/>`,
+        eye: `<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>`,
+        check: `<path d="M3.5 8.5l3 3 6-7"/>`,
+        close: `<path d="M4 4l8 8M12 4l-8 8"/>`,
+        stop: `<rect x="4.5" y="4.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/>`,
+        timer: `<circle cx="8" cy="9" r="5"/><path d="M8 6.5V9l1.8 1.2M6.2 2.2h3.6"/>`,
+        search: `<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>`,
+        alert: `<path d="M8 2.5L14 13H2zM8 6.5v3M8 11.2h.01"/>`,
+        download: `<path d="M8 2.5v7.5M5 7.5L8 10.5l3-3M3 13h10"/>`,
+        back: `<path d="M10 3L5 8l5 5"/>`,
+        forward: `<path d="M6 3l5 5-5 5"/>`,
+        context: `<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6.5h11M6.5 6.5v7"/>`,
+        terminal: `<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.8 6.5L7 8.3 4.8 10M8.2 10h3"/>`,
+        diff: `<path d="M4.5 3.5v4M2.5 5.5h4M2.5 11.5h4M9.5 4h4M9.5 8h4M9.5 12h4"/>`,
+        file: `<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>`,
+        globe: `<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11"/>`
+      };
+
+      function renderIcons() {
+        document.querySelectorAll('[data-icon]').forEach((node) => {
+          const name = node.getAttribute('data-icon');
+          const size = Number(node.getAttribute('data-size') || '14');
+          const body = ICONS[name];
+          if (!body) return;
+          const sw = Math.round(((1.4 * 16) / size) * 100) / 100;
+          const filled = body.includes('fill="currentColor"');
+          node.innerHTML =
+            `<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${size}" height="${size}" ` +
+            `${filled ? '' : `fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`} aria-hidden="true">${body}</svg>`;
+        });
+      }
+      renderIcons();
+
+      /* State Switching */
+      const buttons = document.querySelectorAll('[data-state]');
+      const subtabs = document.querySelectorAll('[data-state-tab]');
+      const panels = document.querySelectorAll('.state-panel');
+      const pill = document.getElementById('runtime-pill');
+
+      function switchState(target) {
+        buttons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-state') === target));
+        subtabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-state-tab') === target));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `state-${target}`));
+        if (target === 'error') {
+          pill.textContent = 'No Browser';
+          pill.className = 'pill err';
+        } else if (target === 'running') {
+          pill.textContent = 'REC · WebM';
+          pill.className = 'pill warn';
+        } else {
+          pill.textContent = 'msedge · Ready';
+          pill.className = 'pill';
+        }
+      }
+
+      buttons.forEach((btn) => btn.addEventListener('click', () => switchState(btn.getAttribute('data-state'))));
+      subtabs.forEach((tab) => tab.addEventListener('click', () => switchState(tab.getAttribute('data-state-tab'))));
+      document
+        .querySelectorAll('[data-jump]')
+        .forEach((btn) => btn.addEventListener('click', () => switchState(btn.getAttribute('data-jump'))));
+      document.getElementById('toggle-wireframe').addEventListener('click', () => {
+        document.body.classList.toggle('wireframe');
+      });
+
+      /* Simulated Video Playback (.webm) */
+      const DURATION = 4.8;
+      const SPEEDS = [0.5, 1, 1.5, 2];
+      let speedIdx = 1;
+      let curTime = 0.4;
+      let playing = false;
+      let rafId = null;
+      let lastTs = 0;
+
+      function fmtSec(sec) {
+        const clamped = Math.max(0, Math.min(DURATION, sec));
+        return `00:0${clamped.toFixed(1)}`;
+      }
+
+      function updateVideoUi() {
+        const pct = (curTime / DURATION) * 100;
+        document.getElementById('v-seek-fill').style.width = `${pct}%`;
+        document.getElementById('v-cur-t').textContent = fmtSec(curTime);
+        document.getElementById('v-timecode').textContent = `${fmtSec(curTime)} / 00:04.8`;
+        document.getElementById('v-phase').textContent = playing ? 'Playing' : 'Paused';
+
+        const addBtn = document.getElementById('v-el-add');
+        const subBtn = document.getElementById('v-el-submit');
+        const recBtn = document.getElementById('v-el-receipt');
+        const cursor = document.getElementById('v-cursor');
+        const caption = document.getElementById('v-caption');
+        const urlEl = document.getElementById('v-url');
+
+        addBtn.className = 'v-mock-btn';
+        subBtn.className = 'v-mock-btn';
+        recBtn.className = 'v-mock-btn';
+
+        let activeT = 0.4;
+        if (curTime < 1.2) {
+          cursor.style.left = '18%';
+          cursor.style.top = '30%';
+          urlEl.textContent = 'https://staging.example.com/checkout';
+          caption.textContent = '00:00.4 — โหลดหน้า Checkout ด้วย Session ของ staging-admin';
+          activeT = 0.4;
+        } else if (curTime < 2.4) {
+          addBtn.className = 'v-mock-btn lit';
+          cursor.style.left = '14%';
+          cursor.style.top = '52%';
+          urlEl.textContent = 'https://staging.example.com/checkout';
+          caption.textContent = '00:01.4 — คลิก [data-testid="add-item"] เพิ่มสินค้าเข้าตะกร้า';
+          activeT = 1.4;
+        } else if (curTime < 4.0) {
+          subBtn.className = 'v-mock-btn lit';
+          cursor.style.left = '48%';
+          cursor.style.top = '52%';
+          urlEl.textContent = 'https://staging.example.com/checkout/confirm';
+          caption.textContent = '00:02.6 — คลิก [data-testid="submit-order"] ส่งคำสั่งซื้อ';
+          activeT = 2.6;
+        } else {
+          recBtn.className = 'v-mock-btn err-lit';
+          cursor.style.left = '82%';
+          cursor.style.top = '52%';
+          urlEl.textContent = 'https://staging.example.com/checkout/confirm';
+          caption.textContent = '00:04.2 — ไม่พบ [data-testid="receipt-id"] ภายในเวลาที่กำหนด (Timeout)';
+          activeT = 4.2;
+        }
+
+        document.querySelectorAll('#v-bookmarks .bm-item').forEach((bm) => {
+          bm.classList.toggle('active', Number(bm.getAttribute('data-t')) === activeT);
+        });
+      }
+
+      function tick(ts) {
+        if (!playing) return;
+        if (!lastTs) lastTs = ts;
+        const dt = ((ts - lastTs) / 1000) * SPEEDS[speedIdx];
+        lastTs = ts;
+        curTime += dt;
+        if (curTime >= DURATION) {
+          curTime = DURATION;
+          setPlaying(false);
+        }
+        updateVideoUi();
+        if (playing) rafId = requestAnimationFrame(tick);
+      }
+
+      function setPlaying(next) {
+        playing = next;
+        lastTs = 0;
+        const lbl = document.getElementById('v-play-label');
+        const iconSpan = document.querySelector('#v-play-btn [data-icon]');
+        lbl.textContent = playing ? 'Pause' : 'Play';
+        iconSpan.setAttribute('data-icon', playing ? 'pause' : 'play');
+        renderIcons();
+        if (playing) {
+          if (curTime >= DURATION) curTime = 0;
+          rafId = requestAnimationFrame(tick);
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        updateVideoUi();
+      }
+
+      document.getElementById('v-play-btn').addEventListener('click', () => setPlaying(!playing));
+      document.getElementById('v-rew-btn').addEventListener('click', () => {
+        curTime = Math.max(0, curTime - 1);
+        updateVideoUi();
+      });
+      document.getElementById('v-fwd-btn').addEventListener('click', () => {
+        curTime = Math.min(DURATION, curTime + 1);
+        updateVideoUi();
+      });
+      document.getElementById('v-speed-btn').addEventListener('click', (e) => {
+        speedIdx = (speedIdx + 1) % SPEEDS.length;
+        e.currentTarget.textContent = `${SPEEDS[speedIdx]}x`;
+      });
+      document.getElementById('v-seek-bar').addEventListener('click', (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        curTime = ratio * DURATION;
+        updateVideoUi();
+      });
+      document.querySelectorAll('#v-bookmarks .bm-item').forEach((bm) => {
+        bm.addEventListener('click', () => {
+          curTime = Number(bm.getAttribute('data-t'));
+          updateVideoUi();
+        });
+      });
+
+      updateVideoUi();
+    </script>
+  </body>
+</html>

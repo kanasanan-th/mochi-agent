@@ -2,53 +2,68 @@ import { iconSvg } from '../libs/icons';
 import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
 import { els } from '../store/elements';
-import { esc, fmtDate, folderName } from '../utils/format';
+import { esc, fmtDate } from '../utils/format';
 import { api } from '../libs/api';
+import { buildSessionGroups, toggleGroupFlag } from '../logic/sessions-tree';
 import { renderMessages } from './chat';
 import { switchTab } from './shell';
 import { applyProject, renderModelDropdown, renderProviderDropdown } from '../context/project';
 import { showNotice } from '../components/notice';
+import { syncNavDrawer } from '../components/nav-drawer';
 import { refreshTools } from './tools';
 import type { Timer } from '../types/ui';
 
 export function renderSessions() {
+  syncNavDrawer();
   els.sessionsList.innerHTML = '';
   if (!state.sessions.length) {
     els.sessionsList.innerHTML = '<div class="empty-state">No saved chats yet.</div>';
     return;
   }
 
-  const q = state.chatQuery.trim().toLowerCase();
-  const shown = state.sessions.filter(
-    (s) =>
-      !q || `${s.title || ''} ${s.project_path ? folderName(s.project_path) : 'no project'}`.toLowerCase().includes(q)
-  );
-  if (!shown.length) {
+  const runningIds = new Set<number>();
+  for (const j of state.jobs) {
+    if (j.status === 'running' && typeof j.sessionId === 'number') runningIds.add(j.sessionId);
+  }
+
+  const groups = buildSessionGroups({
+    sessions: state.sessions,
+    query: state.chatQuery,
+    activeSessionId: state.settings.active_session_id,
+    currentProjectPath: state.settings.project_path,
+    runningSessionIds: runningIds,
+    expandedOverrides: state.sessionGroupsExpanded,
+    showAllOverrides: state.sessionGroupsShowAll
+  });
+  if (!groups.length) {
     els.sessionsList.innerHTML = '<div class="empty-state">No chats match your search.</div>';
     return;
   }
 
-  // Chats are listed newest first; a project's group sits where its newest chat is.
-  const groups = new Map();
-  for (const s of shown) {
-    const key = s.project_path || '';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(s);
-  }
-
-  for (const [project, list] of groups) {
-    const head = document.createElement('div');
+  for (const group of groups) {
+    const head = document.createElement('button');
+    head.type = 'button';
     head.className = 'group-head';
-    head.innerHTML = project
-      ? `${iconSvg('folder', 14)}<span>${esc(folderName(project))}</span>`
-      : '<span>No project</span>';
-    head.title = project || '';
+    head.setAttribute('aria-expanded', String(group.expanded));
+    head.title = group.projectPath || 'No project';
+    head.innerHTML = `
+      <span class="group-chevron">${iconSvg('arrow', 12)}</span>
+      ${group.projectPath ? iconSvg('folder', 14) : ''}
+      <span class="group-name">${esc(group.label)}</span>
+      ${!group.expanded && group.hasRunning ? '<span class="group-run-dot" title="Running chat inside"></span>' : ''}
+      <span class="group-count">${group.totalCount}</span>
+    `;
+    head.addEventListener('click', () => {
+      soundEngine.playClick();
+      state.sessionGroupsExpanded = toggleGroupFlag(state.sessionGroupsExpanded, group.key, group.expanded);
+      renderSessions();
+    });
     els.sessionsList.appendChild(head);
 
-    for (const s of list) {
+    for (const s of group.visibleSessions) {
       const card = document.createElement('div');
       card.className = `session-card${s.id === state.settings.active_session_id ? ' active' : ''}`;
-      const isRunning = state.jobs.some((j) => j.sessionId === s.id && j.status === 'running');
+      const isRunning = runningIds.has(s.id);
       const bits = [`${s.message_count || 0} message${s.message_count === 1 ? '' : 's'}`];
       if (s.files_changed) bits.push(`${s.files_changed} file${s.files_changed === 1 ? '' : 's'} changed`);
       bits.push(fmtDate(s.updated_at));
@@ -97,6 +112,19 @@ export function renderSessions() {
 
       card.appendChild(del);
       els.sessionsList.appendChild(card);
+    }
+
+    if (group.canToggleMore) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'group-more';
+      more.textContent = group.showAll ? 'Show less' : `Show ${group.hiddenCount} more`;
+      more.addEventListener('click', () => {
+        soundEngine.playClick();
+        state.sessionGroupsShowAll = toggleGroupFlag(state.sessionGroupsShowAll, group.key, group.showAll);
+        renderSessions();
+      });
+      els.sessionsList.appendChild(more);
     }
   }
 }

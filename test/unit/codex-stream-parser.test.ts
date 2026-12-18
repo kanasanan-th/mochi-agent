@@ -116,6 +116,19 @@ test('[edge] calls beyond the limit are counted, not kept', () => {
   assert.equal(out.truncated, 7);
 });
 
+test('[error] error and turn.failed events surface the real error message', () => {
+  const errOut = parseCodexEvents(
+    [ev({ type: 'thread.started' }), ev({ type: 'error', message: 'quota exceeded' })].join('\n')
+  );
+  assert.equal(errOut.sawEvents, true);
+  assert.equal(errOut.error, 'quota exceeded');
+
+  const turnFail = parseCodexEvents(
+    [ev({ type: 'turn.started' }), ev({ type: 'turn.failed', error: { message: 'model not found' } })].join('\n')
+  );
+  assert.equal(turnFail.error, 'model not found');
+});
+
 test('[error] broken lines, unknown events, an unknown format and an empty stream never throw', () => {
   const out = parseCodexEvents(
     [
@@ -128,7 +141,7 @@ test('[error] broken lines, unknown events, an unknown format and an empty strea
     ].join('\n')
   );
   assert.deepEqual([out.items.length, out.sawEvents], [0, true]);
-  assert.deepEqual(parseCodexEvents(''), { items: [], truncated: 0, sawEvents: false });
+  assert.deepEqual(parseCodexEvents(''), { items: [], truncated: 0, sawEvents: false, error: null });
   assert.equal(parseCodexEvents('plain text output').sawEvents, false);
 });
 

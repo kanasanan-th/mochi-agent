@@ -142,6 +142,16 @@ export function spawnBinary(bin: ResolvedBinary, args: string[], options: SpawnO
 // Text that cmd.exe would interpret instead of passing through unchanged.
 export const SHELL_UNSAFE = /["%!^&|<>\r\n]/;
 
+export function killProcessTree(child: ChildProcess): void {
+  try {
+    if (process.platform === 'win32' && child.pid) {
+      spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+    } else {
+      child.kill();
+    }
+  } catch {}
+}
+
 export function execText(bin: ResolvedBinary | null, args: string[], timeoutMs = 5000): Promise<string> {
   return new Promise((resolve) => {
     if (!bin) {
@@ -157,9 +167,7 @@ export function execText(bin: ResolvedBinary | null, args: string[], timeoutMs =
     }
     let out = '';
     const timer = setTimeout(() => {
-      try {
-        child.kill();
-      } catch {}
+      killProcessTree(child);
       resolve(out);
     }, timeoutMs);
     child.stdout?.on('data', (d: Buffer) => {
@@ -224,6 +232,8 @@ export function runProcess({
        that is noise in an activity log. */
     let skipEcho = false;
     const startedAt = Date.now();
+    let lastActivityAt = startedAt;
+    let lastStallWarnAt = startedAt;
 
     const logDiagLine = (rawLine: string) => {
       const line = rawLine.replace(/\s+$/, '');
@@ -243,8 +253,20 @@ export function runProcess({
 
     const heartbeat = setInterval(() => {
       if (finished) return;
-      const secs = Math.round((Date.now() - startedAt) / 1000);
-      onLog?.({ jobId, level: 'info', text: `waiting for ${label || bin.name} (${secs}s)`, time: Date.now() });
+      const now = Date.now();
+      const secs = Math.round((now - startedAt) / 1000);
+      const silentMs = now - lastActivityAt;
+      if (silentMs >= 60_000 && now - lastStallWarnAt >= 60_000) {
+        lastStallWarnAt = now;
+        onLog?.({
+          jobId,
+          level: 'warn',
+          text: `no output from ${label || bin.name} for ${Math.round(silentMs / 1000)}s — command may be waiting or running a server (use Stop to cancel)`,
+          time: now
+        });
+        return;
+      }
+      onLog?.({ jobId, level: 'info', text: `waiting for ${label || bin.name} (${secs}s)`, time: now });
     }, 8000);
 
     const timer = setTimeout(() => {
@@ -252,13 +274,12 @@ export function runProcess({
       finished = true;
       clearInterval(heartbeat);
       activeProcesses.delete(jobId);
-      try {
-        child.kill();
-      } catch {}
+      killProcessTree(child);
       reject(new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s`));
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer) => {
+      lastActivityAt = Date.now();
       const text = chunk.toString();
       stdout += text;
       try {
@@ -269,6 +290,7 @@ export function runProcess({
     });
 
     child.stderr?.on('data', (chunk: Buffer) => {
+      lastActivityAt = Date.now();
       const text = chunk.toString();
       stderr += text;
       errBuffer += stripAnsi(text);
@@ -322,8 +344,9 @@ export function meaningfulStderr(stderr: string): string {
 }
 
 export function requireOutput(run: RunResult, name: string): string {
-  if (run.code !== 0 && !run.stdout.trim()) {
-    throw new Error(meaningfulStderr(run.stderr) || `${name} exited with code ${run.code}`);
+  if (run.code !== 0) {
+    const detail = meaningfulStderr(run.stderr) || clip(stripAnsi(run.stdout), 240);
+    throw new Error(detail || `${name} exited with code ${run.code}`);
   }
   return run.stdout;
 }

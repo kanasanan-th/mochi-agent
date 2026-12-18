@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findMentions, leadingSlash, mentionAtCaret, MENTION_LIMIT } from '../../src/shared/mentions';
+import {
+  findMentions,
+  findSlashTokens,
+  leadingSlash,
+  mentionAtCaret,
+  MENTION_LIMIT,
+  slashAtCaret
+} from '../../src/shared/mentions';
 
 test('[happy] @paths are found with their position, at the start or after a space, bracket or quote', () => {
   const text = 'look at @src/a.ts and (@docs/guide.md) or "@README.md"';
@@ -27,6 +34,8 @@ test('[edge] e-mail addresses, lone @, @/ and @. are not mentions, and Thai text
   assert.deepEqual(findMentions('@/ and @. and @@x'), []);
   const m = findMentions('ช่วยดู @src/ไฟล์.ts หน่อย');
   assert.equal(m[0].path, 'src/ไฟล์.ts');
+  const thaiTight = findMentions('ช่วยดู@sass.json');
+  assert.equal(thaiTight[0].path, 'sass.json');
 });
 
 test('[edge] at most MENTION_LIMIT mentions are read from one message', () => {
@@ -51,6 +60,17 @@ test('[happy] a /command is read only at the very start of the message', () => {
   assert.equal(leadingSlash('/'), null);
   assert.equal(leadingSlash('/path/to/file'), null, 'a path is not a command');
   assert.equal(leadingSlash('/a.b:c-d_e ok')?.name, 'a.b:c-d_e');
+});
+
+test('[happy] [edge] findSlashTokens and slashAtCaret match inline /commands while skipping URLs and paths', () => {
+  assert.deepEqual(
+    findSlashTokens('awdawd /ace และใช้/plan-build-verify ด้วย').map((s) => s.name),
+    ['ace', 'plan-build-verify']
+  );
+  assert.deepEqual(findSlashTokens('see https://example.com/ace and /usr/bin/env'), []);
+  assert.deepEqual(slashAtCaret('awdawd /ac', 10), { start: 7, query: 'ac' });
+  assert.deepEqual(slashAtCaret('ช่วยใช้/ac', 10), { start: 7, query: 'ac' });
+  assert.equal(slashAtCaret('https://example.com/ac', 22), null);
 });
 
 test('[perf] scanning a very long message for mentions is fast', () => {

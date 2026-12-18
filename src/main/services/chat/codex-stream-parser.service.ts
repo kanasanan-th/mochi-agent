@@ -38,6 +38,7 @@ export class CodexEventParser {
   private readonly byId = new Map<string, ActivityItem>();
   private truncated = 0;
   private sawEvents = false;
+  private errorMessage: string | null = null;
   private counter = 0;
   private readonly now: () => number;
 
@@ -56,10 +57,10 @@ export class CodexEventParser {
     if (this.buffer.length > 2_000_000) this.buffer = '';
   }
 
-  end(): { items: ActivityItem[]; truncated: number; sawEvents: boolean } {
+  end(): { items: ActivityItem[]; truncated: number; sawEvents: boolean; error: string | null } {
     if (this.buffer.trim()) this.line(this.buffer);
     this.buffer = '';
-    return { items: this.items, truncated: this.truncated, sawEvents: this.sawEvents };
+    return { items: this.items, truncated: this.truncated, sawEvents: this.sawEvents, error: this.errorMessage };
   }
 
   private line(raw: string): void {
@@ -72,6 +73,18 @@ export class CodexEventParser {
       return;
     }
     if (!isRecord(event) || typeof event.type !== 'string') return;
+    if (event.type === 'error') {
+      this.sawEvents = true;
+      const msg = str(event.message) || (isRecord(event.error) ? str(event.error.message) : '');
+      if (msg) this.errorMessage = clipText(redactSecrets(msg), 300);
+      return;
+    }
+    if (event.type === 'turn.failed') {
+      this.sawEvents = true;
+      const msg = (isRecord(event.error) ? str(event.error.message) : '') || str(event.message);
+      if (msg) this.errorMessage = clipText(redactSecrets(msg), 300);
+      return;
+    }
     if (/^(thread|turn|item)\./.test(event.type)) this.sawEvents = true;
     if (!/^item\.(started|updated|completed)$/.test(event.type) || !isRecord(event.item)) return;
     this.onItem(event.type.slice(5), event.item);

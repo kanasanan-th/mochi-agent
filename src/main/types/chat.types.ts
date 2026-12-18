@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'child_process';
 import type { ChangedFile } from './snapshots.types';
 import type { Activity, ActivityItem, ActivityUsage } from '../../shared/types/activity';
+import type { Personality } from '../../shared/prefs';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
 export type ChatMode = 'ask' | 'edit';
@@ -100,11 +101,15 @@ export interface HistoryMessage {
 export type Attachment = string;
 export type Memory = string | { text?: unknown };
 
+export type OpenAction = { type: 'browser'; url: string } | { type: 'file'; path: string };
+
 export interface SlimePayload {
   reply: string;
   emotion: string;
   effect: string;
   remember?: string[];
+  /* Optional UI action the model asks Mochi to perform (strictly validated allow-list). */
+  open?: OpenAction | null;
   changes?: ChangeSet | null;
   /* What the agent did while answering (tool calls and the job log). */
   activity?: Activity | null;
@@ -118,6 +123,9 @@ export interface AskParams {
   scopePath?: string;
   text: string;
   history?: HistoryMessage[];
+  personality?: Personality;
+  aceMode?: boolean;
+  customInstructions?: Array<{ title: string; content: string }>;
   providerInfo?: Provider | null;
   mode?: ChatMode;
   attachments?: Attachment[];

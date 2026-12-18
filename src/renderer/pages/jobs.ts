@@ -6,8 +6,11 @@ import { els } from '../store/elements';
 import { esc, fmtTime, folderName } from '../utils/format';
 import { api } from '../libs/api';
 import { openSession, renderSessions } from './sessions';
+import { pushLiveTimelineLog } from './chat';
+import { formatElapsed } from '../logic/live-timeline';
 import { LOG_TAGS } from '../store/constants';
 import { switchTab } from './shell';
+import { refreshInspector } from '../components/right-inspector';
 import { slime } from '../store/slime';
 import { query } from '../utils/dom';
 import type { AgentLogEntry, Job } from '../../shared/types/slime-api';
@@ -20,16 +23,17 @@ export function renderJobs() {
   syncMinis();
   updateWorkPill();
   els.jobsSummary.textContent = `${running.length} running · ${state.jobs.length} total`;
+  refreshInspector();
 
   if (running.length > 0) {
-    els.jobsChip.textContent = `${running.length} job${running.length === 1 ? '' : 's'} running`;
+    const elapsed = formatElapsed(Date.now() - running[0].startedAt);
+    els.jobsChip.textContent = running.length === 1 ? `1 job · ${elapsed}` : `${running.length} jobs · ${elapsed}`;
     els.jobsChip.classList.toggle('hidden', state.activeTab === 'jobs');
-    els.liveTicker.classList.remove('hidden');
-    els.liveTickerText.textContent = running[0].lastLog || `Running ${running[0].provider}`;
   } else {
     els.jobsChip.classList.add('hidden');
-    els.liveTicker.classList.add('hidden');
   }
+  /* Inline Live Timeline Bubble in chat replaces the old live-ticker bar. */
+  els.liveTicker.classList.add('hidden');
 
   els.jobsList.innerHTML = '';
   if (state.jobs.length === 0) {
@@ -122,6 +126,7 @@ export function renderLiveLogs() {
   }
   for (const entry of state.liveLogs) els.liveLogList.appendChild(logRow(entry));
   els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+  if (state.inspectorTab === 'proc') refreshInspector();
 }
 let lastCrystalAt = 0;
 export function bindJobs(): void {
@@ -137,11 +142,12 @@ export function bindJobs(): void {
   api.onAgentLog((entry) => {
     state.liveLogs.push(entry);
     if (state.liveLogs.length > 200) state.liveLogs.shift();
-    els.liveTickerText.textContent = entry.text;
+    pushLiveTimelineLog(entry);
     if (state.activeTab === 'jobs') {
       if (state.liveLogs.length === 1) els.liveLogList.innerHTML = '';
       els.liveLogList.appendChild(logRow(entry));
       els.liveLogList.scrollTop = els.liveLogList.scrollHeight;
+      if (state.inspectorTab === 'proc') refreshInspector();
     }
   });
   api.onAgentJobs((updated) => {
@@ -156,7 +162,7 @@ export function bindJobs(): void {
     }
   });
   setInterval(() => {
-    if (state.activeTab === 'jobs' && state.jobs.some((j) => j.status === 'running')) renderJobs();
+    if (state.jobs.some((j) => j.status === 'running')) renderJobs();
     updateWorkPill();
   }, 1000);
 }

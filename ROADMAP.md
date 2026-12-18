@@ -15,6 +15,8 @@
 
 ## Next (ถัดไป)
 
+- [ ] Playwright Testing Phase 2–3: Multi-role switcher, Interactive Pause/Resume สำหรับ 2FA กลางทาง, Playwright MCP preset ใน Plugin Studio และ Playbook E2E template
+
 - [ ] ขยายเทส e2e: ภาพของสกิล VFX รายตัว, tray, Playbook กับ CLI จริง (ตอนนี้ใช้ CLI ปลอม)
 - [ ] ให้ CI รัน `npm run test:e2e` (ยังไม่เคยรันบน GitHub Actions)
 - [ ] MCP server เล็กๆ ให้ CLI เรียก project map, กฎ code style และสรุป git
@@ -34,4 +36,9 @@
 - [x] ขอบเขตโปรเจกต์, snapshot/undo, memory, ภาพหน้าจอเป็น context
 - [x] ฉาก 3D, มอนสเตอร์ 5 ชนิด, เอฟเฟกต์สกิล, ท่าตอนว่าง และของกิน
 - [x] ระบบ RPG, achievement 46 รายการ, companion
+- [x] Productivity Companion (Pomodoro, Focus Mode, Tasks & Daily Goals, Daily Habits & Timed Reminders, Quick Notes, สถิติ 7 วัน, `/focus`)
+- [x] Personality Presets (Calm/Playful/Coach/Minimal) + หน้า Memory & Privacy Control พร้อมป้ายแจ้งสถานะ clipboard watcher
+- [x] Slime Elemental Skins (เปลี่ยนเฉพาะสีเจล 5 ธาตุปลดล็อกตามเลเวล คงสไลม์ต้นแบบเดิม) + ปุ่ม Quick Care (Pet/Berry/Crystal) ใน Profile Card
+- [x] Opt-in Windows Meeting Auto-Quiet (เงียบอัตโนมัติระหว่างประชุม Zoom/Teams/Meet พร้อมป้ายแจ้งสถานะ)
+- [x] Playwright Testing Phase 1 MVP (Web/Electron Runner, Auth Profiles เข้ารหัสด้วย `safeStorage`, Project Test Sync, Video Replay `.webm`, เชื่อม Built-in Browser และคำสั่ง `/test`)
 - [x] Skills 4 ตัวและ lint/format gate

@@ -130,13 +130,21 @@ test('[edge] the motion never leaves the safe range, even for a violent flick, a
   assert.ok(Number.isFinite(t.sway) && Math.abs(t.sway) < 0.2);
   /* the picture itself stays inside the room the window leaves around the chat */
   const extreme = dragTransform({ sway: DRAG_WOBBLE.limit, swayV: 0, stretch: DRAG_WOBBLE.limit, stretchV: 0 });
-  assert.match(extreme, /skewX\(1\.375deg\)/);
-  assert.match(extreme, /scale\(0\.9875, 1\.0250\)/);
+  assert.match(extreme, /translateX\(15\.00px\)/);
+  assert.match(extreme, /rotate\(4\.000deg\)/);
+  assert.match(extreme, /skewX\(-5\.250deg\)/);
+  assert.match(extreme, /scale\(0\.9719, 1\.0562\)/);
+  /* dragging right (negative sway) shifts and tilts the chat left */
+  const swayLeft = dragTransform({ sway: -1, swayV: 0, stretch: 0, stretchV: 0 });
+  assert.match(swayLeft, /translateX\(-12\.00px\) rotate\(-3\.200deg\).*skewX\(4\.200deg\)/);
 });
 
 test('[edge] a spring at rest is settled and draws no transform change', () => {
   assert.equal(isSettled(newDragSpring()), true);
-  assert.equal(dragTransform(newDragSpring()), 'scale(1.0000, 1.0000) skewX(0.000deg)');
+  assert.equal(
+    dragTransform(newDragSpring()),
+    'translateX(0.00px) rotate(0.000deg) scale(1.0000, 1.0000) skewX(0.000deg)'
+  );
   assert.equal(isSettled({ sway: 0.3, swayV: 0, stretch: 0, stretchV: 0 }), false);
 });
 

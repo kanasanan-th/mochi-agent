@@ -1,8 +1,8 @@
 import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
 import { els } from '../store/elements';
-import { currentProvider, modelLabel } from '../context/project';
 import { folderName } from '../utils/format';
+import { closeAllDropdowns } from './dropdown';
 import { setMode } from './composer-menus';
 import { setChatOpen } from '../pages/shell';
 import { submitPromptText } from '../pages/chat';
@@ -15,10 +15,8 @@ let spShowTimer: Timer | null = null;
 let spHideTimer: Timer | null = null;
 export function syncSpotlightMeta() {
   if (!els.spMeta) return;
-  const p = currentProvider();
   const proj = state.settings.project_path ? folderName(state.settings.project_path) : 'No project';
-  const mod = modelLabel(p, state.settings.model);
-  els.spMeta.textContent = `${proj} · ${p?.name || '-'} · ${mod}`;
+  els.spMeta.textContent = proj;
 }
 export function autoGrowSpotlight() {
   const box = els.spotlightInput;
@@ -41,9 +39,12 @@ export function hideSpotlight(force = false) {
   clearTimeout(spHideTimer ?? undefined);
   if (!isSpotlightOpen()) return;
   if (!force) {
-    const focused = document.activeElement === els.spotlightInput;
+    const focused = document.activeElement instanceof Node && els.spotlight.contains(document.activeElement);
     const hasDraft = Boolean(els.spotlightInput?.value.trim());
-    if (focused || hasDraft) return;
+    const hasOpenMenu = Boolean(state.openDropdown && els.spotlight.contains(state.openDropdown));
+    if (focused || hasDraft || hasOpenMenu) return;
+  } else if (state.openDropdown && els.spotlight.contains(state.openDropdown)) {
+    closeAllDropdowns();
   }
   els.spotlight.classList.add('hidden');
 }
@@ -94,7 +95,9 @@ export function bindSpotlight(): void {
       hideSpotlight(true);
     }
   });
-  els.spotlightInput?.addEventListener('blur', () => {
+  els.spotlightInput?.addEventListener('blur', (e) => {
+    const next = e.relatedTarget;
+    if (next instanceof Node && els.spotlight.contains(next)) return;
     if (!els.spotlightInput.value.trim()) scheduleSpotlightHide();
   });
   els.spotlight?.addEventListener('submit', async (e) => {

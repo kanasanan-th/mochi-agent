@@ -1,8 +1,8 @@
 import { BrowserWindow, screen } from 'electron';
 import path from 'path';
-import type { JobLog } from '../../types/chat.types';
-import type { JobSnapshot } from '../../types/chat.types';
+import type { JobLog, JobSnapshot, Provider } from '../../types/chat.types';
 import { appIcon } from './app-icon';
+import { isAllowedBrowserUrl } from '../../ipc/window.ipc';
 import { getDb, WINDOW_WIDTH, state } from './state';
 import { windowHeight, repaintTransparentWindow, getDefaultPosition, clampToDisplays, resolveLayout } from './geometry';
 
@@ -63,6 +63,7 @@ export function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      webviewTag: true,
       backgroundThrottling: false
     }
   });
@@ -78,6 +79,27 @@ export function createWindow(): void {
   win.webContents.on('will-navigate', (event, url) => {
     const current = state.mainWindow?.webContents.getURL();
     if (url !== current) event.preventDefault();
+  });
+  /* Built-in Browser <webview> security guard (OWASP A02): strip any preload, force isolated sandbox,
+     and allow only http:// or https:// origins. */
+  win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    if (params.src && params.src !== 'about:blank' && !isAllowedBrowserUrl(params.src)) {
+      event.preventDefault();
+    }
+  });
+  /* Keep target="_blank" links inside the Built-in Browser and block non-http(s) navigations. */
+  win.webContents.on('did-attach-webview', (_event, guest) => {
+    guest.setWindowOpenHandler(({ url }) => {
+      if (isAllowedBrowserUrl(url)) void guest.loadURL(url);
+      return { action: 'deny' };
+    });
+    guest.on('will-navigate', (event, url) => {
+      if (url !== 'about:blank' && !isAllowedBrowserUrl(url)) event.preventDefault();
+    });
   });
 
   /* Only show once the first frame is painted, so no empty frame flashes up.
@@ -106,24 +128,33 @@ export function createWindow(): void {
     }
   });
 
-  state.cursorTimer = setInterval(() => {
-    const w = state.mainWindow;
-    if (!w || w.isDestroyed() || w.webContents.isDestroyed()) return;
-    const cursor = screen.getCursorScreenPoint();
-    const bounds = w.getBounds();
-    try {
-      w.webContents.send('cursor:update', {
-        cursorX: cursor.x,
-        cursorY: cursor.y,
-        winX: bounds.x,
-        winY: bounds.y,
-        winW: bounds.width,
-        winH: bounds.height
-      });
-    } catch {
-      // The page is reloading or closing; the next tick will try again.
-    }
-  }, 33);
+  /* Start cursor tracking only after the page finishes loading, and only emit when
+     cursor or window coordinates actually changed (avoids constant idle IPC traffic). */
+  let lastCursorKey = '';
+  win.webContents.once('did-finish-load', () => {
+    if (win.isDestroyed() || state.cursorTimer) return;
+    state.cursorTimer = setInterval(() => {
+      const w = state.mainWindow;
+      if (!w || w.isDestroyed() || w.webContents.isDestroyed() || !state.petVisible || w.isMinimized()) return;
+      const cursor = screen.getCursorScreenPoint();
+      const bounds = w.getBounds();
+      const key = `${cursor.x},${cursor.y},${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
+      if (key === lastCursorKey) return;
+      lastCursorKey = key;
+      try {
+        w.webContents.send('cursor:update', {
+          cursorX: cursor.x,
+          cursorY: cursor.y,
+          winX: bounds.x,
+          winY: bounds.y,
+          winW: bounds.width,
+          winH: bounds.height
+        });
+      } catch {
+        // The page is reloading or closing; the next tick will try again.
+      }
+    }, 33);
+  });
 }
 
 export function emitLogToRenderer(entry: JobLog): void {
@@ -134,4 +165,11 @@ export function emitLogToRenderer(entry: JobLog): void {
 export function emitJobsToRenderer(jobs: JobSnapshot[]): void {
   const win = state.mainWindow;
   if (win && !win.isDestroyed()) win.webContents.send('agent:jobs', jobs);
+}
+
+export function emitProvidersToRenderer(providers: Provider[]): void {
+  const win = state.mainWindow;
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    win.webContents.send('ai:providers-updated', providers);
+  }
 }

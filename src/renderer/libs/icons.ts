@@ -49,10 +49,29 @@ const ICONS: Record<string, string> = {
   check: `<path d="M3.5 8.5l3 3 6-7"/>`,
   expand: `<path d="M5 6l3-3 3 3M5 10l3 3 3-3"/>`,
   collapse: `<path d="M5 3l3 3 3-3M5 13l3-3 3 3"/>`,
+  fullscreen: `<path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/>`,
+  unfullscreen: `<path d="M6 3v3H3M13 6h-3V3M10 13v-3h3M3 10h3v3"/>`,
+  menu: `<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>`,
+  pin: `<path d="M9.5 2.5l4 4-3 3v2.5l-2-2-4 3 3-4-2-2H8z"/>`,
+  trophy: `<path d="M5 3h6v4a3 3 0 01-6 0V3zM5 4.5H3a1.5 1.5 0 001.5 2.5H5M11 4.5h2A1.5 1.5 0 0111.5 7H11M8 10v3M5.5 13h5"/>`,
+  context: `<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6.5h11M6.5 6.5v7"/>`,
+  terminal: `<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.8 6.5L7 8.3 4.8 10M8.2 10h3"/>`,
+  diff: `<path d="M4.5 3.5v4M2.5 5.5h4M2.5 11.5h4M9.5 4h4M9.5 8h4M9.5 12h4"/>`,
+  env: `<circle cx="5" cy="5" r="2"/><circle cx="11" cy="11" r="2"/><path d="M7 5h4a1 1 0 011 1v3M9 11H5a1 1 0 01-1-1V7"/>`,
   search: `<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>`,
   file: `<path d="M4 2h5l3 3v9H4zM9 2v3h3"/>`,
   copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5H3a1.5 1.5 0 01-1.5-1.5V3A1.5 1.5 0 013 1.5h6A1.5 1.5 0 0110.5 3v.5"/>`,
-  retry: `<path d="M2.5 8a5.5 5.5 0 101.6-3.9L2.5 5.5M2.5 2.5v3h3"/>`
+  retry: `<path d="M2.5 8a5.5 5.5 0 101.6-3.9L2.5 5.5M2.5 2.5v3h3"/>`,
+  timer: `<circle cx="8" cy="9" r="5"/><path d="M8 6.5V9l1.8 1.2M6.2 2.2h3.6"/>`,
+  globe: `<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11"/>`,
+  flask: `<path d="M6 2.5h4M6.8 2.5v3.6L3.6 11.8A1.2 1.2 0 004.7 13.5h6.6a1.2 1.2 0 001.1-1.7L9.2 6.1V2.5M5 9.5h6"/>`,
+  play: `<path d="M5 3.5l7.5 4.5L5 12.5z"/>`,
+  pause: `<path d="M5.5 3.5v9M10.5 3.5v9"/>`,
+  video: `<rect x="2" y="4" width="8.5" height="8" rx="1.4"/><path d="M10.5 6.8L14 4.8v6.4l-3.5-2z"/>`,
+  external: `<path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v3.5A1 1 0 0111 13.5H3.5a1 1 0 01-1-1V5a1 1 0 011-1H7"/>`,
+  alert: `<path d="M8 2.5L14 13H2zM8 6.5v3M8 11.2h.01"/>`,
+  download: `<path d="M8 2.5v7.5M5 7.5L8 10.5l3-3M3 13h10"/>`,
+  forward: `<path d="M6 3l5 5-5 5"/>`
 };
 
 export function iconSvg(name: string, size = 16): string {

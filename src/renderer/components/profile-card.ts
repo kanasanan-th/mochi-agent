@@ -8,10 +8,19 @@ import { api } from '../libs/api';
 import { applyProgression } from '../pages/progression';
 import { closeAllDropdowns } from './dropdown';
 import { closePopups } from './popup-menu';
-import type { CosmeticFlags } from '../../shared/types/slime-api';
+import { slime } from '../store/slime';
+import type { CosmeticFlags, SlimeSkin } from '../../shared/types/slime-api';
 
 const COSMETIC_KEYS: (keyof CosmeticFlags)[] = ['darkAura', 'magicRing', 'halo', 'crown', 'prism'];
 const isCosmeticKey = (key: string | undefined): key is keyof CosmeticFlags => COSMETIC_KEYS.some((k) => k === key);
+const SKIN_LIST: { key: SlimeSkin; label: string; lv: number }[] = [
+  { key: 'aqua', label: 'Aqua', lv: 1 },
+  { key: 'forest', label: 'Forest', lv: 3 },
+  { key: 'ember', label: 'Ember', lv: 6 },
+  { key: 'sakura', label: 'Sakura', lv: 10 },
+  { key: 'void', label: 'Void', lv: 15 }
+];
+const isSkinKey = (key: string | undefined): key is SlimeSkin => SKIN_LIST.some((s) => s.key === key);
 
 // ---------------------------------------------------------------------------
 // Slime RPG Progression, Profile Popover & 3D Meadow/Battle sync
@@ -50,6 +59,15 @@ export function renderProfilePopover() {
     })
     .join('');
 
+  const skinHtml = SKIN_LIST.map((s) => {
+    const unlocked = s.key === 'aqua' || Boolean(p.unlockedSkins?.[s.key]);
+    const on = (p.activeSkin || 'aqua') === s.key;
+    const right = unlocked
+      ? `<span class="prof-dot"></span>`
+      : `<span class="prof-lock">${iconSvg('lock', 12)}Lv.${s.lv}</span>`;
+    return `<button type="button" class="prof-toggle${on ? ' on' : ''}" data-skin="${s.key}" ${unlocked ? '' : 'disabled'}><span>${esc(s.label)}</span>${right}</button>`;
+  }).join('');
+
   els.profilePop.innerHTML =
     `<div class="prof-head">` +
     `<div class="prof-title-wrap"><span class="prof-lv-badge">Lv.${p.level}</span>` +
@@ -69,6 +87,11 @@ export function renderProfilePopover() {
     `<div class="prof-section"><div class="prof-sec-title">World</div><div class="prof-grid-2">` +
     `<button type="button" class="prof-toggle${p.prefs?.meadow ? ' on' : ''}" data-pref="meadow"><span>Grass Meadow</span><span class="prof-dot"></span></button>` +
     `<button type="button" class="prof-toggle${p.prefs?.battle ? ' on' : ''}" data-pref="battle"><span>RPG Battle</span><span class="prof-dot"></span></button></div></div>` +
+    `<div class="prof-section"><div class="prof-sec-title">Quick Care</div><div class="prof-grid-3">` +
+    `<button type="button" class="prof-toggle" data-care="pet"><span>Pet</span></button>` +
+    `<button type="button" class="prof-toggle" data-care="berry"><span>Berry</span></button>` +
+    `<button type="button" class="prof-toggle" data-care="crystal"><span>Crystal</span></button></div></div>` +
+    `<div class="prof-section"><div class="prof-sec-title">Elemental Skin</div><div class="prof-grid-2">${skinHtml}</div></div>` +
     `<div class="prof-section"><div class="prof-sec-title">Cosmetics</div><div class="prof-grid-2">${cosHtml}</div></div>`;
 
   els.profilePop.querySelector('[data-open-ach]')?.addEventListener('click', (e) => {
@@ -95,6 +118,31 @@ export function renderProfilePopover() {
       const next = await api.updateProgressionPrefs({ cosmetics: { [key]: !state.progression.prefs.cosmetics[key] } });
       soundEngine.playTypePop();
       applyProgression(next);
+    });
+  });
+  els.profilePop.querySelectorAll<HTMLElement>('[data-skin]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.skin;
+      if (!isSkinKey(key) || !state.progression) return;
+      const next = await api.updateProgressionPrefs({ skin: key });
+      soundEngine.playTypePop();
+      applyProgression(next);
+    });
+  });
+  els.profilePop.querySelectorAll<HTMLElement>('[data-care]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const kind = btn.dataset.care;
+      if (kind === 'pet') {
+        soundEngine.playClick();
+        slime.setState('happy', { effect: 'sparkles', duration: 2.2 });
+        slime.triggerBounce(0.32, 2.2);
+        slime.emitParticles('sparkles', 5);
+      } else if (kind === 'berry' || kind === 'crystal') {
+        soundEngine.playTypePop();
+        slime.dropFood(kind);
+      }
     });
   });
 }

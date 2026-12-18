@@ -2,6 +2,7 @@ import type {
   AgentLogEntry,
   AppSettings,
   AttachedFile,
+  ChatMessage,
   Job,
   McpEntry,
   PlaybookState,
@@ -39,6 +40,8 @@ export interface UiState {
   /* Replies that arrived while the Chat tab was not on screen. */
   unreadCount: number;
   chatQuery: string;
+  sessionGroupsExpanded: Record<string, boolean>;
+  sessionGroupsShowAll: Record<string, boolean>;
   toolsData: ToolsData;
   slashItems: SlashItem[];
   slashIndex: number;
@@ -49,6 +52,11 @@ export interface UiState {
   companion: Companion | null;
   isDragging: boolean;
   resizing: boolean;
+  drawerOpen: boolean;
+  drawerPinned: boolean;
+  inspectorTab: 'ctx' | 'proc' | 'diff' | 'env' | 'file' | 'browser' | 'pw' | null;
+  inspectorLogFilter: string;
+  currentMessages: ChatMessage[];
 }
 
 export const state: UiState = {
@@ -79,6 +87,8 @@ export const state: UiState = {
   progression: null,
   unreadCount: 0,
   chatQuery: '',
+  sessionGroupsExpanded: {},
+  sessionGroupsShowAll: {},
   toolsData: { mcp: [], skills: [], commands: [] },
   slashItems: [],
   slashIndex: 0,
@@ -87,7 +97,12 @@ export const state: UiState = {
   playbooks: {},
   companion: null,
   isDragging: false,
-  resizing: false
+  resizing: false,
+  drawerOpen: false,
+  drawerPinned: false,
+  inspectorTab: null,
+  inspectorLogFilter: '',
+  currentMessages: []
 };
 
 /*

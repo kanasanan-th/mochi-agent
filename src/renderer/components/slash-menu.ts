@@ -7,10 +7,13 @@ import { togglePopup } from './popup-menu';
 import { els } from '../store/elements';
 import { renderPlaybookMenu } from '../pages/playbook';
 import { renderCompanionMenu } from '../pages/companion';
+import { startQuickFocus } from '../pages/productivity';
+import { setInspectorTab } from './right-inspector';
 import { renderMemoryMenu, renderToolsMenu } from '../pages/tools';
 import { esc } from '../utils/format';
 import { closeAllDropdowns } from './dropdown';
 import { autoGrowInput } from './composer';
+import { slashAtCaret } from '../../shared/mentions';
 import type { BuiltinCommand, SlashItem } from '../types/ui';
 
 /* Slash commands: typing "/" at the start of the box lists Mochi's own
@@ -44,6 +47,32 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
     name: 'memory',
     description: 'See and edit what Mochi remembers',
     run: () => togglePopup(els.toolsMenu, els.btnTools, renderMemoryMenu)
+  },
+  {
+    name: 'focus',
+    description: 'Open Focus view and start a 25m Pomodoro session',
+    run: () => {
+      switchTab('productivity');
+      startQuickFocus();
+    }
+  },
+  {
+    name: 'test',
+    description: 'Open Playwright Tests, Auth Profiles and Video Replay',
+    run: () => setInspectorTab('pw')
+  },
+  {
+    name: 'browser',
+    description: 'Open Mochi Built-in Browser in the right pane',
+    run: () => {
+      switchTab('chat');
+      setInspectorTab('browser');
+    }
+  },
+  {
+    name: 'plugins',
+    description: 'Open Plugin Studio (Skills, MCP, Instructions, Bundles)',
+    run: () => switchTab('plugins')
   },
   {
     name: 'tools',
@@ -97,13 +126,18 @@ export function renderSlash() {
   m.appendChild(foot);
   m.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
+let activeSlashStart = 0;
+
 export function updateSlash() {
-  const m = els.chatInput.value.match(/^\/([^\s]*)$/);
-  if (!m) {
+  const val = els.chatInput.value;
+  const caret = els.chatInput.selectionStart ?? val.length;
+  const hit = slashAtCaret(val, caret);
+  if (!hit) {
     closeSlash();
     return;
   }
-  state.slashItems = slashCandidates(m[1]);
+  activeSlashStart = hit.start;
+  state.slashItems = slashCandidates(hit.query);
   if (!state.slashItems.length) {
     closeSlash();
     return;
@@ -129,13 +163,24 @@ export function useSlash(text: string) {
   closeSlash();
 }
 export function pickSlash(c: SlashItem) {
+  const val = els.chatInput.value;
+  const caret = els.chatInput.selectionStart ?? val.length;
+  const isAtStart = activeSlashStart === 0 && val.slice(0, activeSlashStart).trim() === '';
   closeSlash();
-  if (c.kind === 'built-in') {
+  if (c.kind === 'built-in' && isAtStart) {
     els.chatInput.value = '';
     autoGrowInput();
     c.run?.();
   } else {
-    useSlash(`/${c.name} `);
+    const before = val.slice(0, activeSlashStart);
+    const after = val.slice(caret);
+    const inserted = `/${c.name} `;
+    const next = `${before}${inserted}${after.startsWith(' ') ? after.slice(1) : after}`;
+    const pos = before.length + inserted.length;
+    els.chatInput.value = next;
+    autoGrowInput();
+    els.chatInput.focus();
+    els.chatInput.setSelectionRange(pos, pos);
   }
 }
 export function startSlash() {

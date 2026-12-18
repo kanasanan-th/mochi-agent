@@ -13,6 +13,7 @@ export type CompanionPrefs = {
   enabled: boolean;
   level: CompanionLevel;
   clipboard: boolean;
+  meetingWatch: boolean;
   categories: Record<InsightCategory, boolean>;
 };
 
@@ -126,6 +127,7 @@ export interface CompanionState {
 export interface CompanionSnapshot {
   git?: GitFacts;
   clipboardText?: string;
+  inMeeting?: boolean;
 }
 
 export interface CompanionDeps {

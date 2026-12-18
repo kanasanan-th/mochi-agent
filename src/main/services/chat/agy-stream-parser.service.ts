@@ -1,6 +1,12 @@
-import { ACTIVITY_LIMITS, type ActivityItem, type ActivityKind } from '../../../shared/types/activity';
+import {
+  ACTIVITY_LIMITS,
+  type ActivityItem,
+  type ActivityKind,
+  type ActivityUsage
+} from '../../../shared/types/activity';
 import {
   clipText,
+  extractToolOutput,
   redactSecrets,
   type StreamOutcome,
   type StreamParserOptions,
@@ -16,6 +22,46 @@ import {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+
+function readAgyUsage(result: Record<string, unknown>): ActivityUsage | null {
+  const u = isRecord(result.usage) ? result.usage : null;
+  if (!u) return null;
+  const inputTokens = count(u.input_tokens);
+  const outputTokens = count(u.output_tokens);
+  const cacheReadTokens = count(u.cache_read_tokens ?? u.cache_read_input_tokens);
+  const cacheWriteTokens = count(u.cache_write_tokens ?? u.cache_creation_input_tokens);
+  if (inputTokens === 0 && outputTokens === 0 && cacheReadTokens === 0 && cacheWriteTokens === 0) return null;
+  return {
+    contextTokens: inputTokens + cacheReadTokens + cacheWriteTokens,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    contextWindow: null,
+    costUsd: null
+  };
+}
+
+function readDeniedActions(result: Record<string, unknown>): string[] {
+  if (!Array.isArray(result.denied_actions)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of result.denied_actions) {
+    if (!isRecord(entry)) continue;
+    const display = clipText(redactSecrets(str(entry.display_name)), 40);
+    const action = clipText(redactSecrets(str(entry.action)), 40);
+    const label =
+      display && action && display.toLowerCase() !== action.toLowerCase()
+        ? `${display} (${action})`
+        : display || action;
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    out.push(label);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
 
 /* agy's tool names, grouped the same way as the Claude ones. */
 const COMMAND_TOOLS = new Set(['run_command', 'command_status', 'send_command_input', 'run_workflow']);
@@ -92,6 +138,8 @@ export function classifyAgyTool(toolName: string, parameters: unknown): ToolLabe
 export interface AgyOutcome extends StreamOutcome {
   /* Slash commands and skills agy says it expanded for this prompt ("system" ones such as plan are left out). */
   expanded: { name: string; type: string }[];
+  /* Tool/permission actions agy auto-denied in headless mode (e.g. "Bash (command)"). */
+  deniedActions: string[];
 }
 
 export class AgyStreamParser {
@@ -102,8 +150,11 @@ export class AgyStreamParser {
   private deltas = '';
   private text: string | null = null;
   private isError = false;
+  private ms: number | null = null;
   private sawEvents = false;
+  private usage: ActivityUsage | null = null;
   private expanded: { name: string; type: string }[] = [];
+  private deniedActions: string[] = [];
   private readonly now: () => number;
 
   constructor(private readonly options: StreamParserOptions = {}) {
@@ -131,10 +182,11 @@ export class AgyStreamParser {
       isError: this.isError,
       items: this.items,
       truncated: this.truncated,
-      ms: null,
+      ms: this.ms,
       sawEvents: this.sawEvents,
-      usage: null,
-      expanded: this.expanded
+      usage: this.usage,
+      expanded: this.expanded,
+      deniedActions: this.deniedActions
     };
   }
 
@@ -197,13 +249,19 @@ export class AgyStreamParser {
       if (index >= 0) this.bySteps.set(index, item);
       this.options.onItem?.(item, 'start');
     }
-    if (state === 'DONE') {
-      item.status = step.error ? 'error' : 'ok';
+    if (state === 'DONE' || state === 'ERROR') {
+      item.status = state === 'ERROR' || step.error || info.error ? 'error' : 'ok';
       const secs =
-        typeof step.duration_seconds === 'number' && Number.isFinite(step.duration_seconds)
+        typeof step.duration_seconds === 'number' &&
+        Number.isFinite(step.duration_seconds) &&
+        step.duration_seconds >= 0
           ? step.duration_seconds
           : null;
       item.ms = secs !== null ? Math.max(0, Math.round(secs * 1000)) : Math.max(0, this.now() - item.startedAt);
+      const out = extractToolOutput(
+        step.output ?? step.result ?? info.output ?? info.result ?? info.stdout ?? step.error ?? info.error
+      );
+      if (out) item.output = out;
       this.options.onItem?.(item, 'end');
     }
   }
@@ -213,6 +271,15 @@ export class AgyStreamParser {
     if (typeof result.response === 'string') this.text = result.response;
     const status = str(result.status).toUpperCase();
     if (status && status !== 'SUCCESS') this.isError = true;
+    if (
+      typeof result.duration_seconds === 'number' &&
+      Number.isFinite(result.duration_seconds) &&
+      result.duration_seconds >= 0
+    ) {
+      this.ms = Math.round(result.duration_seconds * 1000);
+    }
+    this.usage = readAgyUsage(result);
+    this.deniedActions = readDeniedActions(result);
   }
 }
 

@@ -8,6 +8,9 @@ import { registerPathsIpc } from './paths.ipc';
 import { registerGitIpc } from './git.ipc';
 import { registerPrefsIpc } from './prefs.ipc';
 import { registerPlaybookIpc } from './playbook.ipc';
+import { registerPlaywrightIpc } from './playwright.ipc';
+import { registerPluginsIpc } from './plugins.ipc';
+import { registerProductivityIpc } from './productivity.ipc';
 import { registerProgressionIpc } from './progression.ipc';
 import { registerProjectIpc } from './project.ipc';
 import { registerSessionsIpc } from './sessions.ipc';
@@ -29,4 +32,7 @@ export function registerAllIpc(deps: IpcDeps): void {
   registerChangesIpc(deps);
   registerWindowIpc();
   registerProgressionIpc(deps);
+  registerProductivityIpc(deps);
+  registerPluginsIpc(deps.db);
+  registerPlaywrightIpc(deps);
 }

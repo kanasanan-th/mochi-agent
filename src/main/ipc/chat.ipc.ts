@@ -12,6 +12,8 @@ import type { MessageChanges } from '../types/database.types';
 import type { HistoryMessage } from '../types/chat.types';
 import { sanitizeActivity } from '../validation/activity';
 import type { Activity } from '../../shared/types/activity';
+import { getActiveInstructionsForPrompt } from '../services/plugins.service';
+import { sanitizePrefs } from '../../shared/prefs';
 
 /* Changes an agent run attached to its error (so the work done before failing can still be reviewed). */
 function changesOfError(err: unknown): MessageChanges | null {
@@ -34,6 +36,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
   ipcMain.handle('ai:detect-providers', async () => {
     const providers = await detectProviders();
     setLastProviders(providers);
+    db.setSetting('cached_providers', providers);
     return providers;
   });
 
@@ -100,6 +103,11 @@ export function registerChatIpc({ db }: IpcDeps): void {
          the user typed). */
       const ws = resolveWorkspace(projectPath, scopePath);
       const mentionNote = ws.root ? describeMentions(ws.cwd, cleanText) : '';
+      const userPrefs = sanitizePrefs(db.getSetting('prefs', null));
+      const customInstructions = getActiveInstructionsForPrompt(db, projectPath || null).map((r) => ({
+        title: r.title,
+        content: r.content
+      }));
       const aiRes = await askAI({
         provider,
         model,
@@ -108,6 +116,9 @@ export function registerChatIpc({ db }: IpcDeps): void {
         scopePath,
         text: mentionNote ? `${expanded.text}\n\n${mentionNote}` : expanded.text,
         slashFirst: expanded.native === true,
+        personality: userPrefs.personality,
+        aceMode: userPrefs.aceMode,
+        customInstructions,
         sessionId,
         title: cleanText,
         mcpOn: asNames(mcpOn),
@@ -161,6 +172,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         userMsg,
         assistantMsg,
         memoryAdded,
+        openAction: aiRes.open ?? null,
         sessions: db.listSessions(40),
         progression: progRes.ui,
         rpgEvent: {

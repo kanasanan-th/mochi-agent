@@ -1,4 +1,8 @@
 import { soundEngine } from '../libs/sound';
+import { setChatFxCasting } from '../components/chat-fx';
+import { syncNavDrawer } from '../components/nav-drawer';
+import { setInspectorTab } from '../components/right-inspector';
+import { isFullscreen, setChatFullscreen } from './chat-size';
 import { iconSvg } from '../libs/icons';
 import { state } from '../store/state';
 import { els } from '../store/elements';
@@ -7,6 +11,8 @@ import { closePopups } from '../components/popup-menu';
 import { renderJobs, renderLiveLogs } from './jobs';
 import { renderSessions } from './sessions';
 import { renderAchievements } from './achievements';
+import { renderProductivity } from './productivity';
+import { refreshPluginStudio, renderPlugins } from './plugins';
 import { closeAllDropdowns } from '../components/dropdown';
 import { autoGrowInput } from '../components/composer';
 import { hideSpotlight } from '../components/spotlight';
@@ -21,6 +27,7 @@ import { animateWobbly, clearWobbly } from '../libs/wobbly';
 import type { UiTab } from '../types/ui';
 
 export function setVisualStatus(status: string, effort: string = state.settings.effort) {
+  setChatFxCasting(status === 'thinking');
   const key = status === 'thinking' && effort === 'high' ? 'thinking_high' : status;
   els.statusDot.style.background = STATUS_COLORS[key] || STATUS_COLORS.idle;
   const labels: Record<string, string> = {
@@ -40,6 +47,8 @@ export function switchTab(tab: UiTab) {
   els.viewJobs.classList.toggle('hidden', tab !== 'jobs');
   els.viewHistory.classList.toggle('hidden', tab !== 'history');
   els.viewAch.classList.toggle('hidden', tab !== 'achievements');
+  els.viewProductivity.classList.toggle('hidden', tab !== 'productivity');
+  els.viewPlugins.classList.toggle('hidden', tab !== 'plugins');
   els.viewSettings.classList.toggle('hidden', tab !== 'settings');
   // Chat is the home view; Jobs and Chats open on top of it with a back arrow.
   els.btnBack.classList.toggle('hidden', tab === 'chat');
@@ -52,9 +61,13 @@ export function switchTab(tab: UiTab) {
         ? 'Chats'
         : tab === 'achievements'
           ? 'Achievements'
-          : tab === 'settings'
-            ? 'Settings'
-            : 'Mochi';
+          : tab === 'productivity'
+            ? 'Focus'
+            : tab === 'plugins'
+              ? 'Plugins'
+              : tab === 'settings'
+                ? 'Settings'
+                : 'Mochi';
   els.composerForm.classList.toggle('hidden', tab !== 'chat');
   closePopups();
   if (tab === 'chat') setUnread(0);
@@ -63,7 +76,13 @@ export function switchTab(tab: UiTab) {
     renderLiveLogs();
   }
   if (tab === 'history') renderSessions();
+  syncNavDrawer();
   if (tab === 'achievements') renderAchievements();
+  if (tab === 'productivity') renderProductivity();
+  if (tab === 'plugins') {
+    renderPlugins();
+    void refreshPluginStudio();
+  }
   if (tab === 'settings') renderSettings();
 }
 // Bottom context bar replaces the old top settings drawer.
@@ -107,6 +126,9 @@ export function setChatOpen(open: boolean, animate = true) {
     hideToast();
     if (state.activeTab === 'chat') setUnread(0);
     setTimeout(() => els.chatInput.focus(), 60);
+  } else if (!state.settings.chat_open && isFullscreen()) {
+    els.chatPanel.classList.add('hidden');
+    void setChatFullscreen(false);
   } else if (animate && was && !els.chatPanel.classList.contains('hidden')) {
     /* The panel is sucked into the slime, then hidden for real once the animation has ended. */
     void animateWobbly(els.chatPanel, els.slimeZone, 'close').then(() => {
@@ -144,7 +166,15 @@ export function bindShell(): void {
   els.btnBack.addEventListener('click', () => switchTab('chat'));
   els.btnTabHistory.addEventListener('click', () => switchTab('history'));
   els.btnSettings.addEventListener('click', () => switchTab(state.activeTab === 'settings' ? 'chat' : 'settings'));
-  els.jobsChip.addEventListener('click', () => switchTab('jobs'));
+  els.privacyIndicator.addEventListener('click', () => {
+    soundEngine.playClick();
+    switchTab('settings');
+  });
+  /* Keep the user on the chat view while inspecting running/background jobs in the right inspector. */
+  els.jobsChip.addEventListener('click', () => {
+    soundEngine.playClick();
+    setInspectorTab(state.inspectorTab === 'proc' ? null : 'proc');
+  });
   api.onTrayToggleChat(() => {
     soundEngine.playClick();
     setChatOpen(!state.settings.chat_open);

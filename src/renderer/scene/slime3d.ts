@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadForest3D } from './monsters3d';
 import { VfxSystem } from './vfx';
-import { PALETTES } from './slime/palettes';
+import { PALETTES, applySkinColors } from './slime/palettes';
 import { FOREST_POS, FOREST_WIDTH, MONSTER_X, SLIME_BATTLE_X } from './slime/constants';
 import { PIXEL_SPRITES, makePixelTexture } from './slime/sprites';
 import { drawFace } from './slime/face';
@@ -118,6 +118,7 @@ export class SlimeScene {
   // Meadow stroll, Hipokute herb, cosmetics & RPG battle state
   meadowEnabled = true;
   battleEnabled = true;
+  skin = 'aqua';
   cosmetics: Cosmetics = { darkAura: false, magicRing: false, halo: false, crown: false, prism: false };
   strollX = 0;
   strollTarget = 0;
@@ -220,6 +221,7 @@ export class SlimeScene {
   warp!: ShaderMesh;
   warpSparked = false;
   forest?: THREE.Group;
+  battleStageLoaded = false;
   groundSlimeY?: number;
   groundY?: number;
   monsterX?: number;
@@ -277,14 +279,6 @@ export class SlimeScene {
     const rim = new THREE.DirectionalLight(0x7cc4f2, 1.0);
     rim.position.set(2.8, 1.8, -2.2);
     this.scene.add(hemi, key, rim);
-
-    // Image-based lighting: without an environment the PBR monsters have nothing
-    // to reflect, which is the main reason they read as flat matte clay. The
-    // slime uses its own shader, so this only affects the standard materials.
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
 
     // The camera frames far more than the slime itself so squash, hops and
     // particles never reach the canvas border (that would look like a frame).
@@ -415,12 +409,23 @@ export class SlimeScene {
     this.monster.position.set(MONSTER_X, 0, 0.06);
     this.monster.visible = false;
     this.scene.add(this.monster);
+  }
 
-    // Forest arena under the fighters (loads in the background; shown only in battle).
+  /* Lazily prepares PBR environment lighting and the 1.26 MB forest arena on first battle,
+     avoiding heavy GPU shader compilation and GLB decoding during initial app startup. */
+  _ensureBattleStage() {
+    if (this.battleStageLoaded) return;
+    this.battleStageLoaded = true;
+    if (!this.scene.environment) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.55;
+      pmrem.dispose();
+    }
     loadForest3D(FOREST_WIDTH).then((forest) => {
       if (!forest || this.disposed) return;
       forest.position.set(FOREST_POS.x, FOREST_POS.y, FOREST_POS.z);
-      forest.visible = false;
+      forest.visible = this.battle.active;
       this.forest = forest;
       this.scene.add(forest);
       forest.updateMatrixWorld(true);
@@ -517,6 +522,11 @@ export class SlimeScene {
   // Remembers Ask vs Edit mode.
   setMode(mode: string) {
     this.mode = mode === 'ask' ? 'ask' : 'edit';
+  }
+
+  /* Changes only the gel color palette without altering geometry, shaders, or the default aqua look. */
+  setSkin(skin: string) {
+    this.skin = skin || 'aqua';
   }
 
   // Swallow a file, herb, or grass tuft: mouth opens, gulp, body bulges.
@@ -618,9 +628,13 @@ export class SlimeScene {
   }
 
   _targetPalette() {
-    if (this.state === 'thinking') return PALETTES[`thinking_${this.effort}`] || PALETTES.thinking_medium;
-    if (this.state === 'idle' && this.sleeping) return PALETTES.sleeping;
-    return PALETTES[this.state] || PALETTES.idle;
+    const base =
+      this.state === 'thinking'
+        ? PALETTES[`thinking_${this.effort}`] || PALETTES.thinking_medium
+        : this.state === 'idle' && this.sleeping
+          ? PALETTES.sleeping
+          : PALETTES[this.state] || PALETTES.idle;
+    return applySkinColors(base, this.skin);
   }
 
   // -------------------------------------------------------------------------

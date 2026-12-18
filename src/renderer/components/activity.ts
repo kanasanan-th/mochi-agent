@@ -53,6 +53,7 @@ function itemRow(item: ActivityItem): HTMLElement {
   const main = el('span', 'act-main');
   main.appendChild(el('span', 'act-name', item.name));
   if (item.detail) main.appendChild(el('span', 'act-detail', item.detail));
+  if (item.output) main.appendChild(el('span', 'act-output', item.output));
   row.appendChild(main);
   const right = el('span', 'act-right');
   right.appendChild(el('span', 'act-status', STATUS_GLYPH[item.status]));

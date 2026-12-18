@@ -6,7 +6,7 @@
     <!-- Replies are model-written HTML: no remote content, no inline scripts. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title></title>
   </head>
@@ -40,251 +40,455 @@
           tabindex="0"
           title="Drag to make the chat wider or narrower. Double-click for the default width."
         ></div>
-        <header class="titlebar">
-          <button
-            id="btn-back"
-            class="icon-btn back hidden"
-            type="button"
-            title="Back to chat"
-            aria-label="Back to chat"
-          >
-            <span data-icon="back"></span><span id="chat-unread" class="count hidden" title="New replies">0</span>
-          </button>
-          <span id="avatar" class="avatar" aria-hidden="true"></span>
-          <div class="tb-title">
-            <div class="tb-name-row">
-              <span id="view-title" class="tb-name">Mochi</span>
-              <button id="btn-level" class="lv-pill" type="button" title="Slime RPG Profile & Quests">
-                <span id="lv-label">Lv.1</span>
-                <span class="lv-bar"><i id="lv-bar-fill"></i></span>
+        <div class="panel-shell">
+          <div id="nav-scrim" class="nav-scrim hidden" aria-hidden="true"></div>
+          <aside id="nav-drawer" class="nav-drawer" aria-label="Mochi navigation">
+            <div class="nd-top">
+              <div class="nd-head">
+                <span class="nd-proj" id="drawer-project">No project</span>
+                <div class="nd-head-actions">
+                  <button
+                    id="btn-drawer-pin"
+                    class="icon-btn"
+                    type="button"
+                    title="Pin sidebar"
+                    aria-label="Pin sidebar"
+                  >
+                    <span data-icon="pin" data-size="14"></span>
+                  </button>
+                  <button
+                    id="btn-drawer-close"
+                    class="icon-btn"
+                    type="button"
+                    title="Close menu"
+                    aria-label="Close menu"
+                  >
+                    <span data-icon="close" data-size="14"></span>
+                  </button>
+                </div>
+              </div>
+              <button id="btn-drawer-new" class="nd-cta" type="button">
+                <span data-icon="plus" data-size="14"></span>
+                <span>New chat</span>
               </button>
             </div>
-            <span class="tb-status"><span class="gem" id="status-dot"></span><span id="status-label">idle</span></span>
-          </div>
-          <div id="profile-pop" class="pop profile-pop hidden" role="dialog" aria-label="Mochi RPG Profile"></div>
-          <span class="grow"></span>
-          <div class="tb-actions">
-            <button id="btn-tab-history" class="icon-btn" type="button" title="Chats" aria-label="Chats">
-              <span data-icon="history"></span>
-            </button>
-            <button id="btn-new-session" class="icon-btn" type="button" title="New chat" aria-label="New chat">
-              <span data-icon="plus"></span>
-            </button>
-            <button
-              id="btn-refresh-cli"
-              class="icon-btn"
-              type="button"
-              title="Rescan CLIs and models"
-              aria-label="Rescan CLIs"
-            >
-              <span data-icon="refresh"></span>
-            </button>
-            <button id="btn-sound" class="icon-btn" type="button" title="Sound on / off" aria-label="Sound">
-              <span id="sound-icon" data-icon="sound"></span>
-            </button>
-            <button id="btn-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings">
-              <span data-icon="settings"></span>
-            </button>
-            <button id="btn-size" class="icon-btn" type="button" title="Expand chat" aria-label="Expand chat">
-              <span data-icon="expand"></span>
-            </button>
-            <button id="btn-close" class="icon-btn" type="button" title="Minimise" aria-label="Minimise">
-              <span data-icon="minimise"></span>
-            </button>
-          </div>
-        </header>
-
-        <div class="panel-body">
-          <!-- Running jobs pill (hidden when idle so chat gets full height) -->
-          <div class="context-row">
-            <button id="jobs-chip" class="chip jobs-chip hidden" type="button" title="Open jobs"></button>
-          </div>
-
-          <!-- Chat -->
-          <div id="view-chat" class="view">
-            <div id="playbook-bar" class="playbook-bar hidden" aria-label="Playbook steps"></div>
-            <div id="chat-messages" class="chat-messages"></div>
-            <div id="live-ticker" class="live-ticker hidden">
-              <div class="ticker-line">
-                <span class="ticker-dot"></span>
-                <span id="live-ticker-text" class="ticker-text">Starting</span>
-                <button id="btn-ticker-logs" class="btn mini" type="button">Log</button>
-                <button id="btn-ticker-stop" class="btn mini danger" type="button" title="Stop this job">
-                  <span data-icon="stop" data-size="12"></span>Stop
+            <div class="nd-scroll">
+              <div class="nd-sec">Workspace</div>
+              <button id="btn-drawer-chat" class="nd-item active" type="button">
+                <span data-icon="chat" data-size="14"></span>
+                <span>Chat</span>
+              </button>
+              <button
+                id="btn-drawer-focus"
+                class="nd-item"
+                type="button"
+                title="Productivity Companion (Pomodoro, Tasks, Notes)"
+                aria-label="Focus and Productivity"
+              >
+                <span data-icon="timer" data-size="14"></span>
+                <span>Focus</span>
+                <span id="drawer-focus-badge" class="nd-badge hidden"></span>
+              </button>
+              <button id="btn-tab-history" class="nd-item" type="button" title="Chats" aria-label="Chats">
+                <span data-icon="history" data-size="14"></span>
+                <span>Past chats</span>
+                <span id="drawer-chats-count" class="nd-badge">0</span>
+              </button>
+              <button id="btn-drawer-ach" class="nd-item" type="button" title="Achievements" aria-label="Achievements">
+                <span data-icon="trophy" data-size="14"></span>
+                <span>Achievements</span>
+                <span id="drawer-ach-count" class="nd-badge">0/0</span>
+              </button>
+              <button
+                id="btn-drawer-plugins"
+                class="nd-item"
+                type="button"
+                title="Plugin Studio (Skills, MCP, Instructions, Bundles)"
+                aria-label="Plugin Studio"
+              >
+                <span data-icon="tools" data-size="14"></span>
+                <span>Plugins</span>
+              </button>
+              <div class="nd-sec">Tools</div>
+              <button
+                id="btn-refresh-cli"
+                class="nd-item"
+                type="button"
+                title="Rescan CLIs and models"
+                aria-label="Rescan CLIs"
+              >
+                <span data-icon="refresh" data-size="14"></span>
+                <span>Rescan CLIs</span>
+              </button>
+            </div>
+            <div class="nd-foot">
+              <button id="btn-drawer-rpg" class="nd-rpg" type="button" title="Slime RPG Profile & Quests">
+                <div class="nd-rpg-row">
+                  <span id="drawer-lv-label">Lv.1</span>
+                  <span id="drawer-xp-pct" class="nd-xp-pct">0%</span>
+                </div>
+                <div class="nd-xp-track"><i id="drawer-xp-fill"></i></div>
+              </button>
+              <div class="nd-util-row">
+                <button id="btn-sound" class="nd-util" type="button" title="Sound on / off" aria-label="Sound">
+                  <span id="sound-icon" data-icon="sound" data-size="14"></span>
+                  <span>Sound</span>
+                </button>
+                <button id="btn-settings" class="nd-util" type="button" title="Settings" aria-label="Settings">
+                  <span data-icon="settings" data-size="14"></span>
+                  <span>Settings</span>
                 </button>
               </div>
-              <div class="bar"><div class="bar-fill"></div></div>
             </div>
-          </div>
+          </aside>
 
-          <!-- Jobs + activity log -->
-          <div id="view-jobs" class="view hidden">
-            <div class="section">
-              <div class="section-title">
-                <span>Background jobs</span><span id="jobs-summary" class="muted">0 running</span>
-              </div>
-              <div id="jobs-list" class="jobs-list"></div>
-            </div>
-            <div class="section grow">
-              <div class="section-title">
-                <span>Activity log</span>
-                <button id="btn-clear-logs" class="btn mini ghost" type="button">Clear</button>
-              </div>
-              <div id="live-log-list" class="live-log-list"></div>
-            </div>
-          </div>
-
-          <!-- History -->
-          <div id="view-history" class="view hidden">
-            <div class="section-title pad">
-              <span>Past chats</span>
-              <button id="btn-history-new" class="btn mini primary" type="button">
-                <span data-icon="plus" data-size="12"></span>New chat
+          <div class="panel-main">
+            <header class="titlebar">
+              <button
+                id="btn-drawer"
+                class="icon-btn"
+                type="button"
+                title="Menu"
+                aria-label="Menu"
+                aria-expanded="false"
+              >
+                <span data-icon="menu"></span>
               </button>
-            </div>
-            <label class="search" for="chat-search">
-              <span data-icon="search" data-size="14"></span>
-              <input id="chat-search" type="search" placeholder="Search chats" autocomplete="off" spellcheck="false" />
-            </label>
-            <div id="sessions-list" class="sessions-list"></div>
-          </div>
-
-          <div id="view-settings" class="view hidden">
-            <div id="settings-root" class="settings-root"></div>
-          </div>
-
-          <div id="view-achievements" class="view hidden">
-            <div id="ach-root" class="ach-root"></div>
-          </div>
-
-          <form id="chat-form" class="composer">
-            <div id="slash-menu" class="pop menu wide hidden" role="listbox" aria-label="Commands"></div>
-            <div id="mention-menu" class="pop menu wide hidden" role="listbox" aria-label="Files and folders"></div>
-            <div id="tools-menu" class="pop menu wide hidden" role="menu" aria-label="Tools for Mochi"></div>
-            <div id="playbook-menu" class="pop menu wide hidden" role="menu" aria-label="Playbook"></div>
-            <div id="attachments" class="attachments hidden" aria-label="Files given to Mochi"></div>
-            <div class="input-wrap">
-              <div id="chat-input-hl" class="input-hl hidden" aria-hidden="true"></div>
-              <textarea
-                id="chat-input"
-                class="composer-input"
-                rows="1"
-                placeholder="Give Mochi a task..."
-                title="Enter to send, Shift+Enter for a new line, Esc to minimise"
-                autocomplete="off"
-                spellcheck="false"
-              ></textarea>
-            </div>
-            <div class="composer-bar">
-              <div class="menu-anchor">
-                <button
-                  id="btn-plus"
-                  class="icon-btn plus"
-                  type="button"
-                  title="Add files, folder or change mode"
-                  aria-label="Add"
-                  aria-haspopup="menu"
-                  aria-expanded="false"
+              <button
+                id="btn-back"
+                class="icon-btn back hidden"
+                type="button"
+                title="Back to chat"
+                aria-label="Back to chat"
+              >
+                <span data-icon="back"></span><span id="chat-unread" class="count hidden" title="New replies">0</span>
+              </button>
+              <span id="avatar" class="avatar" aria-hidden="true"></span>
+              <div class="tb-title">
+                <div class="tb-name-row">
+                  <span id="view-title" class="tb-name">Mochi</span>
+                  <button id="btn-level" class="lv-pill" type="button" title="Slime RPG Profile & Quests">
+                    <span id="lv-label">Lv.1</span>
+                    <span class="lv-bar"><i id="lv-bar-fill"></i></span>
+                  </button>
+                </div>
+                <span class="tb-status"
+                  ><span class="gem" id="status-dot"></span><span id="status-label">idle</span
+                  ><button
+                    id="privacy-indicator"
+                    class="privacy-pill hidden"
+                    type="button"
+                    title="Opt-in clipboard error watcher is active. Click to manage privacy settings."
+                    aria-label="Privacy indicator: clipboard watcher active"
+                  >
+                    Clipboard watch: ON
+                  </button></span
                 >
+              </div>
+              <div id="profile-pop" class="pop profile-pop hidden" role="dialog" aria-label="Mochi RPG Profile"></div>
+              <span class="grow"></span>
+              <div class="tb-actions">
+                <button id="btn-new-session" class="icon-btn" type="button" title="New chat" aria-label="New chat">
                   <span data-icon="plus"></span>
                 </button>
-                <div id="plus-menu" class="pop menu hidden" role="menu" aria-label="Add to message"></div>
-              </div>
-              <div class="menu-anchor">
-                <button
-                  id="btn-mode"
-                  class="chip mode"
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded="false"
-                ></button>
-                <div id="mode-menu" class="pop menu hidden" role="menu" aria-label="Permission mode"></div>
-              </div>
-              <div class="menu-anchor">
-                <button
-                  id="btn-playbook"
-                  class="chip playbook"
-                  type="button"
-                  title="Playbook: วางแผน → mock-up → implement → ตรวจ"
-                  aria-haspopup="menu"
-                  aria-expanded="false"
-                >
-                  Playbook
+                <button id="btn-size" class="icon-btn" type="button" title="Expand chat" aria-label="Expand chat">
+                  <span data-icon="expand"></span>
+                </button>
+                <button id="btn-fullscreen" class="icon-btn" type="button" title="Full screen" aria-label="Full screen">
+                  <span data-icon="fullscreen"></span>
+                </button>
+                <button id="btn-close" class="icon-btn" type="button" title="Minimise" aria-label="Minimise">
+                  <span data-icon="minimise"></span>
                 </button>
               </div>
-              <button
-                id="btn-tools"
-                class="chip tools hidden"
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded="false"
-              ></button>
-              <span class="grow"></span>
-              <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send">
-                <span data-icon="send"></span>
-              </button>
-            </div>
-          </form>
+            </header>
 
-          <!-- Compact bottom context bar: Project / Scope (left) & CLI / Model / Effort (right) -->
-          <div class="bottom-bar" aria-label="Workspace and model settings">
-            <div class="bb-group">
-              <div class="dropdown compact up" id="dd-project">
-                <button type="button" class="dd-trigger" id="dd-project-btn">
-                  <span class="bb-ico" data-icon="folder" data-size="12"></span>
-                  <span class="dd-value" id="dd-project-val">No project</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-project-menu"></div>
+            <div class="panel-body">
+              <!-- Running jobs pill (hidden when idle so chat gets full height) -->
+              <div class="context-row">
+                <button id="jobs-chip" class="chip jobs-chip hidden" type="button" title="Open jobs"></button>
               </div>
-              <span class="bb-sep">/</span>
-              <div class="dropdown compact up" id="dd-scope">
-                <button type="button" class="dd-trigger" id="dd-scope-btn">
-                  <span class="dd-value" id="dd-scope-val">all</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-scope-menu"></div>
-              </div>
-              <div class="dropdown compact up hidden" id="dd-branch">
-                <button type="button" class="dd-trigger" id="dd-branch-btn">
-                  <span class="bb-ico" data-icon="branch" data-size="12"></span>
-                  <span class="dd-value" id="dd-branch-val">main</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-branch-menu"></div>
-              </div>
-            </div>
 
-            <div class="bb-group right">
-              <div class="dropdown compact up align-right" id="dd-provider">
-                <button type="button" class="dd-trigger" id="dd-provider-btn">
-                  <span class="dd-value" id="dd-provider-val">...</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-provider-menu"></div>
+              <!-- Chat + Right Technical Inspector Rail -->
+              <div id="view-chat" class="view chat-workspace">
+                <div class="chat-main">
+                  <div id="playbook-bar" class="playbook-bar hidden" aria-label="Playbook steps"></div>
+                  <div id="chat-messages" class="chat-messages"></div>
+                  <div id="live-ticker" class="live-ticker hidden">
+                    <div class="ticker-line">
+                      <span class="ticker-dot"></span>
+                      <span id="live-ticker-text" class="ticker-text">Starting</span>
+                      <button id="btn-ticker-logs" class="btn mini" type="button">Log</button>
+                      <button id="btn-ticker-stop" class="btn mini danger" type="button" title="Stop this job">
+                        <span data-icon="stop" data-size="12"></span>Stop
+                      </button>
+                    </div>
+                    <div class="bar"><div class="bar-fill"></div></div>
+                  </div>
+                </div>
+                <div id="inspector-scrim" class="inspector-scrim hidden" aria-hidden="true"></div>
+                <aside id="inspector-pane" class="inspector-pane hidden" aria-label="Technical inspector"></aside>
+                <nav id="inspector-rail" class="inspector-rail" aria-label="Inspector tabs">
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="ctx"
+                    title="Context Window Breakdown"
+                    aria-label="Context Window"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="context" data-size="14"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="proc"
+                    title="Process & Stream Log"
+                    aria-label="Process and Stream Log"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="terminal" data-size="14"></span>
+                    <span id="ir-proc-dot" class="ir-dot hidden"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="diff"
+                    title="Snapshot Diff"
+                    aria-label="Snapshot Diff"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="diff" data-size="14"></span>
+                    <span id="ir-diff-dot" class="ir-dot hidden"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="env"
+                    title="MCP, Skills & Memory"
+                    aria-label="Tools and Environment"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="env" data-size="14"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="file"
+                    title="File Viewer (IDE)"
+                    aria-label="File Viewer"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="file" data-size="14"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="browser"
+                    title="Built-in Browser"
+                    aria-label="Built-in Browser"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="globe" data-size="14"></span>
+                  </button>
+                  <button
+                    class="ir-btn"
+                    type="button"
+                    data-insp="pw"
+                    title="Playwright Tests & Video Replay"
+                    aria-label="Playwright Tests"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="flask" data-size="14"></span>
+                  </button>
+                </nav>
               </div>
-              <span class="bb-sep">·</span>
-              <div class="dropdown compact up align-right" id="dd-model">
-                <button type="button" class="dd-trigger" id="dd-model-btn">
-                  <span class="dd-value" id="dd-model-val">Default</span>
-                  <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-model-menu"></div>
+
+              <!-- Jobs + activity log -->
+              <div id="view-jobs" class="view hidden">
+                <div class="section">
+                  <div class="section-title">
+                    <span>Background jobs</span><span id="jobs-summary" class="muted">0 running</span>
+                  </div>
+                  <div id="jobs-list" class="jobs-list"></div>
+                </div>
+                <div class="section grow">
+                  <div class="section-title">
+                    <span>Activity log</span>
+                    <button id="btn-clear-logs" class="btn mini ghost" type="button">Clear</button>
+                  </div>
+                  <div id="live-log-list" class="live-log-list"></div>
+                </div>
               </div>
-              <span class="bb-sep">·</span>
-              <div class="dropdown compact up align-right" id="dd-effort">
-                <button type="button" class="dd-trigger" id="dd-effort-btn">
-                  <span class="dd-value" id="dd-effort-val">Medium</span>
-                  <span class="meter" id="effort-meter"><i></i><i></i><i></i></span>
-                </button>
-                <div class="dd-menu hidden" id="dd-effort-menu"></div>
+
+              <!-- History -->
+              <div id="view-history" class="view hidden">
+                <div class="section-title pad">
+                  <span>Past chats</span>
+                  <button id="btn-history-new" class="btn mini primary" type="button">
+                    <span data-icon="plus" data-size="12"></span>New chat
+                  </button>
+                </div>
+                <label class="search" for="chat-search">
+                  <span data-icon="search" data-size="14"></span>
+                  <input
+                    id="chat-search"
+                    type="search"
+                    placeholder="Search chats"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </label>
+                <div id="sessions-list" class="sessions-list"></div>
               </div>
-              <div class="dropdown compact up align-right" id="dd-usage">
-                <button type="button" class="dd-trigger" id="dd-usage-btn" aria-label="Context and token usage">
-                  <span class="ring" aria-hidden="true"></span>
-                  <span class="dd-value" id="dd-usage-val">—</span>
-                </button>
-                <div class="dd-menu usage-card hidden" id="dd-usage-menu"></div>
+
+              <div id="view-settings" class="view hidden">
+                <div id="settings-root" class="settings-root"></div>
+              </div>
+
+              <div id="view-achievements" class="view hidden">
+                <div id="ach-root" class="ach-root"></div>
+              </div>
+
+              <div id="view-productivity" class="view hidden">
+                <div id="prod-root" class="prod-root"></div>
+              </div>
+
+              <div id="view-plugins" class="view hidden">
+                <div id="plugins-root" class="plug-root"></div>
+              </div>
+
+              <form id="chat-form" class="composer">
+                <div id="slash-menu" class="pop menu wide hidden" role="listbox" aria-label="Commands"></div>
+                <div id="mention-menu" class="pop menu wide hidden" role="listbox" aria-label="Files and folders"></div>
+                <div id="tools-menu" class="pop menu wide hidden" role="menu" aria-label="Tools for Mochi"></div>
+                <div id="playbook-menu" class="pop menu wide hidden" role="menu" aria-label="Playbook"></div>
+                <div id="attachments" class="attachments hidden" aria-label="Files given to Mochi"></div>
+                <div class="input-wrap">
+                  <div id="chat-input-hl" class="input-hl hidden" aria-hidden="true"></div>
+                  <textarea
+                    id="chat-input"
+                    class="composer-input"
+                    rows="1"
+                    placeholder="Give Mochi a task..."
+                    title="Enter to send, Shift+Enter for a new line, Esc to minimise"
+                    autocomplete="off"
+                    spellcheck="false"
+                  ></textarea>
+                </div>
+                <div class="composer-bar">
+                  <div class="menu-anchor">
+                    <button
+                      id="btn-plus"
+                      class="icon-btn plus"
+                      type="button"
+                      title="Add files, folder or change mode"
+                      aria-label="Add"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                    >
+                      <span data-icon="plus"></span>
+                    </button>
+                    <div id="plus-menu" class="pop menu hidden" role="menu" aria-label="Add to message"></div>
+                  </div>
+                  <div class="menu-anchor">
+                    <button
+                      id="btn-mode"
+                      class="chip mode"
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                    ></button>
+                    <div id="mode-menu" class="pop menu hidden" role="menu" aria-label="Permission mode"></div>
+                  </div>
+                  <div class="menu-anchor">
+                    <button
+                      id="btn-playbook"
+                      class="chip playbook"
+                      type="button"
+                      title="Playbook: วางแผน → mock-up → implement → ตรวจ"
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                    >
+                      Playbook
+                    </button>
+                  </div>
+                  <button
+                    id="btn-tools"
+                    class="chip tools hidden"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                  ></button>
+                  <span class="grow"></span>
+                  <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send">
+                    <span data-icon="send"></span>
+                  </button>
+                </div>
+              </form>
+
+              <!-- Compact bottom context bar: Project / Scope (left) & CLI / Model / Effort (right) -->
+              <div class="bottom-bar" aria-label="Workspace and model settings">
+                <div class="bb-group">
+                  <div class="dropdown compact up" id="dd-project">
+                    <button type="button" class="dd-trigger" id="dd-project-btn">
+                      <span class="bb-ico" data-icon="folder" data-size="12"></span>
+                      <span class="dd-value" id="dd-project-val">No project</span>
+                      <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-project-menu"></div>
+                  </div>
+                  <span class="bb-sep">/</span>
+                  <div class="dropdown compact up" id="dd-scope">
+                    <button type="button" class="dd-trigger" id="dd-scope-btn">
+                      <span class="dd-value" id="dd-scope-val">all</span>
+                      <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-scope-menu"></div>
+                  </div>
+                  <div class="dropdown compact up hidden" id="dd-branch">
+                    <button type="button" class="dd-trigger" id="dd-branch-btn">
+                      <span class="bb-ico" data-icon="branch" data-size="12"></span>
+                      <span class="dd-value" id="dd-branch-val">main</span>
+                      <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-branch-menu"></div>
+                  </div>
+                </div>
+
+                <div class="bb-group right">
+                  <div class="dropdown compact up align-right" id="dd-provider">
+                    <button type="button" class="dd-trigger" id="dd-provider-btn">
+                      <span class="dd-logo" id="dd-provider-logo" aria-hidden="true"></span>
+                      <span class="dd-value" id="dd-provider-val">...</span>
+                      <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-provider-menu"></div>
+                  </div>
+                  <span class="bb-sep">·</span>
+                  <div class="dropdown compact up align-right" id="dd-model">
+                    <button type="button" class="dd-trigger" id="dd-model-btn">
+                      <span class="dd-value" id="dd-model-val">Default</span>
+                      <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-model-menu"></div>
+                  </div>
+                  <span class="bb-sep">·</span>
+                  <div class="dropdown compact up align-right" id="dd-effort">
+                    <button type="button" class="dd-trigger" id="dd-effort-btn">
+                      <span class="dd-value" id="dd-effort-val">Medium</span>
+                      <span class="meter" id="effort-meter"><i></i><i></i><i></i></span>
+                    </button>
+                    <div class="dd-menu hidden" id="dd-effort-menu"></div>
+                  </div>
+                  <div class="dropdown compact up align-right" id="dd-usage">
+                    <button type="button" class="dd-trigger" id="dd-usage-btn" aria-label="Context and token usage">
+                      <span class="ring" aria-hidden="true"></span>
+                      <span class="dd-value" id="dd-usage-val">—</span>
+                    </button>
+                    <div class="dd-menu usage-card hidden" id="dd-usage-menu"></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -304,12 +508,7 @@
           ></textarea>
           <div class="composer-bar">
             <button id="sp-mode" class="chip mode" type="button" title="Toggle Ask / Edit mode"></button>
-            <button
-              id="sp-meta"
-              class="sp-meta"
-              type="button"
-              title="Open full chat to change project or model"
-            ></button>
+            <button id="sp-meta" class="sp-meta" type="button" title="Open full chat to change project"></button>
             <span class="grow"></span>
             <button id="sp-open-chat" class="icon-btn" type="button" title="Open full chat" aria-label="Open full chat">
               <span data-icon="expand" data-size="14"></span>
@@ -317,6 +516,32 @@
             <button id="sp-send" class="send-btn" type="submit" title="Send" aria-label="Send">
               <span data-icon="send"></span>
             </button>
+          </div>
+          <div class="sp-context" aria-label="Agent, model and effort">
+            <div class="dropdown compact up" id="dd-sp-provider">
+              <button type="button" class="dd-trigger" id="dd-sp-provider-btn" title="Choose agent">
+                <span class="dd-logo" id="dd-sp-provider-logo" aria-hidden="true"></span>
+                <span class="dd-value" id="dd-sp-provider-val">...</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+              </button>
+              <div class="dd-menu hidden" id="dd-sp-provider-menu"></div>
+            </div>
+            <span class="bb-sep" aria-hidden="true">·</span>
+            <div class="dropdown compact up" id="dd-sp-model">
+              <button type="button" class="dd-trigger" id="dd-sp-model-btn" title="Choose model">
+                <span class="dd-value" id="dd-sp-model-val">Default</span>
+                <span class="dd-arrow" data-icon="arrow" data-size="12"></span>
+              </button>
+              <div class="dd-menu hidden" id="dd-sp-model-menu"></div>
+            </div>
+            <span class="grow"></span>
+            <div class="dropdown compact up align-right" id="dd-sp-effort">
+              <button type="button" class="dd-trigger" id="dd-sp-effort-btn" title="Choose effort">
+                <span class="dd-value" id="dd-sp-effort-val">Medium</span>
+                <span class="meter" id="sp-effort-meter"><i></i><i></i><i></i></span>
+              </button>
+              <div class="dd-menu hidden" id="dd-sp-effort-menu"></div>
+            </div>
           </div>
         </form>
         <div id="speech-toast" class="bubble assistant toast hidden"></div>

@@ -10,7 +10,13 @@ export {
   ollamaImages,
   SYSTEM_PROMPT
 } from './chat/prompt.service';
-export { detectProviders, resolveAgyModelId, groupAgyModels } from './chat/providers.service';
+export {
+  detectProviders,
+  detectProvidersFast,
+  waitForInFlightProviders,
+  resolveAgyModelId,
+  groupAgyModels
+} from './chat/providers.service';
 export { askAI } from './chat/ask.service';
 export { parseSlimeJson } from './chat/reply-parser.service';
 export { cancelJob, getJobsSnapshot } from './chat/jobs.service';

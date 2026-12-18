@@ -5,7 +5,85 @@
 
 import type { Activity } from './activity';
 import type { Prefs } from '../prefs';
+import type {
+  NewHabitInput,
+  NewNoteInput,
+  NewReminderInput,
+  NewTaskInput,
+  ProductivityResult,
+  ProductivitySnapshot
+} from './productivity';
+import type {
+  InstructionRule,
+  InstructionRuleDraft,
+  McpServerDraft,
+  PluginActionResult,
+  PluginBundle,
+  PluginBundleDraft,
+  PluginStudioState,
+  SkillAuditReport,
+  SkillDraft,
+  SkillScope
+} from './plugins';
+import type {
+  PwEvent,
+  PwLoginState,
+  PwProfile,
+  PwProfileInput,
+  PwProjectSyncResult,
+  PwRunRequest,
+  PwRunResult,
+  PwRuntimeStatus,
+  PwVideoReadResult
+} from './playwright';
+export type {
+  PwEvent,
+  PwLoginState,
+  PwProfile,
+  PwProfileInput,
+  PwProjectSyncResult,
+  PwRunRequest,
+  PwRunResult,
+  PwRuntimeStatus,
+  PwVideoReadResult
+};
+export type {
+  InstructionRule,
+  InstructionRuleDraft,
+  InstructionScope,
+  McpConfigEntry,
+  McpServerDraft,
+  McpTransport,
+  PluginActionResult,
+  PluginBundle,
+  PluginBundleDraft,
+  PluginStudioState,
+  ProjectInstructionFile,
+  SkillAuditCheck,
+  SkillAuditReport,
+  SkillDraft,
+  SkillRecord,
+  SkillScope
+} from './plugins';
 export type { Activity, ActivityItem, ActivityKind, ActivityStatus, ActivityLogLine } from './activity';
+export type {
+  DailyStatBucket,
+  FocusSessionRecord,
+  HabitRecord,
+  HabitView,
+  NewHabitInput,
+  NewNoteInput,
+  NewReminderInput,
+  NewTaskInput,
+  PomodoroPhase,
+  ProductivityErrorCode,
+  ProductivityResult,
+  ProductivitySnapshot,
+  ProductivityStats,
+  ProductivityTask,
+  QuickNote,
+  ReminderRecord
+} from './productivity';
 
 export type Effort = 'low' | 'medium' | 'high';
 export type ChatMode = 'ask' | 'edit';
@@ -135,6 +213,7 @@ export interface CompanionPrefs {
   enabled: boolean;
   level: string;
   clipboard: boolean;
+  meetingWatch?: boolean;
   categories: Record<string, boolean>;
 }
 
@@ -202,10 +281,14 @@ export interface CosmeticFlags {
   prism: boolean;
 }
 
+export type SlimeSkin = 'aqua' | 'forest' | 'ember' | 'sakura' | 'void';
+export type SkinFlags = Record<SlimeSkin, boolean>;
+
 export interface ProgressionPrefs {
   meadow: boolean;
   battle: boolean;
   cosmetics: CosmeticFlags;
+  skin: SlimeSkin;
 }
 
 export interface AchievementView {
@@ -260,6 +343,8 @@ export interface ProgressionSnapshot {
   streakMultiplier: number;
   unlockedCosmetics: CosmeticFlags;
   activeCosmetics: CosmeticFlags;
+  unlockedSkins: SkinFlags;
+  activeSkin: SlimeSkin;
   unlockedSkills: string[];
   achievementList: AchievementView[];
   achievementCategories: AchievementCategory[];
@@ -281,6 +366,7 @@ export interface ProgressionPrefsPatch {
   meadow?: boolean;
   battle?: boolean;
   cosmetics?: Partial<CosmeticFlags>;
+  skin?: SlimeSkin;
 }
 
 export interface RpgEvent {
@@ -415,6 +501,7 @@ export type GitInsights =
 export interface CompanionSnapshot {
   git: GitInsights;
   clipboardText: string;
+  inMeeting?: boolean;
 }
 
 export interface DocStatusEntry {
@@ -446,10 +533,13 @@ export interface SendMessagePayload {
   sessionId: number | null;
 }
 
+export type OpenAction = { type: 'browser'; url: string } | { type: 'file'; path: string };
+
 export interface SendMessageResult {
   userMsg?: ChatMessage | null;
   assistantMsg?: ChatMessage | null;
   memoryAdded?: string[];
+  openAction?: OpenAction | null;
   sessions?: Session[];
   progression?: ProgressionSnapshot;
   rpgEvent?: RpgEvent;
@@ -507,6 +597,7 @@ export interface ChatSizeInfo {
   maxWidth: number;
   defaultHeight: number;
   defaultWidth: number;
+  fullscreen?: boolean;
 }
 
 export interface ChatSizePart {
@@ -532,10 +623,24 @@ export interface InitialState {
   progression: ProgressionSnapshot;
 }
 
+export type FilePreviewResult =
+  | {
+      ok: true;
+      relativePath: string;
+      fileName: string;
+      content: string;
+      lineCount: number;
+      truncated: boolean;
+      startLine: number | null;
+      endLine: number | null;
+    }
+  | { ok: false; error: string };
+
 export interface SlimeAPI {
   getInitialState(): Promise<InitialState>;
   saveSettings(partial: SettingsPatch & Record<string, unknown>): Promise<boolean>;
   detectProviders(): Promise<Provider[]>;
+  onProvidersUpdated(callback: (providers: Provider[]) => void): Unsubscribe;
   sendMessage(payload: SendMessagePayload): Promise<SendMessageResult>;
 
   pickProjectFolder(): Promise<PickProjectResult>;
@@ -590,11 +695,87 @@ export interface SlimeAPI {
   saveWindowPosition(x: number, y: number): Promise<unknown>;
   resetPosition(): Promise<unknown>;
   setChatSize(size: ChatSizePart, commit?: boolean): Promise<ChatSizeInfo | null>;
+  setChatFullscreen(enabled: boolean): Promise<ChatSizeInfo | null>;
   getChatLimits(): Promise<ChatSizeInfo>;
   updateProgressionPrefs(patch: ProgressionPrefsPatch): Promise<ProgressionSnapshot>;
   claimHerb(): Promise<ProgressionResult>;
   progressionEvents(events: ProgressionEvent[]): Promise<ProgressionResult>;
+
+  /* Productivity Companion: Pomodoro, Focus Mode, Tasks & Daily Goals, Quick Notes, Stats. */
+  getProductivity(): Promise<ProductivitySnapshot>;
+  addProductivityTask(input: NewTaskInput): Promise<ProductivityResult>;
+  toggleProductivityTask(
+    id: string
+  ): Promise<ProductivityResult<{ xpGain: number; progression?: ProgressionSnapshot }>>;
+  toggleProductivityGoal(id: string): Promise<ProductivityResult>;
+  deleteProductivityTask(id: string): Promise<ProductivityResult>;
+  addProductivityNote(input: NewNoteInput): Promise<ProductivityResult>;
+  deleteProductivityNote(id: string): Promise<ProductivityResult>;
+  completeFocusSession(
+    minutes: number
+  ): Promise<ProductivityResult<{ xpGain: number; progression?: ProgressionSnapshot }>>;
+  setFocusMode(enabled: boolean): Promise<ProductivityResult>;
+  addProductivityHabit(input: NewHabitInput): Promise<ProductivityResult>;
+  toggleProductivityHabit(
+    id: string
+  ): Promise<ProductivityResult<{ xpGain: number; progression?: ProgressionSnapshot }>>;
+  deleteProductivityHabit(id: string): Promise<ProductivityResult>;
+  addProductivityReminder(input: NewReminderInput): Promise<ProductivityResult>;
+  fireProductivityReminder(id: string): Promise<ProductivityResult>;
+  deleteProductivityReminder(id: string): Promise<ProductivityResult>;
+
   openExternal(url: string): Promise<boolean>;
+  openProjectFile(href: string, projectPath: string): Promise<{ ok: boolean; error?: string }>;
+  readProjectFilePreview(href: string, projectPath: string): Promise<FilePreviewResult>;
+
+  /* Plugin Studio: Skills, MCP, Custom Instructions, AGENTS.md, Plugin Bundles. */
+  getPluginStudioState(projectPath: string | null): Promise<PluginStudioState>;
+  savePluginSkill(draft: SkillDraft, projectPath: string | null): Promise<PluginActionResult<{ filePath: string }>>;
+  auditPluginSkill(draft: Partial<SkillDraft>, projectPath: string | null): Promise<SkillAuditReport>;
+  deletePluginSkill(name: string, scope: SkillScope, projectPath: string | null): Promise<PluginActionResult>;
+  savePluginMcp(draft: McpServerDraft, projectPath: string | null): Promise<PluginActionResult<{ filePath: string }>>;
+  deletePluginMcp(name: string, projectPath: string | null): Promise<PluginActionResult>;
+  savePluginInstruction(
+    draft: InstructionRuleDraft,
+    projectPath: string | null
+  ): Promise<PluginActionResult<{ rule: InstructionRule }>>;
+  togglePluginInstruction(id: string, enabled: boolean): Promise<PluginActionResult>;
+  deletePluginInstruction(id: string): Promise<PluginActionResult>;
+  savePluginAgentsMd(content: string, projectPath: string | null): Promise<PluginActionResult<{ filePath: string }>>;
+  syncPluginCliPointers(projectPath: string | null): Promise<PluginActionResult<{ files: string[] }>>;
+  savePluginBundle(
+    draft: PluginBundleDraft,
+    projectPath: string | null
+  ): Promise<PluginActionResult<{ bundle: PluginBundle }>>;
+  togglePluginBundle(
+    id: string,
+    enabled: boolean,
+    projectPath: string | null
+  ): Promise<PluginActionResult<{ bundle: PluginBundle }>>;
+  deletePluginBundle(id: string, projectPath: string | null): Promise<PluginActionResult>;
+
+  /* Playwright Testing: runtime, project sync, encrypted auth profiles, run & .webm video replay. */
+  pwDetectRuntime(projectPath?: string): Promise<PwRuntimeStatus>;
+  pwSyncProject(projectPath: string): Promise<PwProjectSyncResult>;
+  pwListProfiles(projectPath: string): Promise<PwProfile[]>;
+  pwSaveProfile(
+    projectPath: string,
+    profile: PwProfileInput
+  ): Promise<{ ok: true; profile: PwProfile } | { ok: false; error: string }>;
+  pwDeleteProfile(projectPath: string, profileId: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  pwGetLoginState(): Promise<PwLoginState>;
+  pwStartLogin(
+    projectPath: string,
+    profileId: string
+  ): Promise<{ ok: true; state: PwLoginState } | { ok: false; error: string }>;
+  pwFinishLogin(): Promise<{ ok: true; updatedAt: number } | { ok: false; error: string }>;
+  pwCancelLogin(): Promise<{ ok: true }>;
+  pwClearSession(projectPath: string, profileId: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  pwRun(req: PwRunRequest): Promise<PwRunResult>;
+  pwStop(): Promise<{ ok: boolean }>;
+  pwReadVideo(runId: string, videoId: string): Promise<PwVideoReadResult>;
+  pwOpenVideoExternal(runId: string, videoId: string): Promise<{ ok: boolean; error?: string }>;
+  onPwEvent(callback: (event: PwEvent) => void): Unsubscribe;
 
   onCursorUpdate(callback: (data: CursorUpdate) => void): Unsubscribe;
   onLayoutFlip(callback: (flipped: boolean) => void): Unsubscribe;

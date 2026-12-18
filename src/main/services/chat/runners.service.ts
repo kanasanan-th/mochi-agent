@@ -44,7 +44,8 @@ interface DemoParams {
   onLog?: LogHandler;
 }
 import { SYSTEM_PROMPT, formatMemories, imagePaths, ollamaImages } from './prompt.service';
-import { resolveAgyModelId } from './providers.service';
+import { resolveAgyModelId, waitForInFlightProviders } from './providers.service';
+import { getLastProviders } from '../../libs/provider-cache';
 import { ClaudeStreamParser } from './stream-parser.service';
 import { AgyStreamParser } from './agy-stream-parser.service';
 import { CodexEventParser } from './codex-stream-parser.service';
@@ -169,9 +170,17 @@ export async function runClaude(ctx: RunContext): Promise<string> {
 
   const parser = new ClaudeStreamParser({
     onItem: (item, phase) => {
-      if (phase !== 'start') return;
-      const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
-      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+      if (phase === 'start') {
+        const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+        onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+      } else if (phase === 'end' && item.output) {
+        onLog({
+          jobId,
+          level: item.status === 'error' ? 'warn' : 'out',
+          text: clip(`${item.name} → ${item.output}`, 180),
+          time: Date.now()
+        });
+      }
     }
   });
   let run: RunResult;
@@ -276,7 +285,30 @@ export async function runCodex(ctx: RunContext): Promise<string> {
   } catch {}
 
   if (text.trim()) return text;
+  if (events.error) throw new Error(events.error);
+  if (run.code !== 0) {
+    throw new Error(meaningfulStderr(run.stderr) || `codex exited with code ${run.code}`);
+  }
+  if (events.sawEvents) {
+    throw new Error(meaningfulStderr(run.stderr) || 'codex stopped before it gave a reply');
+  }
   return requireOutput(run, 'codex');
+}
+
+/*
+ * agy's "--mode accept-edits" only auto-approves file edits and blocks every shell command
+ * in headless (-p) mode. Using "--mode auto" together with "--sandbox" allows sandboxed
+ * commands and workspace edits in Edit mode while Ask mode stays read-only ("plan").
+ */
+export function agyModeFor(mode?: string): 'plan' | 'auto' {
+  return mode === 'ask' ? 'plan' : 'auto';
+}
+
+export function isUnsupportedAgyAutoMode(run: Pick<RunResult, 'code' | 'stderr'>): boolean {
+  if (run.code === 0) return false;
+  return /(?:invalid|unknown|unrecognized|unsupported).*(?:mode|value).*auto|invalid value ['"]?auto['"]?/i.test(
+    run.stderr || ''
+  );
 }
 
 export async function runAgy(ctx: RunContext): Promise<string> {
@@ -288,10 +320,25 @@ export async function runAgy(ctx: RunContext): Promise<string> {
      must not be followed by another option, hence the "=" form. */
   /* stream-json lists every tool call as it happens and which slash commands agy expanded; the reply comes from the
      final "result" event. */
-  const args = ['--sandbox', '--mode', ctx.mode === 'ask' ? 'plan' : 'accept-edits', '--output-format', 'stream-json'];
+  const args = ['--sandbox', '--mode', agyModeFor(ctx.mode), '--output-format', 'stream-json'];
 
   if (model && model !== 'default') {
-    const entry = providerInfo?.models?.find((m) => m.id === model);
+    let agyInfo = providerInfo;
+    let entry = agyInfo?.models?.find((m) => m.id === model);
+    if (!entry?.variants) {
+      const latest = getLastProviders().find((p) => p.id === 'agy') || null;
+      if (latest) {
+        agyInfo = latest;
+        entry = agyInfo.models?.find((m) => m.id === model);
+      }
+    }
+    /* If background model discovery is still running and we don't yet know this model's
+       effort variants, wait briefly for it so we pass the exact variant id agy expects. */
+    if (!entry?.variants) {
+      const refreshed = await waitForInFlightProviders();
+      const found = refreshed?.find((p) => p.id === 'agy');
+      if (found) entry = found.models?.find((m) => m.id === model);
+    }
     const variantId = resolveAgyModelId(entry, effort);
     if (variantId) {
       args.push('--model', variantId);
@@ -301,6 +348,11 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     }
   } else if (effort) {
     args.push('--effort', effort);
+  }
+  /* Grant agy sandbox read access to directories holding attached screenshots or files
+     (e.g. mochi-captures in temp), matching runClaude's --add-dir behaviour. */
+  for (const dir of new Set((ctx.attachments || []).map((p) => path.dirname(p)).filter(Boolean))) {
+    args.push('--add-dir', dir);
   }
   const promptArg = `-p=${prompt}`;
   if (bin.shell && SHELL_UNSAFE.test(prompt)) {
@@ -315,14 +367,24 @@ export async function runAgy(ctx: RunContext): Promise<string> {
   }
   args.push(promptArg);
 
-  const parser = new AgyStreamParser({
-    onItem: (item, phase) => {
-      if (phase !== 'start') return;
-      const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
-      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
-    }
-  });
-  const run = await runProcess({
+  const makeParser = () =>
+    new AgyStreamParser({
+      onItem: (item, phase) => {
+        if (phase === 'start') {
+          const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+          onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+        } else if (phase === 'end' && item.output) {
+          onLog({
+            jobId,
+            level: item.status === 'error' ? 'warn' : 'out',
+            text: clip(`${item.name} → ${item.output}`, 180),
+            time: Date.now()
+          });
+        }
+      }
+    });
+  let parser = makeParser();
+  let run = await runProcess({
     bin,
     args,
     stdinText: '',
@@ -332,10 +394,44 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     label: 'agy',
     onStdout: (chunk) => parser.push(chunk)
   });
+  /* Older agy (< v1.3.5) may not recognise "--mode auto": fall back cleanly to "accept-edits". */
+  if (ctx.mode !== 'ask' && isUnsupportedAgyAutoMode(run)) {
+    onLog({
+      jobId,
+      level: 'warn',
+      text: 'this agy version does not support --mode auto: falling back to --mode accept-edits',
+      time: Date.now()
+    });
+    const fallbackArgs = args.map((a, i) => (i > 0 && args[i - 1] === '--mode' ? 'accept-edits' : a));
+    parser = makeParser();
+    run = await runProcess({
+      bin,
+      args: fallbackArgs,
+      stdinText: '',
+      cwd,
+      jobId,
+      onLog,
+      label: 'agy',
+      onStdout: (chunk) => parser.push(chunk)
+    });
+  }
   const outcome = parser.end();
-  ctx.recordActivity?.({ items: outcome.items, truncated: outcome.truncated, ms: outcome.ms });
+  ctx.recordActivity?.({
+    items: outcome.items,
+    truncated: outcome.truncated,
+    ms: outcome.ms,
+    usage: outcome.usage
+  });
   for (const c of outcome.expanded)
     onLog({ jobId, level: 'info', text: `agy expanded /${c.name} (${c.type})`, time: Date.now() });
+  if (outcome.deniedActions.length > 0) {
+    onLog({
+      jobId,
+      level: 'warn',
+      text: clip(`agy denied permission: ${outcome.deniedActions.join(', ')}`, 160),
+      time: Date.now()
+    });
+  }
   /* The user started the message with /name: say so when agy did not run it, instead of answering something else. */
   if (ctx.expectSlash && !outcome.expanded.some((c) => c.name === ctx.expectSlash)) {
     onLog({
@@ -346,6 +442,17 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     });
   }
   if (outcome.isError) throw new Error(clip(outcome.text || 'agy returned an error', 300));
+  if (!outcome.text?.trim() && outcome.deniedActions.length > 0) {
+    const list = outcome.deniedActions.join(', ');
+    const isMcp = outcome.deniedActions.some((a) => /\bmcp\b/i.test(a));
+    const isShell = outcome.deniedActions.some((a) => /command|bash|shell|powershell/i.test(a));
+    const hint = isMcp
+      ? 'Allow this MCP tool in agy settings, or ask without using external MCP tools.'
+      : isShell
+        ? 'Try asking Mochi to read files directly without shell commands, or allow the action in agy settings.'
+        : 'Allow the action in agy settings or switch to Edit mode.';
+    throw new Error(`agy blocked ${list} in headless mode (permission required). ${hint}`);
+  }
   if (outcome.text !== null) return outcome.text;
   if (outcome.sawEvents) throw new Error(meaningfulStderr(run.stderr) || 'agy stopped before it gave a reply');
   return requireOutput(run, 'agy');

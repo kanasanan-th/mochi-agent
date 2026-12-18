@@ -21,7 +21,7 @@ await build({
   platform: 'node',
   format: 'cjs',
   target: 'node22',
-  external: ['electron', 'sql.js'],
+  external: ['electron', 'sql.js', 'playwright'],
   sourcemap: true,
   logLevel: 'info'
 });

@@ -94,90 +94,141 @@ export function resolveAgyModelId(modelEntry: ModelOption | null | undefined, ef
   return null;
 }
 
-export async function detectProviders(): Promise<Provider[]> {
-  binCache.clear();
+const PROVIDER_SPECS = [
+  { id: 'claude', name: 'Claude Code', cmd: 'claude' },
+  { id: 'codex', name: 'Codex CLI', cmd: 'codex' },
+  { id: 'agy', name: 'Antigravity', cmd: 'agy' },
+  { id: 'opencode', name: 'OpenCode', cmd: 'opencode' },
+  { id: 'ollama', name: 'Ollama', cmd: 'ollama' },
+  { id: 'gemini', name: 'Gemini CLI', cmd: 'gemini' }
+] as const;
 
-  const specs = [
-    { id: 'claude', name: 'Claude Code', cmd: 'claude' },
-    { id: 'codex', name: 'Codex CLI', cmd: 'codex' },
-    { id: 'agy', name: 'Antigravity', cmd: 'agy' },
-    { id: 'opencode', name: 'OpenCode', cmd: 'opencode' },
-    { id: 'ollama', name: 'Ollama', cmd: 'ollama' },
-    { id: 'gemini', name: 'Gemini CLI', cmd: 'gemini' }
-  ];
+const DEMO_PROVIDER: Provider = {
+  id: 'demo',
+  name: 'Demo (offline)',
+  cmd: 'demo',
+  available: true,
+  path: 'built-in',
+  models: [
+    { id: 'slime-mini', label: 'Slime Mini' },
+    { id: 'slime-turbo', label: 'Slime Turbo' }
+  ]
+};
 
+function staticModelsFor(id: string): ModelOption[] {
+  if (id === 'claude') {
+    return [
+      DEFAULT_MODEL,
+      { id: 'sonnet', label: 'Sonnet' },
+      { id: 'opus', label: 'Opus' },
+      { id: 'haiku', label: 'Haiku' }
+    ];
+  }
+  if (id === 'codex') {
+    const list = readCodexModels();
+    return list.length ? [DEFAULT_MODEL, ...list] : [DEFAULT_MODEL];
+  }
+  if (id === 'gemini') {
+    return [
+      DEFAULT_MODEL,
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+    ];
+  }
+  return [DEFAULT_MODEL];
+}
+
+/* Fast startup detection: checks which CLI binaries exist (via PATH) and reads local caches only.
+   Slow model-listing subprocesses (agy models, opencode models, ollama list) are deferred to the
+   background detectProviders() pass so the app window becomes interactive immediately. */
+export async function detectProvidersFast(cached: Provider[] = []): Promise<Provider[]> {
+  const byId = new Map(cached.map((p) => [p.id, p]));
   const results: Provider[] = await Promise.all(
-    specs.map(async (spec) => {
+    PROVIDER_SPECS.map(async (spec) => {
       const bin = await resolveBinary(spec.cmd);
-      let available = Boolean(bin);
-      let models: ModelOption[] = [DEFAULT_MODEL];
-
-      if (spec.id === 'claude') {
-        models = [
-          DEFAULT_MODEL,
-          { id: 'sonnet', label: 'Sonnet' },
-          { id: 'opus', label: 'Opus' },
-          { id: 'fable', label: 'Fable' }
-        ];
-      } else if (spec.id === 'codex') {
-        const list = readCodexModels();
-        models = list.length ? [DEFAULT_MODEL, ...list] : [DEFAULT_MODEL];
-      } else if (spec.id === 'agy' && bin) {
-        const grouped = groupAgyModels(await execText(bin, ['models'], 8000));
-        models = grouped.length ? [DEFAULT_MODEL, ...grouped] : [DEFAULT_MODEL];
-      } else if (spec.id === 'opencode' && bin) {
-        const out = stripAnsi(await execText(bin, ['models'], 6000));
-        const list = out
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter((l) => /^[\w.-]+\/[\w.:#-]+$/.test(l))
-          .map((id) => ({ id, label: id }));
-        models = list.length ? [DEFAULT_MODEL, ...list] : [DEFAULT_MODEL];
-      } else if (spec.id === 'ollama') {
-        const tags = await fetchOllamaTags();
-        if (tags.length) {
-          available = true;
-          models = tags.map((id) => ({ id, label: id }));
-        } else if (bin) {
-          const out = await execText(bin, ['list'], 4000);
-          const parsed = out
-            .split(/\r?\n/)
-            .slice(1)
-            .map((l) => l.trim().split(/\s+/)[0])
-            .filter(Boolean)
-            .map((id) => ({ id, label: id }));
-          models = parsed.length ? parsed : [DEFAULT_MODEL];
-        }
-      } else if (spec.id === 'gemini') {
-        models = [
-          DEFAULT_MODEL,
-          { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-          { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
-        ];
+      const prev = byId.get(spec.id);
+      let models = staticModelsFor(spec.id);
+      if (['agy', 'opencode', 'ollama'].includes(spec.id) && prev?.models?.length) {
+        models = prev.models;
       }
-
       return {
         id: spec.id,
         name: spec.name,
         cmd: spec.cmd,
-        available,
+        available: Boolean(bin) || (spec.id === 'ollama' && Boolean(prev?.available && prev.models?.length)),
         path: bin ? bin.path : null,
         models
       };
     })
   );
-
-  results.push({
-    id: 'demo',
-    name: 'Demo (offline)',
-    cmd: 'demo',
-    available: true,
-    path: 'built-in',
-    models: [
-      { id: 'slime-mini', label: 'Slime Mini' },
-      { id: 'slime-turbo', label: 'Slime Turbo' }
-    ]
-  });
-
+  results.push(DEMO_PROVIDER);
   return results;
+}
+
+let inFlightDetect: Promise<Provider[]> | null = null;
+
+export function waitForInFlightProviders(): Promise<Provider[] | null> {
+  return inFlightDetect ?? Promise.resolve(null);
+}
+
+export async function detectProviders(): Promise<Provider[]> {
+  if (inFlightDetect) return inFlightDetect;
+  const run = (async (): Promise<Provider[]> => {
+    binCache.clear();
+
+    const results: Provider[] = await Promise.all(
+      PROVIDER_SPECS.map(async (spec) => {
+        const bin = await resolveBinary(spec.cmd);
+        let available = Boolean(bin);
+        let models: ModelOption[] = staticModelsFor(spec.id);
+
+        if (spec.id === 'agy' && bin) {
+          const grouped = groupAgyModels(await execText(bin, ['models'], 15000));
+          models = grouped.length ? [DEFAULT_MODEL, ...grouped] : [DEFAULT_MODEL];
+        } else if (spec.id === 'opencode' && bin) {
+          const out = stripAnsi(await execText(bin, ['models'], 8000));
+          const list = out
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => /^[\w.-]+\/[\w.:#-]+$/.test(l))
+            .map((id) => ({ id, label: id }));
+          models = list.length ? [DEFAULT_MODEL, ...list] : [DEFAULT_MODEL];
+        } else if (spec.id === 'ollama') {
+          const tags = await fetchOllamaTags();
+          if (tags.length) {
+            available = true;
+            models = tags.map((id) => ({ id, label: id }));
+          } else if (bin) {
+            const out = await execText(bin, ['list'], 4000);
+            const parsed = out
+              .split(/\r?\n/)
+              .slice(1)
+              .map((l) => l.trim().split(/\s+/)[0])
+              .filter(Boolean)
+              .map((id) => ({ id, label: id }));
+            models = parsed.length ? parsed : [DEFAULT_MODEL];
+          }
+        }
+
+        return {
+          id: spec.id,
+          name: spec.name,
+          cmd: spec.cmd,
+          available,
+          path: bin ? bin.path : null,
+          models
+        };
+      })
+    );
+
+    results.push(DEMO_PROVIDER);
+    return results;
+  })();
+
+  inFlightDetect = run;
+  try {
+    return await run;
+  } finally {
+    if (inFlightDetect === run) inFlightDetect = null;
+  }
 }

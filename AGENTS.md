@@ -65,8 +65,8 @@ src/
 test/e2e/                 เทสเปิดแอป Electron จริงด้วย Playwright (helpers/ มี CLI ปลอม)
 test/unit/                เทสหน่วยทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)
-.agents/skills/           skills ของโปรเจกต์ (project-map, plan-build-verify, test-matrix, doc-workflow,
-                          ui-ux-design, design-check, doc-check)
+.agents/skills/           skills ของโปรเจกต์ (ace, project-map, plan-build-verify, test-matrix,
+                          doc-workflow, ui-ux-design, design-check, doc-check)
 docs/                     เอกสารเสริมของ ARCHITECTURE.md
 ```
 

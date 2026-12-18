@@ -6,10 +6,12 @@ import { els } from '../store/elements';
 import { hideToast, toastBody, toastMore } from '../components/toast';
 import { queueEvent } from './progression';
 import { setChatOpen, switchTab } from './shell';
+import { syncPrivacyIndicator } from './settings';
 import { autoGrowInput } from '../components/composer';
 import { BUILTIN_COMMANDS } from '../components/slash-menu';
 import { slime } from '../store/slime';
 import { updateWorkPill } from '../components/work-pill';
+import { isFocusModeActive } from './productivity';
 import { api } from '../libs/api';
 import { esc } from '../utils/format';
 import { closePopups, menuItem } from '../components/popup-menu';
@@ -123,7 +125,8 @@ export function companionState() {
       slime.battle.active ||
       slime.state !== 'idle' ||
       slime.sleeping ||
-      slime.practice
+      slime.practice ||
+      isFocusModeActive()
     ),
     cursorStillSec: slime.cursorStill,
     jobs: state.jobs.map((j) => ({ id: j.id, title: j.title, status: j.status, endedAt: j.endedAt ?? undefined })),
@@ -141,9 +144,11 @@ export function startCompanion() {
       state.settings.companion = prefs;
       state.settings.companion_memory = memory;
       api.saveSettings({ companion: prefs, companion_memory: memory });
+      syncPrivacyIndicator();
     }
   });
   state.companion.start();
+  syncPrivacyIndicator();
 }
 export async function renderCompanionMenu() {
   const m = els.toolsMenu;

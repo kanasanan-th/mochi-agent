@@ -271,8 +271,31 @@ export class ClaudeStreamParser {
     if (!item) return;
     item.status = block.is_error === true ? 'error' : 'ok';
     item.ms = Math.max(0, this.now() - item.startedAt);
+    const out = extractToolOutput(block.content);
+    if (out) item.output = out;
     this.options.onItem?.(item, 'end');
   }
+}
+
+export function extractToolOutput(raw: unknown): string {
+  let text = '';
+  if (typeof raw === 'string') {
+    text = raw;
+  } else if (Array.isArray(raw)) {
+    text = raw
+      .map((part) =>
+        isRecord(part) && typeof part.text === 'string' ? part.text : typeof part === 'string' ? part : ''
+      )
+      .filter(Boolean)
+      .join(' ');
+  } else if (isRecord(raw)) {
+    const pieces = [raw.output, raw.stdout, raw.stderr, raw.result, raw.text, raw.message, raw.error]
+      .map((v) => (typeof v === 'string' ? v.trim() : ''))
+      .filter(Boolean);
+    text = pieces.join(' | ');
+  }
+  if (!text.trim()) return '';
+  return clipText(redactSecrets(text), ACTIVITY_LIMITS.output);
 }
 
 /* One-shot helper for tests and fixtures. */

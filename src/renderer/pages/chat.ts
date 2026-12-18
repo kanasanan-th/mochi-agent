@@ -9,12 +9,14 @@ import { noteReply, setUsageReplies } from '../components/usage-card';
 import {
   bubbleNode,
   changesUI,
+  decorateFailedBubble,
   fillBody,
   hasChanges,
   makeCollapsible,
   markTails,
   metaNode
 } from '../components/bubble';
+import { mountLiveTimeline, type LiveTimelineHandle } from '../components/live-timeline';
 import { setUnread, setVisualStatus, switchTab } from './shell';
 import { finishToast, showToast, updateToast } from '../components/toast';
 import { slime } from '../store/slime';
@@ -24,23 +26,64 @@ import { renderAttachments } from '../components/attachments';
 import { autoGrowInput } from '../components/composer';
 import { showNotice } from '../components/notice';
 import { openSession, renderSessions } from './sessions';
+import { buildLaunchpadNode } from '../components/launchpad';
+import {
+  openFileInInspector,
+  openUrlInInspector,
+  refreshInspector,
+  setInspectorTab
+} from '../components/right-inspector';
+import { pickProjectFolder } from '../context/project';
 import { api } from '../libs/api';
 import { enabledMcpNames, noteRemembered } from './tools';
 import { applyProgression, flushEvents, queueEvent } from './progression';
 import { errorMessage } from '../utils/format';
-import type { ChatMessage } from '../../shared/types/slime-api';
+import type { AgentLogEntry, ChatMessage } from '../../shared/types/slime-api';
 import type { Timer } from '../types/ui';
 
+let activeTimeline: LiveTimelineHandle | null = null;
+
+export function pushLiveTimelineLog(entry: AgentLogEntry): void {
+  activeTimeline?.pushLog(entry);
+}
+
+function clearLiveTimeline(): void {
+  activeTimeline?.destroy();
+  activeTimeline = null;
+}
+
+function renderEmptyLaunchpad(): void {
+  els.chatMessages.innerHTML = '';
+  const node = buildLaunchpadNode({
+    onFillPrompt: (prompt) => {
+      els.chatInput.value = prompt;
+      els.chatInput.dispatchEvent(new Event('input'));
+      autoGrowInput();
+      els.chatInput.focus();
+      const end = els.chatInput.value.length;
+      els.chatInput.setSelectionRange(end, end);
+    },
+    onOpenSession: (id) => {
+      void openSession(id);
+    },
+    onPickProject: () => {
+      void pickProjectFolder();
+    }
+  });
+  els.chatMessages.appendChild(node);
+}
+
+export function refreshEmptyState(): void {
+  if (els.chatMessages.querySelector('.empty-state')) renderEmptyLaunchpad();
+}
+
 export function renderMessages(messages: ChatMessage[] | null | undefined) {
+  state.currentMessages = Array.isArray(messages) ? [...messages] : [];
   setUsageReplies(messages);
+  refreshInspector();
   els.chatMessages.innerHTML = '';
   if (!messages || messages.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.innerHTML = state.settings.project_path
-      ? '<b>Ready</b>Mochi will only work inside the project and scope selected below. Give it a task.'
-      : '<b>No project selected</b>Choose a project folder from the bar below. Until then Mochi answers questions without touching any files.';
-    els.chatMessages.appendChild(empty);
+    renderEmptyLaunchpad();
     return;
   }
   for (const m of messages) els.chatMessages.appendChild(bubbleNode(m));
@@ -48,6 +91,8 @@ export function renderMessages(messages: ChatMessage[] | null | undefined) {
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
 }
 export function appendUserBubble(text: string) {
+  state.currentMessages.push({ role: 'user', content: text });
+  refreshInspector();
   els.chatMessages.querySelector('.empty-state')?.remove();
   els.chatMessages.appendChild(bubbleNode({ role: 'user', content: text }));
   markTails();
@@ -56,7 +101,9 @@ export function appendUserBubble(text: string) {
 // Replies are rendered gradually, both in the chat and in the floating bubble.
 export function streamAssistantReply(msg: ChatMessage): Promise<void> {
   if (state.cancelTypewriter) state.cancelTypewriter();
+  state.currentMessages.push(msg);
   noteReply(msg);
+  refreshInspector();
   els.chatMessages.querySelector('.empty-state')?.remove();
 
   const content = msg.content || '';
@@ -116,6 +163,7 @@ export function streamAssistantReply(msg: ChatMessage): Promise<void> {
       fillBody(body, 'assistant', content);
       if (hasChanges(msg)) div.insertBefore(changesUI.card(msg), meta);
       if (hasActivity(msg)) div.insertBefore(activityCard(msg), meta);
+      decorateFailedBubble(div, msg);
       meta.style.opacity = '1';
       slime.setSpeaking(false);
       els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
@@ -171,6 +219,25 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
   closePopups();
   if (switchToChat && state.activeTab !== 'chat') switchTab('chat');
 
+  /* Direct "/browser" or "/browser <url>" opens Mochi's in-app Built-in Browser immediately. */
+  const directBrowser = text.match(/^\/browser(?:\s+(\S+))?$/i);
+  if (directBrowser) {
+    const rawTarget = directBrowser[1]?.trim();
+    if (!rawTarget) {
+      setInspectorTab('browser');
+      return;
+    }
+    const normalized = /^https?:\/\//i.test(rawTarget)
+      ? rawTarget
+      : /^(?:localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?|[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?)$/i.test(rawTarget)
+        ? `${/^(?:localhost|127\.0\.0\.1)/i.test(rawTarget) ? 'http' : 'https'}://${rawTarget}`
+        : null;
+    if (normalized) {
+      openUrlInInspector(normalized);
+      return;
+    }
+  }
+
   const sentFiles = state.attached;
   state.attached = [];
   renderAttachments();
@@ -183,6 +250,19 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
   autoGrowInput();
 
   appendUserBubble(sentFiles.length ? `${text}\n\nAttached: ${sentFiles.map((f) => f.name).join(', ')}` : text);
+  clearLiveTimeline();
+  const activeProv = state.providers.find((p) => p.id === state.settings.provider);
+  activeTimeline = mountLiveTimeline({
+    container: els.chatMessages,
+    providerName: activeProv?.name || state.settings.provider || 'Agent',
+    model: state.settings.model,
+    mode: state.settings.mode,
+    onStop: () => {
+      const running = state.jobs.find((j) => j.status === 'running');
+      if (running) void api.cancelJob(running.id);
+    },
+    onOpenJobs: () => switchTab('jobs')
+  });
   soundEngine.playThinking(state.settings.effort);
   slime.setState('thinking', { effort: state.settings.effort });
   slime.startBattle({
@@ -228,6 +308,7 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
     if (res?.progression) applyProgression(res.progression, res.rpgEvent);
 
     if (res?.assistantMsg) {
+      clearLiveTimeline();
       const ok = !res.error && !/No response came back from the CLI/i.test(res.assistantMsg.content || '');
       if (ok && slime.battle.active) {
         queueEvent({ type: 'monster', id: slime.monsterId });
@@ -244,12 +325,17 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
       setVisualStatus(emotion || 'happy');
       if (stillHere()) await streamAssistantReply(res.assistantMsg);
       else showElsewhere(res.assistantMsg);
+      if (res.openAction && stillHere()) {
+        if (res.openAction.type === 'browser') openUrlInInspector(res.openAction.url);
+        else if (res.openAction.type === 'file') void openFileInInspector(res.openAction.path);
+      }
       if (res.memoryAdded?.length && stillHere()) noteRemembered(res.memoryAdded);
       setTimeout(() => {
         if (!state.isBusy && !state.isDragging) setVisualStatus('idle');
       }, 2500);
     }
   } catch (err) {
+    clearLiveTimeline();
     slime.finishBattle(false);
     soundEngine.playReply('confused');
     slime.setState('error', { duration: 4 });
@@ -263,6 +349,7 @@ export async function submitPromptText(rawText: string, { switchToChat = true }:
     if (stillHere()) await streamAssistantReply(msg);
     else showElsewhere(msg);
   } finally {
+    clearLiveTimeline();
     void refreshBranches(); /* the agent may have switched branch */
     state.isBusy = false;
     els.btnSend.disabled = false;

@@ -8,6 +8,12 @@ export type Theme = (typeof THEMES)[number];
 export const ACCENTS = ['blue', 'violet', 'green', 'orange', 'pink'] as const;
 export type Accent = (typeof ACCENTS)[number];
 
+export const CHAT_EFFECTS = ['none', 'arcane', 'ember', 'slime'] as const;
+export type ChatEffect = (typeof CHAT_EFFECTS)[number];
+
+export const PERSONALITIES = ['calm', 'playful', 'coach', 'minimal'] as const;
+export type Personality = (typeof PERSONALITIES)[number];
+
 export const FONT_SCALES = [90, 100, 115, 130] as const;
 
 export const PANEL_OPACITY = { min: 60, max: 100, step: 5 } as const;
@@ -15,6 +21,10 @@ export const PANEL_OPACITY = { min: 60, max: 100, step: 5 } as const;
 export interface Prefs {
   theme: Theme;
   accent: Accent;
+  chatEffect: ChatEffect;
+  personality: Personality;
+  /* Keeps ACE execution & verification discipline active in the system prompt. */
+  aceMode: boolean;
   /* Chat text size in percent. */
   fontScale: number;
   reduceMotion: boolean;
@@ -33,6 +43,9 @@ export interface Prefs {
 export const DEFAULT_PREFS: Readonly<Prefs> = {
   theme: 'dark',
   accent: 'blue',
+  chatEffect: 'slime',
+  personality: 'calm',
+  aceMode: true,
   fontScale: 100,
   reduceMotion: false,
   panelOpacity: 100,
@@ -109,6 +122,9 @@ export function sanitizePrefs(input: unknown, base: Readonly<Prefs> = DEFAULT_PR
   return {
     theme: oneOf(THEMES, raw.theme, base.theme),
     accent: oneOf(ACCENTS, raw.accent, base.accent),
+    chatEffect: oneOf(CHAT_EFFECTS, raw.chatEffect, base.chatEffect),
+    personality: oneOf(PERSONALITIES, raw.personality, base.personality),
+    aceMode: bool(raw.aceMode, base.aceMode),
     fontScale,
     reduceMotion: bool(raw.reduceMotion, base.reduceMotion),
     panelOpacity: Math.round(opacity / PANEL_OPACITY.step) * PANEL_OPACITY.step,

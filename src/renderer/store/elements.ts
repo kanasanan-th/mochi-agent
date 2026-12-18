@@ -49,9 +49,13 @@ export const els = {
   viewJobs: $('view-jobs'),
   viewHistory: $('view-history'),
   viewAch: $('view-achievements'),
+  viewProductivity: $('view-productivity'),
+  viewPlugins: $('view-plugins'),
   viewSettings: $('view-settings'),
   settingsRoot: $('settings-root'),
   achRoot: $('ach-root'),
+  prodRoot: $('prod-root'),
+  pluginsRoot: $('plugins-root'),
 
   liveTicker: $('live-ticker'),
   liveTickerText: $('live-ticker-text'),
@@ -66,6 +70,7 @@ export const els = {
 
   statusDot: $('status-dot'),
   statusLabel: $('status-label'),
+  privacyIndicator: byId('privacy-indicator', HTMLButtonElement),
   slimeZone: $('slime-zone'),
   slimeCanvas: byId('slime-canvas', HTMLCanvasElement),
   speechToast: $('speech-toast'),
@@ -75,7 +80,33 @@ export const els = {
   spMeta: byId('sp-meta', HTMLButtonElement),
   spOpenChat: byId('sp-open-chat', HTMLButtonElement),
   spSend: byId('sp-send', HTMLButtonElement),
-  effortMeter: $('effort-meter')
+  effortMeter: $('effort-meter'),
+  spEffortMeter: $('sp-effort-meter'),
+  providerLogo: $('dd-provider-logo'),
+  spProviderLogo: $('dd-sp-provider-logo'),
+  btnDrawer: byId('btn-drawer', HTMLButtonElement),
+  navDrawer: $('nav-drawer'),
+  navScrim: $('nav-scrim'),
+  drawerProject: $('drawer-project'),
+  btnDrawerPin: byId('btn-drawer-pin', HTMLButtonElement),
+  btnDrawerClose: byId('btn-drawer-close', HTMLButtonElement),
+  btnDrawerNew: byId('btn-drawer-new', HTMLButtonElement),
+  btnDrawerChat: byId('btn-drawer-chat', HTMLButtonElement),
+  btnDrawerFocus: byId('btn-drawer-focus', HTMLButtonElement),
+  btnDrawerAch: byId('btn-drawer-ach', HTMLButtonElement),
+  btnDrawerPlugins: byId('btn-drawer-plugins', HTMLButtonElement),
+  btnDrawerRpg: byId('btn-drawer-rpg', HTMLButtonElement),
+  drawerChatsCount: $('drawer-chats-count'),
+  drawerFocusBadge: $('drawer-focus-badge'),
+  drawerAchCount: $('drawer-ach-count'),
+  drawerLvLabel: $('drawer-lv-label'),
+  drawerXpPct: $('drawer-xp-pct'),
+  drawerXpFill: $('drawer-xp-fill'),
+  inspectorRail: $('inspector-rail'),
+  inspectorPane: $('inspector-pane'),
+  inspectorScrim: $('inspector-scrim'),
+  irProcDot: $('ir-proc-dot'),
+  irDiffDot: $('ir-diff-dot')
 };
 
 function dropdown(name: string): DropdownRef {
@@ -94,5 +125,8 @@ export const dd = {
   usage: dropdown('usage'),
   provider: dropdown('provider'),
   model: dropdown('model'),
-  effort: dropdown('effort')
+  effort: dropdown('effort'),
+  spProvider: dropdown('sp-provider'),
+  spModel: dropdown('sp-model'),
+  spEffort: dropdown('sp-effort')
 };

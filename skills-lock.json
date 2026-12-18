@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "upsert-skills": {
+      "commit": "cb9f7a503d161ded58c6db11ec8bf15cab5f1389",
+      "computedHash": "f60c4054553d3053c5527cefd717ba124d9ee8821094d46a3a8ab6179f168548",
+      "installMode": "copy",
+      "skillPath": "skills/upsert-skills/SKILL.md",
+      "source": "kanasanan-th/my-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -32,6 +32,7 @@
 | `src/main/services/snapshots.service.ts` | จดสถานะก่อน/หลังงานของ Agent, ดู diff, undo | git (object store แยก) |
 | `src/main/services/progression.service.ts` / `achievements.service.ts` | XP, เลเวล, ภารกิจ, สตรีค, ความสำเร็จ, ตำรามอนสเตอร์ | ไม่มี (บริสุทธิ์) |
 | `src/main/services/git-insights.service.ts` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
+| `src/main/services/active-app.service.ts` | ตรวจหน้าต่างประชุมบน Windows แบบ opt-in (คืนเฉพาะ boolean ไม่เก็บ/ไม่ส่งชื่อหน้าต่าง) ให้ companion เงียบอัตโนมัติ | child_process (Win32) |
 | `src/main/services/playbook/scaffold.service.ts` | สร้างเอกสารโปรเจกต์จากแม่แบบ ไม่เขียนทับ | fs |
 | `src/main/services/workspace-files.service.ts` + `ipc/paths.ipc.ts` | ค้นและตรวจพาธไฟล์/โฟลเดอร์ในโฟลเดอร์ทำงานให้เมนู `@` และบรรทัดบอก Agent (ไม่ตาม symlink, พาธนอกขอบเขตถูกปฏิเสธ) | fs |
 | `src/main/services/git-branches.service.ts` + `usage.service.ts` + `ipc/git.ipc.ts` | รายชื่อ/สลับ branch (ชื่อต้องเป็น branch ในเครื่องที่มีอยู่) และรวม token ของวัน | git, messages |
@@ -42,6 +43,8 @@
 | `src/renderer/scene/slime3d.ts` (คลาส `SlimeScene`) + `monsters3d.ts` + `slime/` (builders, idle, battle, particles, camera-rig, animate) + `vfx/` | ฉาก 3D: สไลม์, มอนสเตอร์, พื้นป่า, เอฟเฟกต์สกิล | three.js |
 | `src/renderer/logic/companion.ts` + `companion-runtime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
 | `src/renderer/logic/playbook.ts` + `components/playbook-ui.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
+| `src/shared/types/productivity.ts` + `main/validation/productivity.validation.ts` + `main/services/productivity.service.ts` + `main/ipc/productivity.ipc.ts` + `renderer/logic/pomodoro.ts` + `renderer/pages/productivity.ts` | Productivity Companion: Pomodoro timer, Focus Mode, Tasks & Daily Goals, Quick Notes, สถิติ 7 วัน เก็บใน settings store และเชื่อม XP กับ progression | settings, progression |
+| `src/shared/types/playwright.ts` + `main/validation/playwright.validation.ts` + `main/services/playwright/*` + `main/ipc/playwright.ipc.ts` + `renderer/logic/playwright.ts` + `renderer/components/playwright-panel.ts` | Playwright Testing: ตรวจ browser runtime, ซิงก์ไฟล์เทสของโปรเจกต์, จัดการ Auth Profile เข้ารหัสด้วย `safeStorage` ใน `userData`, รันเทสพร้อมบันทึกวิดีโอ `.webm`, เล่น Video Replay และเปิดเป้าหมายเว็บใน Built-in Browser | playwright, safeStorage, child_process |
 
 ## การไหลของข้อมูลทางธุรกิจ
 

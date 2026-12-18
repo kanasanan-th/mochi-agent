@@ -13,6 +13,8 @@ export interface ActivityItem {
   name: string;
   /* What it was asked to do, clipped and with secrets removed (a command, a path, a query...). */
   detail: string;
+  /* Short redacted preview of what the tool returned (stdout/stderr/result), when available. */
+  output?: string;
   status: ActivityStatus;
   startedAt: number;
   /* How long the call took, once its result is known. */
@@ -51,6 +53,7 @@ export interface Activity {
 export const ACTIVITY_LIMITS = {
   items: 120,
   detail: 160,
+  output: 320,
   log: 80,
   logText: 200
 } as const;

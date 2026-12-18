@@ -3,18 +3,25 @@ import { els } from '../store/elements';
 import { api } from '../libs/api';
 import { soundEngine } from '../libs/sound';
 import { showNotice } from '../components/notice';
+import { setChatFxMode } from '../components/chat-fx';
 import { acceleratorFromEvent, showAccelerator } from '../logic/hotkey-capture';
 import {
   ACCENTS,
+  CHAT_EFFECTS,
   DEFAULT_PREFS,
   FONT_SCALES,
   PANEL_OPACITY,
+  PERSONALITIES,
   THEMES,
   resolveTheme,
   type Accent,
+  type ChatEffect,
+  type Personality,
   type Prefs,
   type Theme
 } from '../../shared/prefs';
+import type { Memory } from '../../shared/types/slime-api';
+import { DEFAULT_PREFS as COMPANION_DEFAULTS } from '../logic/companion';
 
 /* Settings: appearance, startup, sound and shortcuts. The page only asks; the main process checks every value and
    applies what it can, then answers with the preferences as they now are. Everything on screen is built from text
@@ -23,8 +30,33 @@ import {
 let prefs: Prefs = { ...DEFAULT_PREFS };
 let recording: 'hotkeyChat' | 'hotkeyShot' | null = null;
 let busy = false;
+let memLoaded = false;
+let memLoading = false;
+let memError: string | null = null;
+let memEnabled = true;
+let memItems: Memory[] = [];
+let memSearch = '';
+let confirmClearMem = false;
 
 const THEME_LABEL: Record<Theme, string> = { dark: 'Dark', light: 'Light', midnight: 'Midnight', auto: 'Auto' };
+const PERSONALITY_LABEL: Record<Personality, string> = {
+  calm: 'Calm',
+  playful: 'Playful',
+  coach: 'Coach',
+  minimal: 'Minimal'
+};
+const PERSONALITY_DESC: Record<Personality, string> = {
+  calm: "Steady, capable, and concise field assistant (Mochi's classic tone).",
+  playful: 'Warm, upbeat slime companion with light playful energy while staying accurate.',
+  coach: 'Structured engineering mentor that nudges toward clean steps and verification.',
+  minimal: 'Ultra-brief, direct technical answers with zero filler.'
+};
+const CHAT_EFFECT_LABEL: Record<ChatEffect, string> = {
+  none: 'Off',
+  arcane: 'Arcane',
+  ember: 'Ember',
+  slime: 'Slime'
+};
 const ACCENT_LABEL: Record<Accent, string> = {
   blue: 'Blue',
   violet: 'Violet',
@@ -48,9 +80,11 @@ export function applyPrefsToDom(p: Prefs): void {
   const root = document.documentElement;
   root.dataset.theme = resolveTheme(p.theme, lightQuery()?.matches ?? false);
   root.dataset.accent = p.accent;
+  root.dataset.chatEffect = p.chatEffect;
   root.style.setProperty('--fs', String(p.fontScale / 100));
   root.style.setProperty('--panel-opacity', String(p.panelOpacity / 100));
   root.classList.toggle('reduce-motion', p.reduceMotion);
+  setChatFxMode(p.chatEffect, p.reduceMotion);
   soundEngine.setVolume(p.soundVolume);
 }
 
@@ -202,7 +236,211 @@ function hotkeyButton(key: 'hotkeyChat' | 'hotkeyShot'): HTMLElement {
   return box;
 }
 
+export function syncPrivacyIndicator(): void {
+  const clipOn = Boolean(state.companion?.prefs.clipboard ?? state.settings.companion?.clipboard);
+  const meetOn = Boolean(state.companion?.prefs.meetingWatch ?? state.settings.companion?.meetingWatch);
+  const active: string[] = [];
+  if (clipOn) active.push('Clipboard');
+  if (meetOn) active.push('Meeting');
+  els.privacyIndicator.classList.toggle('hidden', active.length === 0);
+  if (active.length === 1) {
+    els.privacyIndicator.textContent = `${active[0]} watch: ON`;
+  } else if (active.length > 1) {
+    els.privacyIndicator.textContent = `Watch: ${active.join(' · ')}`;
+  }
+}
+
+async function refreshMemories(): Promise<void> {
+  if (memLoading) return;
+  memLoading = true;
+  memError = null;
+  if (state.activeTab === 'settings') render();
+  try {
+    const res = await api.listMemories();
+    memEnabled = res.enabled;
+    memItems = res.items || [];
+    memLoaded = true;
+  } catch {
+    memError = 'Could not load saved memories from local storage.';
+  } finally {
+    memLoading = false;
+    if (state.activeTab === 'settings') render();
+  }
+}
+
+function setCompanionPrivacyFlag(key: 'clipboard' | 'meetingWatch', on: boolean): void {
+  const base = state.companion?.prefs || state.settings.companion || COMPANION_DEFAULTS;
+  const next = { ...base, [key]: on };
+  if (state.companion) state.companion.setPrefs({ [key]: on });
+  state.settings.companion = next;
+  void api.saveSettings({ companion: next });
+  syncPrivacyIndicator();
+  render();
+}
+
+function buildPersonalityGroup(): HTMLElement {
+  const persona = group('Personality', 'Changes Mochi’s reply tone while keeping safety and workspace rules intact.');
+  persona.append(
+    row(
+      'Slime persona',
+      '',
+      segmented(
+        'Slime persona',
+        PERSONALITIES.map((p) => ({ value: p, text: PERSONALITY_LABEL[p] })),
+        prefs.personality,
+        (v) => void save({ personality: v })
+      )
+    ),
+    el('div', 'st-preview', `${PERSONALITY_LABEL[prefs.personality]}: ${PERSONALITY_DESC[prefs.personality]}`),
+    row(
+      'ACE execution guardrail',
+      'Always keep /ace discipline active so Mochi verifies outcomes and never skips steps',
+      toggle('ACE execution guardrail', prefs.aceMode, (v) => void save({ aceMode: v }))
+    )
+  );
+  return persona;
+}
+
+function buildMemoryPrivacyGroup(): HTMLElement {
+  const clipOn = Boolean(state.companion?.prefs.clipboard ?? state.settings.companion?.clipboard);
+  const meetOn = Boolean(state.companion?.prefs.meetingWatch ?? state.settings.companion?.meetingWatch);
+  const priv = group(
+    'Memory & Privacy',
+    'Inspect or delete everything Mochi remembers. Opt-in monitors always show an active indicator.'
+  );
+  priv.append(
+    row(
+      'Long-term memory',
+      'Remember lasting preferences you state explicitly across chats',
+      toggle('Long-term memory', memEnabled, async (v) => {
+        try {
+          memEnabled = await api.setMemoryEnabled(v);
+        } catch {
+          showNotice('Could not update memory setting');
+        }
+        render();
+      })
+    ),
+    row(
+      'Clipboard error watcher (opt-in)',
+      'Checks copied text locally for stack traces; never stored or sent',
+      toggle('Clipboard error watcher', clipOn, (v) => setCompanionPrivacyFlag('clipboard', v))
+    ),
+    row(
+      'Meeting auto-quiet (opt-in, Windows)',
+      'Detects Zoom/Teams/Meet/Webex calls locally to keep Mochi quiet; titles are never stored',
+      toggle('Meeting auto-quiet', meetOn, (v) => setCompanionPrivacyFlag('meetingWatch', v))
+    )
+  );
+
+  const bar = el('div', 'st-mem-bar');
+  const search = el('input', 'st-mem-search');
+  search.type = 'search';
+  search.value = memSearch;
+  search.placeholder = 'Search saved memories...';
+  search.setAttribute('aria-label', 'Search saved memories');
+  search.addEventListener('input', () => {
+    memSearch = search.value;
+    renderMemoryList(listWrap);
+  });
+
+  const clearBtn = el(
+    'button',
+    `btn mini${confirmClearMem ? ' danger' : ''}`,
+    confirmClearMem ? 'Confirm clear' : 'Clear all'
+  );
+  clearBtn.type = 'button';
+  clearBtn.disabled = memItems.length === 0;
+  clearBtn.addEventListener('click', async () => {
+    if (!confirmClearMem) {
+      confirmClearMem = true;
+      render();
+      return;
+    }
+    confirmClearMem = false;
+    try {
+      memItems = await api.clearMemories();
+      showNotice('All saved memories cleared');
+    } catch {
+      showNotice('Could not clear memories');
+    }
+    render();
+  });
+
+  bar.append(search, clearBtn);
+  priv.append(bar);
+
+  const listWrap = el('div', 'st-mem-wrap');
+  priv.append(listWrap);
+  renderMemoryList(listWrap);
+  return priv;
+}
+
+function renderMemoryList(wrap: HTMLElement): void {
+  wrap.replaceChildren();
+  if (memLoading && !memLoaded) {
+    wrap.append(el('div', 'prod-skel'), el('div', 'prod-skel short'));
+    return;
+  }
+  if (memError) {
+    const err = el('div', 'prod-empty error');
+    err.append(el('strong', '', 'Could not load saved memories'), el('p', '', memError));
+    const retry = el('button', 'btn mini', 'Retry');
+    retry.type = 'button';
+    retry.addEventListener('click', () => void refreshMemories());
+    err.append(retry);
+    wrap.append(err);
+    return;
+  }
+  if (memItems.length === 0) {
+    const empty = el('div', 'prod-empty');
+    empty.append(
+      el('strong', '', 'No saved memories yet'),
+      el('p', 'muted', 'Tell Mochi a lasting preference in chat and it will appear here.')
+    );
+    wrap.append(empty);
+    return;
+  }
+  const q = memSearch.trim().toLowerCase();
+  const filtered = q ? memItems.filter((m) => m.text.toLowerCase().includes(q)) : memItems;
+  if (filtered.length === 0) {
+    const nf = el('div', 'prod-empty');
+    nf.append(el('strong', '', 'No matching memories'), el('p', 'muted', 'Try another keyword or clear search.'));
+    const clr = el('button', 'btn mini', 'Clear search');
+    clr.type = 'button';
+    clr.addEventListener('click', () => {
+      memSearch = '';
+      render();
+    });
+    nf.append(clr);
+    wrap.append(nf);
+    return;
+  }
+  const list = el('div', 'st-mem-list');
+  for (const m of filtered) {
+    const item = el('div', 'st-mem-item');
+    const left = el('div', 'st-mem-text');
+    left.append(el('span', 'st-mem-tag', m.project_path ? 'Project' : 'Global'), document.createTextNode(m.text));
+    const del = el('button', 'prod-icon-btn', '×');
+    del.type = 'button';
+    del.title = 'Delete memory';
+    del.setAttribute('aria-label', `Delete memory: ${m.text}`);
+    del.addEventListener('click', async () => {
+      try {
+        memItems = await api.deleteMemory(m.id);
+        render();
+      } catch {
+        showNotice('Could not delete memory');
+      }
+    });
+    item.append(left, del);
+    list.append(item);
+  }
+  wrap.append(list);
+}
+
 export function render(): void {
+  if (!memLoaded && !memLoading) void refreshMemories();
   const root = els.settingsRoot;
   const scrollTop = root.scrollTop;
   root.replaceChildren();
@@ -220,6 +458,16 @@ export function render(): void {
       )
     ),
     row('Accent colour', '', accentPicker()),
+    row(
+      'Chat effect',
+      'RPG aura and particles around the chat box',
+      segmented(
+        'Chat effect',
+        CHAT_EFFECTS.map((fx) => ({ value: fx, text: CHAT_EFFECT_LABEL[fx] })),
+        prefs.chatEffect,
+        (v) => void save({ chatEffect: v })
+      )
+    ),
     row(
       'Chat text size',
       'Messages and the box you type in',
@@ -308,7 +556,7 @@ export function render(): void {
     row('Screenshot for the next message', '', hotkeyButton('hotkeyShot'))
   );
 
-  root.append(look, start, sound, keys);
+  root.append(look, buildPersonalityGroup(), buildMemoryPrivacyGroup(), start, sound, keys);
   root.scrollTop = scrollTop;
 }
 

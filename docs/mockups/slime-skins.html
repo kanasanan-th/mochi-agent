@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mochi — Slime Elemental Skins &amp; Quick Care Mock-up</title>
+    <style>
+      :root {
+        --bg: #15171c;
+        --surface: #1b1e25;
+        --surface-2: #22262f;
+        --surface-3: #282d37;
+        --text: #e6e9ef;
+        --text-2: #c4cad4;
+        --text-strong: #ffffff;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --edit: #f0b95a;
+        --edit-bg: rgba(240, 185, 90, 0.14);
+        --danger: #c95b4f;
+        --danger-soft: rgba(201, 91, 79, 0.14);
+        --danger-text: #f3a59c;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-soft: rgba(255, 255, 255, 0.06);
+        --radius: 12px;
+        --font: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+      }
+      body.wireframe {
+        --bg: #f6f6f6;
+        --surface: #ffffff;
+        --surface-2: #efefef;
+        --surface-3: #e3e3e3;
+        --text: #111111;
+        --text-2: #333333;
+        --text-strong: #000000;
+        --muted: #555555;
+        --accent: #222222;
+        --accent-ink: #ffffff;
+        --edit: #333333;
+        --edit-bg: #e8e8e8;
+        --danger: #222222;
+        --danger-soft: #e5e5e5;
+        --danger-text: #111111;
+        --line: #b5b5b5;
+        --line-soft: #cccccc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #0d0f13;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      body.wireframe {
+        background: #eaeaea;
+      }
+      .toolbar {
+        max-width: 720px;
+        margin: 0 auto 16px;
+        padding: 10px 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toolbar h1 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text-strong);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .btn {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn.active,
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .stage {
+        max-width: 720px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      @media (max-width: 680px) {
+        .stage {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .sec-title {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .skin-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+      .skin-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        color: var(--text);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .skin-btn.active {
+        border-color: var(--accent);
+        background: var(--surface-3);
+        font-weight: 600;
+      }
+      .skin-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 6px;
+        vertical-align: -2px;
+      }
+      .care-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .preview {
+        text-align: center;
+        padding: 24px 16px;
+      }
+      .slime-orb {
+        width: 124px;
+        height: 104px;
+        margin: 12px auto 14px;
+        border-radius: 52% 48% 46% 54% / 58% 58% 42% 42%;
+        position: relative;
+        transition:
+          background 0.3s ease,
+          box-shadow 0.3s ease,
+          transform 0.18s ease;
+      }
+      body.wireframe .slime-orb {
+        background: #d8d8d8 !important;
+        box-shadow: none !important;
+        border: 2px dashed #555;
+      }
+      .slime-eyes {
+        position: absolute;
+        top: 44px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 22px;
+      }
+      .slime-eyes span {
+        width: 8px;
+        height: 11px;
+        border-radius: 50%;
+        background: #0f2238;
+      }
+      .state-box {
+        padding: 18px;
+        text-align: center;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+      .state-box.error {
+        border-color: var(--danger);
+        background: var(--danger-soft);
+        color: var(--danger-text);
+      }
+      .skel {
+        height: 14px;
+        border-radius: 6px;
+        background: var(--surface-3);
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>Mochi — Elemental Skins &amp; Quick Care Mock-up</h1>
+      <div class="controls">
+        <button class="btn" id="btn-wire" type="button">Wireframe (Low-fi)</button>
+        <button class="btn active" data-state="normal" type="button">Normal (Lv.7)</button>
+        <button class="btn" data-state="empty" type="button">New Slime (Lv.1)</button>
+        <button class="btn" data-state="loading" type="button">Loading</button>
+        <button class="btn" data-state="error" type="button">Error</button>
+        <button class="btn" data-state="notfound" type="button">Locked Skin</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <!-- Profile Popover Mock -->
+      <section class="card" aria-label="Slime RPG Profile">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <strong>Lv.7 · Named Slime</strong>
+          <span class="muted">3d streak</span>
+        </div>
+
+        <div id="st-normal">
+          <div style="margin-bottom: 12px">
+            <div class="sec-title">Quick Care</div>
+            <div class="care-row">
+              <button class="btn" id="act-pet" type="button">Pet</button>
+              <button class="btn" id="act-berry" type="button">Berry</button>
+              <button class="btn" id="act-crystal" type="button">Crystal</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-title">Elemental Skin</div>
+            <div class="skin-grid">
+              <button class="skin-btn active" data-skin="aqua" type="button">
+                <span><i class="swatch" style="background: #63b4e8"></i>Aqua</span><span class="muted">Lv.1</span>
+              </button>
+              <button class="skin-btn" data-skin="forest" type="button">
+                <span><i class="swatch" style="background: #5fc68a"></i>Forest</span><span class="muted">Lv.3</span>
+              </button>
+              <button class="skin-btn" data-skin="ember" type="button">
+                <span><i class="swatch" style="background: #f0955a"></i>Ember</span><span class="muted">Lv.6</span>
+              </button>
+              <button class="skin-btn" data-skin="sakura" type="button" disabled>
+                <span><i class="swatch" style="background: #f29bc4"></i>Sakura</span><span class="muted">🔒 Lv.10</span>
+              </button>
+              <button class="skin-btn" data-skin="void" type="button" disabled>
+                <span><i class="swatch" style="background: #a48cf5"></i>Void</span><span class="muted">🔒 Lv.15</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="st-empty" class="state-box hidden">
+          <strong>Aqua Skin Unlocked</strong>
+          <div class="muted">Reach Lv.3 to unlock Forest, Lv.6 for Ember, Lv.10 for Sakura, and Lv.15 for Void.</div>
+        </div>
+
+        <div id="st-loading" class="hidden" style="display: flex; flex-direction: column; gap: 8px">
+          <div class="skel" style="width: 70%"></div>
+          <div class="skel" style="width: 100%; height: 36px"></div>
+          <div class="skel" style="width: 90%; height: 36px"></div>
+        </div>
+
+        <div id="st-error" class="state-box error hidden">
+          <strong>Could not save skin preference</strong>
+          <p>Local settings write failed. Slime appearance remains on Aqua.</p>
+        </div>
+
+        <div id="st-notfound" class="state-box hidden">
+          <strong>Skin not unlocked yet</strong>
+          <div class="muted">Sakura unlocks at Lv.10. Complete chats, tasks, or focus sessions to level up!</div>
+        </div>
+      </section>
+
+      <!-- Live 3D Slime Color Preview -->
+      <aside class="card preview">
+        <div class="sec-title">3D Slime Appearance Preview</div>
+        <div class="slime-orb" id="orb" aria-hidden="true">
+          <div class="slime-eyes"><span></span><span></span></div>
+        </div>
+        <strong id="skin-name">Aqua (Classic)</strong>
+        <p class="muted" id="care-msg">Click a skin or Quick Care button to preview Mochi's reaction.</p>
+      </aside>
+    </div>
+
+    <script>
+      const skins = {
+        aqua: {
+          name: 'Aqua (Classic)',
+          bg: 'radial-gradient(circle at 35% 30%, #c8f1ff, #63b4e8 60%, #3f88cf)',
+          glow: '0 0 28px rgba(124, 196, 242, 0.35)'
+        },
+        forest: {
+          name: 'Forest Spirit',
+          bg: 'radial-gradient(circle at 35% 30%, #c8f7dc, #5fc68a 60%, #2f8f5b)',
+          glow: '0 0 28px rgba(95, 198, 138, 0.35)'
+        },
+        ember: {
+          name: 'Ember Flame',
+          bg: 'radial-gradient(circle at 35% 30%, #ffe2b8, #f0955a 60%, #c85a32)',
+          glow: '0 0 28px rgba(240, 149, 90, 0.38)'
+        },
+        sakura: {
+          name: 'Sakura Blossom',
+          bg: 'radial-gradient(circle at 35% 30%, #ffe0ef, #f29bc4 60%, #c85d92)',
+          glow: '0 0 28px rgba(242, 155, 196, 0.38)'
+        },
+        void: {
+          name: 'Astral Void',
+          bg: 'radial-gradient(circle at 35% 30%, #ddd2ff, #a48cf5 60%, #5c42b8)',
+          glow: '0 0 28px rgba(164, 140, 245, 0.4)'
+        }
+      };
+      const orb = document.getElementById('orb');
+      const nameEl = document.getElementById('skin-name');
+      const msgEl = document.getElementById('care-msg');
+      function applySkin(k) {
+        const s = skins[k] || skins.aqua;
+        orb.style.background = s.bg;
+        orb.style.boxShadow = s.glow;
+        nameEl.textContent = s.name;
+      }
+      applySkin('aqua');
+      document.querySelectorAll('[data-skin]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-skin]').forEach((x) => x.classList.toggle('active', x === b));
+          applySkin(b.dataset.skin);
+        });
+      });
+      function bounce(msg) {
+        orb.style.transform = 'scale(1.12, 0.88)';
+        setTimeout(() => (orb.style.transform = 'scale(1, 1)'), 180);
+        msgEl.textContent = msg;
+      }
+      document.getElementById('act-pet').addEventListener('click', () => bounce('Mochi giggles and emits sparkles!'));
+      document
+        .getElementById('act-berry')
+        .addEventListener('click', () => bounce('Dropped a sweet berry in the meadow!'));
+      document.getElementById('act-crystal').addEventListener('click', () => bounce('Dropped an energy crystal!'));
+
+      const states = ['normal', 'empty', 'loading', 'error', 'notfound'];
+      document.querySelectorAll('[data-state]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-state]').forEach((x) => x.classList.toggle('active', x === b));
+          states.forEach((s) => document.getElementById('st-' + s).classList.toggle('hidden', s !== b.dataset.state));
+        });
+      });
+      document.getElementById('btn-wire').addEventListener('click', (e) => {
+        document.body.classList.toggle('wireframe');
+        e.target.classList.toggle('active');
+        e.target.textContent = document.body.classList.contains('wireframe')
+          ? 'High-fi (Tokens)'
+          : 'Wireframe (Low-fi)';
+      });
+    </script>
+  </body>
+</html>

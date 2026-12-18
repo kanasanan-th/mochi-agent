@@ -6,6 +6,8 @@ import {
   RANKS,
   COSMETIC_UNLOCKS,
   COSMETIC_KEYS,
+  SKIN_UNLOCKS,
+  SKIN_KEYS,
   SKILL_UNLOCKS,
   HERB_COOLDOWN_MS,
   DAILY_CHEST_BONUS
@@ -24,6 +26,8 @@ import type {
   Quest,
   Rank,
   SettleResult,
+  SkinFlags,
+  SkinKey,
   TaskResult,
   TaskResultInput,
   XpResult
@@ -54,6 +58,20 @@ function unlockedCosmetics(level: number): CosmeticFlags {
     crown: level >= COSMETIC_UNLOCKS.crown,
     prism: level >= COSMETIC_UNLOCKS.prism
   };
+}
+
+function unlockedSkins(level: number): SkinFlags {
+  return {
+    aqua: level >= SKIN_UNLOCKS.aqua,
+    forest: level >= SKIN_UNLOCKS.forest,
+    ember: level >= SKIN_UNLOCKS.ember,
+    sakura: level >= SKIN_UNLOCKS.sakura,
+    void: level >= SKIN_UNLOCKS.void
+  };
+}
+
+function isSkinKey(v: unknown): v is SkinKey {
+  return typeof v === 'string' && (SKIN_KEYS as readonly string[]).includes(v);
 }
 
 function unlockedSkills(level: number): string[] {
@@ -122,7 +140,8 @@ function createDefaultState(now = Date.now()): ProgressState {
     prefs: {
       meadow: true,
       battle: true,
-      cosmetics: { darkAura: false, magicRing: true, halo: false, crown: false, prism: false }
+      cosmetics: { darkAura: false, magicRing: true, halo: false, crown: false, prism: false },
+      skin: 'aqua'
     }
   };
 }
@@ -185,7 +204,8 @@ function normalizeState(raw: unknown, now = Date.now()): ProgressState {
       halo: Boolean(srcCosmetics.halo),
       crown: Boolean(srcCosmetics.crown),
       prism: Boolean(srcCosmetics.prism)
-    }
+    },
+    skin: isSkinKey(srcPrefs.skin) ? srcPrefs.skin : 'aqua'
   };
 
   return {
@@ -266,6 +286,8 @@ function snapshotForUI(raw: unknown, now = Date.now()): ProgressUI {
   const state = normalizeState(raw, now);
   const rank = rankForLevel(state.level);
   const unlocked = unlockedCosmetics(state.level);
+  const skinsUnlocked = unlockedSkins(state.level);
+  const activeSkin: SkinKey = skinsUnlocked[state.prefs.skin] ? state.prefs.skin : 'aqua';
   const activeCosmetics: CosmeticFlags = {
     darkAura: unlocked.darkAura && state.prefs.cosmetics.darkAura,
     magicRing: unlocked.magicRing && state.prefs.cosmetics.magicRing,
@@ -280,6 +302,8 @@ function snapshotForUI(raw: unknown, now = Date.now()): ProgressUI {
     streakMultiplier: streakMultiplier(state.streak),
     unlockedCosmetics: unlocked,
     activeCosmetics,
+    unlockedSkins: skinsUnlocked,
+    activeSkin,
     unlockedSkills: unlockedSkills(state.level),
     achievementList: achievements.listForUI(state),
     achievementCategories: achievements.CATEGORIES,
@@ -473,6 +497,24 @@ function recordEvents(raw: unknown, events: unknown = [], now = Date.now()): Eve
   };
 }
 
+function recordProductivityXp(raw: unknown, amount: unknown, now = Date.now()): EventsResult {
+  const state = normalizeState(raw, now);
+  const gain =
+    typeof amount === 'number' && Number.isFinite(amount) ? Math.min(50, Math.max(0, Math.round(amount))) : 0;
+  const lvRes = gain > 0 ? applyXp(state, gain) : { leveledUp: false, evolved: false, rank: rankForLevel(state.level) };
+  const ach = settleAchievements(state, now);
+  return {
+    state,
+    ui: snapshotForUI(state, now),
+    xpGain: gain + ach.xpGain,
+    leveledUp: lvRes.leveledUp || ach.leveledUp,
+    evolved: lvRes.evolved || ach.evolved,
+    rank: ach.rank || lvRes.rank || rankForLevel(state.level),
+    achievements: ach.unlocked,
+    achievementXp: ach.xpGain
+  };
+}
+
 function updatePrefs(raw: unknown, patch: PrefsPatch = {}, now = Date.now()): { state: ProgressState; ui: ProgressUI } {
   const state = normalizeState(raw, now);
   if (typeof patch.meadow === 'boolean') state.prefs.meadow = patch.meadow;
@@ -486,23 +528,29 @@ function updatePrefs(raw: unknown, patch: PrefsPatch = {}, now = Date.now()): { 
       }
     }
   }
+  if (isSkinKey(patch.skin) && unlockedSkins(state.level)[patch.skin]) {
+    state.prefs.skin = patch.skin;
+  }
   return { state, ui: snapshotForUI(state, now) };
 }
 
 export {
   RANKS,
   COSMETIC_UNLOCKS,
+  SKIN_UNLOCKS,
   SKILL_UNLOCKS,
   HERB_COOLDOWN_MS,
   DAILY_CHEST_BONUS,
   xpForLevel,
   rankForLevel,
   unlockedCosmetics,
+  unlockedSkins,
   unlockedSkills,
   normalizeState,
   snapshotForUI,
   recordTaskResult,
   recordEvents,
+  recordProductivityXp,
   settleAchievements,
   recordHerbGather,
   updatePrefs

@@ -1,4 +1,4 @@
-import { findMentions, leadingSlash } from '../../shared/mentions';
+import { findMentions, findSlashTokens, leadingSlash } from '../../shared/mentions';
 
 /* Splits what the user typed into plain text and coloured pieces: a "/command" at the start (coloured by what it
    is) and "@path" mentions (coloured by what they point at). Pure: the page gives it what it knows. */
@@ -38,12 +38,16 @@ const SLASH_TYPE: Record<CommandKind, TokenType> = {
 export function tokenize(text: string, ctx: TokenContext): Segment[] {
   const marks: { start: number; end: number; type: TokenType }[] = [];
 
-  const slash = leadingSlash(text);
-  if (slash) {
+  const lead = leadingSlash(text);
+  for (const slash of findSlashTokens(text)) {
     const kind = ctx.commands.get(slash.name);
-    /* While the word is still being typed (nothing after it) it is neither right nor wrong yet. */
-    const type: TokenType = kind ? SLASH_TYPE[kind] : slash.end >= text.length ? 'slash-typing' : 'slash-unknown';
-    marks.push({ start: slash.start, end: slash.end, type });
+    if (kind) {
+      marks.push({ start: slash.start, end: slash.end, type: SLASH_TYPE[kind] });
+    } else if (lead && slash.start === lead.start && slash.end === lead.end) {
+      /* While a leading command is still being typed it is neutral; once finished and unknown it is flagged. */
+      const type: TokenType = slash.end >= text.length ? 'slash-typing' : 'slash-unknown';
+      marks.push({ start: slash.start, end: slash.end, type });
+    }
   }
   for (const m of findMentions(text)) {
     const kind = ctx.resolved.get(m.path);

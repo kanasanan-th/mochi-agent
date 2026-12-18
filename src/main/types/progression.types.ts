@@ -13,6 +13,8 @@ export interface SkillUnlock {
 
 export type CosmeticKey = 'darkAura' | 'magicRing' | 'halo' | 'crown' | 'prism';
 export type CosmeticFlags = Record<CosmeticKey, boolean>;
+export type SkinKey = 'aqua' | 'forest' | 'ember' | 'sakura' | 'void';
+export type SkinFlags = Record<SkinKey, boolean>;
 
 export interface Stats {
   int: number;
@@ -64,6 +66,7 @@ export interface Prefs {
   meadow: boolean;
   battle: boolean;
   cosmetics: CosmeticFlags;
+  skin: SkinKey;
 }
 
 export interface ProgressState {
@@ -169,6 +172,8 @@ export interface ProgressUI extends ProgressState {
   streakMultiplier: number;
   unlockedCosmetics: CosmeticFlags;
   activeCosmetics: CosmeticFlags;
+  unlockedSkins: SkinFlags;
+  activeSkin: SkinKey;
   unlockedSkills: string[];
   achievementList: AchievementUI[];
   achievementCategories: AchievementCategory[];
@@ -233,4 +238,5 @@ export interface PrefsPatch {
   meadow?: boolean;
   battle?: boolean;
   cosmetics?: Partial<CosmeticFlags>;
+  skin?: SkinKey;
 }

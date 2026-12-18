@@ -5,6 +5,7 @@
 /* Only names, descriptions and short non-secret hints (a command name or a
    host) are ever sent to the page. Server definitions (which may hold tokens)
    stay in this process. */
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -175,7 +176,10 @@ function claudeMcpArgs(projectPath: string | null | undefined, enabledNames?: It
     if (wanted.has(name)) servers[name] = d.def;
   }
   if (!Object.keys(servers).length) return { args: [], cleanup() {} };
-  const file = path.join(os.tmpdir(), `mochi-mcp-${process.pid}-${Date.now()}.json`);
+  const file = path.join(
+    os.tmpdir(),
+    `mochi-mcp-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.json`
+  );
   fs.writeFileSync(file, JSON.stringify({ mcpServers: servers }), { mode: 0o600 });
   return {
     args: ['--mcp-config', file, '--strict-mcp-config'],
@@ -207,6 +211,20 @@ function codexMcpArgs(knownNames?: Iterable<string> | null, enabledNames?: Itera
    (swarm and others), and the workspace folders it walks up from the current directory. */
 const agyBuiltinSkills = (): string => path.join(home, '.gemini', 'antigravity', 'builtin', 'skills');
 
+/* Mochi ships its own reusable engineering skills (.agents/skills). Include them as a fallback so they stay
+   available even when the user opens an external project outside Mochi's own repo. */
+function mochiBundledSkills(): string | null {
+  const candidates = [
+    typeof process.resourcesPath === 'string' ? path.join(process.resourcesPath, 'bundled-skills') : '',
+    path.resolve(__dirname, '..', '.agents', 'skills'),
+    path.resolve(__dirname, '..', '..', '..', '.agents', 'skills')
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (isDir(dir)) return dir;
+  }
+  return null;
+}
+
 function skillRoots(projectPath?: string | null, provider?: string): Root[] {
   const roots: Root[] = [];
   if (projectPath) {
@@ -219,6 +237,10 @@ function skillRoots(projectPath?: string | null, provider?: string): Root[] {
   if (provider === 'agy') {
     roots.push({ dir: path.join(home, '.gemini', 'config', 'skills'), source: 'user' });
     roots.push({ dir: agyBuiltinSkills(), source: 'built-in' });
+  }
+  const bundled = projectPath ? mochiBundledSkills() : null;
+  if (bundled && !roots.some((r) => sameDir(r.dir, bundled))) {
+    roots.push({ dir: bundled, source: 'built-in' });
   }
   return roots;
 }
