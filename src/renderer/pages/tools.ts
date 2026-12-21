@@ -22,17 +22,19 @@ export const mcpIsOn = (m: McpEntry) => {
 export const enabledMcpNames = () => state.toolsData.mcp.filter(mcpIsOn).map((m) => m.name);
 export const enabledMcpCount = () => enabledMcpNames().length;
 export function renderToolsChip() {
-  const hasAny = state.toolsData.mcp.length > 0 || state.toolsData.skills.length > 0;
-  els.btnTools.classList.toggle('hidden', !hasAny);
-  if (!hasAny) return;
-  const n = enabledMcpCount();
-  els.btnTools.innerHTML = `${iconSvg('tools', 14)}${state.toolsData.mcp.length ? (n ? `${n} tool${n === 1 ? '' : 's'}` : 'Tools') : 'Skills'}`;
-  els.btnTools.title = 'MCP servers and skills available to Mochi';
+  /* Keep the composer chip hidden so users invoke skills/tools themselves via /slash commands. */
+  els.btnTools.classList.add('hidden');
 }
 export async function refreshTools() {
   try {
     const res = await api.listTools(state.settings.provider, state.settings.project_path);
-    state.toolsData = { mcp: res?.mcp || [], skills: res?.skills || [], commands: res?.commands || [] };
+    state.toolsData = {
+      mcp: res?.mcp || [],
+      skills: res?.skills || [],
+      commands: res?.commands || [],
+      mcpSupported: res?.mcpSupported,
+      warnings: res?.warnings || []
+    };
   } catch {
     state.toolsData = { mcp: [], skills: [], commands: [] };
   }

@@ -1,4 +1,4 @@
-import type { PwRunResult, PwTestCaseResult } from '../../shared/types/playwright';
+import type { PwProgressEntry, PwRunResult, PwTestCaseResult } from '../../shared/types/playwright';
 
 export function formatPwDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '0.0s';
@@ -48,4 +48,40 @@ export function buildAgentFailurePrompt(result: PwRunResult, failedCase?: PwTest
   }
 
   return lines.join('\n');
+}
+
+/* The run's timeline for the panel: a "start" entry and its "done"/"fail" entry become one row. */
+export interface PwTimelineRow {
+  phase: PwProgressEntry['phase'];
+  label: string;
+  state: 'running' | 'done' | 'fail';
+  /* Milliseconds after the first entry of the run. */
+  offsetMs: number;
+  durationMs: number | null;
+  source: PwProgressEntry['source'];
+}
+
+export function buildTimeline(entries: PwProgressEntry[], max = 60): PwTimelineRow[] {
+  const rows: PwTimelineRow[] = [];
+  const t0 = entries[0]?.at ?? 0;
+  for (const e of entries) {
+    if (e.state !== 'start') {
+      const open = [...rows].reverse().find((r) => r.state === 'running' && r.phase === e.phase);
+      if (open) {
+        open.state = e.state;
+        open.label = e.label;
+        open.durationMs = e.durationMs ?? null;
+        continue;
+      }
+    }
+    rows.push({
+      phase: e.phase,
+      label: e.label,
+      state: e.state === 'start' ? 'running' : e.state,
+      offsetMs: Math.max(0, e.at - t0),
+      durationMs: e.durationMs ?? null,
+      source: e.source
+    });
+  }
+  return rows.slice(-max);
 }

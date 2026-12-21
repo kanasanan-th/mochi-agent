@@ -27,7 +27,9 @@ export function getJobsSnapshot(): JobSnapshot[] {
     startedAt: j.startedAt,
     endedAt: j.endedAt,
     pid: j.pid,
-    lastLog: j.lastLog
+    lastLog: j.lastLog,
+    skills: j.skills ? [...j.skills] : [],
+    mcps: j.mcps ? [...j.mcps] : []
   }));
 }
 

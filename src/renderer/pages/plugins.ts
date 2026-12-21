@@ -18,7 +18,7 @@ import type {
   SkillScope
 } from '../../shared/types/slime-api';
 
-type PluginSubTab = 'bundles' | 'skills' | 'mcp' | 'instructions';
+type PluginSubTab = 'bundles' | 'skills' | 'mcp' | 'instructions' | 'builtin';
 
 const SKILL_TEMPLATES: Record<string, { name: string; description: string; body: string }> = {
   reviewer: {
@@ -53,6 +53,8 @@ let activeSubTab: PluginSubTab = 'bundles';
 let studioState: PluginStudioState | null = null;
 let loading = false;
 let loadError: string | null = null;
+let builtinQuery = '';
+let selectedBuiltinSkillKey = '';
 
 /* Local draft state so edits survive list refreshes without losing cursor context. */
 let skillDraft: { name: string; scope: SkillScope; description: string; body: string } = {
@@ -167,11 +169,17 @@ function renderHeader(data: PluginStudioState): HTMLElement {
 
   const tabs = el('div', 'plug-tabs');
   tabs.setAttribute('role', 'tablist');
+  const builtinCount =
+    data.skills.length +
+    (state.toolsData.skills?.length || 0) +
+    (state.toolsData.commands?.length || 0) +
+    (state.toolsData.mcp?.length || 0);
   const defs: Array<{ id: PluginSubTab; label: string; count: number }> = [
     { id: 'bundles', label: 'Bundles', count: data.bundles.length },
     { id: 'skills', label: 'Skills', count: data.skills.length },
     { id: 'mcp', label: 'MCP', count: data.mcps.length },
-    { id: 'instructions', label: 'Instructions', count: data.instructions.length }
+    { id: 'instructions', label: 'Instructions', count: data.instructions.length },
+    { id: 'builtin', label: 'Built-in', count: builtinCount }
   ];
   for (const d of defs) {
     const b = el('button', `plug-tab${activeSubTab === d.id ? ' active' : ''}`);
@@ -206,6 +214,7 @@ function renderBundlesTab(data: PluginStudioState): HTMLElement {
   });
   lhd.appendChild(newBtn);
   left.appendChild(lhd);
+  left.appendChild(el('p', 'muted', 'การเปิด/ปิด bundle มีผลกับกฎ Instructions ของ bundle เท่านั้น ไม่ได้เปิด/ปิด Skill หรือ MCP'));
 
   if (!data.projectPath) {
     left.appendChild(el('p', 'muted', 'เลือกโฟลเดอร์โปรเจกต์ก่อนเพื่อสร้างและจัดการ Plugin Bundle (.mochi/plugins/)'));
@@ -1052,6 +1061,213 @@ function renderInstructionsTab(data: PluginStudioState): HTMLElement {
   return grid;
 }
 
+/* ---- Tab 5: Built-in Skills & MCP (responsive 3-col card grid with inline SKILL.md detail) ---- */
+function renderBuiltinTab(data: PluginStudioState): HTMLElement {
+  const wrap = el('div', 'plug-builtin');
+  const qBar = el('div', 'plug-builtin-bar');
+  const search = el('input', 'plug-input');
+  search.type = 'search';
+  search.value = builtinQuery;
+  search.placeholder = 'ค้นหา Built-in skill, command หรือ MCP...';
+  search.setAttribute('aria-label', 'Filter built-in skills and MCP servers');
+  search.addEventListener('input', () => {
+    builtinQuery = search.value;
+    renderPlugins();
+    const next = els.pluginsRoot?.querySelector<HTMLInputElement>('input[type="search"]');
+    if (next) {
+      next.focus();
+      next.setSelectionRange(builtinQuery.length, builtinQuery.length);
+    }
+  });
+  qBar.appendChild(search);
+  wrap.appendChild(qBar);
+
+  const q = builtinQuery.trim().toLowerCase();
+  const match = (...parts: Array<string | undefined | null>) =>
+    !q || parts.some((p) => (p || '').toLowerCase().includes(q));
+
+  /* Collect unique skills & commands */
+  const seenSkills = new Set<string>();
+  const skillRows: Array<{
+    key: string;
+    name: string;
+    description: string;
+    body: string;
+    source: string;
+    filePath?: string;
+    kind: 'skill' | 'command';
+  }> = [];
+
+  for (const sk of data.skills) {
+    const key = sk.name.toLowerCase();
+    if (seenSkills.has(key)) continue;
+    seenSkills.add(key);
+    skillRows.push({
+      key,
+      name: sk.name,
+      description: sk.description || '',
+      body: sk.body || '',
+      source: sk.name === 'mochi-capabilities' ? 'mochi' : sk.sourceLabel || sk.scope,
+      filePath: sk.filePath,
+      kind: 'skill'
+    });
+  }
+  for (const sk of state.toolsData.skills || []) {
+    const key = sk.name.toLowerCase();
+    if (seenSkills.has(key)) continue;
+    seenSkills.add(key);
+    skillRows.push({
+      key,
+      name: sk.name,
+      description: sk.description || '',
+      body: '',
+      source: sk.source || 'cli',
+      kind: 'skill'
+    });
+  }
+  for (const cmd of state.toolsData.commands || []) {
+    const key = `cmd:${cmd.name.toLowerCase()}`;
+    if (seenSkills.has(key)) continue;
+    seenSkills.add(key);
+    skillRows.push({
+      key,
+      name: `/${cmd.name}`,
+      description: cmd.description || '',
+      body: '',
+      source: cmd.source || 'cli',
+      kind: 'command'
+    });
+  }
+  const filteredSkills = skillRows.filter((s) => match(s.name, s.description, s.source));
+
+  /* Inline SKILL.md detail viewer when a card is clicked */
+  const selectedSkill = selectedBuiltinSkillKey ? skillRows.find((s) => s.key === selectedBuiltinSkillKey) : null;
+  if (selectedSkill) {
+    const detail = el('div', 'plug-card plug-builtin-detail');
+    const dhd = el('div', 'plug-card-hd');
+    const titleGroup = el('div', 'plug-item-title');
+    titleGroup.append(
+      el('h3', 'mono', selectedSkill.name),
+      el('span', 'plug-tag', selectedSkill.source),
+      el('span', 'plug-badge', selectedSkill.kind)
+    );
+    const acts = el('div', 'plug-actions');
+    if (selectedSkill.filePath && data.projectPath) {
+      const openBtn = el('button', 'btn mini', 'Open in File Viewer');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', () => {
+        switchTab('chat');
+        void openFileInInspector(selectedSkill.filePath || '');
+      });
+      acts.appendChild(openBtn);
+    }
+    const closeBtn = el('button', 'btn mini', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      soundEngine.playClick();
+      selectedBuiltinSkillKey = '';
+      renderPlugins();
+    });
+    acts.appendChild(closeBtn);
+    dhd.append(titleGroup, acts);
+    detail.appendChild(dhd);
+
+    if (selectedSkill.description) {
+      detail.appendChild(el('p', 'plug-detail-desc', selectedSkill.description));
+    }
+    if (selectedSkill.filePath) {
+      detail.appendChild(el('div', 'plug-detail-path mono', selectedSkill.filePath));
+    }
+    if (selectedSkill.body) {
+      const pre = el('pre', 'plug-detail-body mono', selectedSkill.body);
+      detail.appendChild(pre);
+    } else {
+      detail.appendChild(el('div', 'insp-empty', 'Skill นี้มาจาก CLI หรือยังไม่มีเนื้อหา SKILL.md ให้แสดงโดยตรง'));
+    }
+    wrap.appendChild(detail);
+  }
+
+  /* Skills & Commands section — responsive 3-column card grid */
+  const skillSec = el('div', 'plug-builtin-sec');
+  const lhd = el('div', 'plug-card-hd');
+  lhd.append(
+    el('h3', '', `Built-in Skills & Commands (${filteredSkills.length})`),
+    el('span', 'plug-badge', 'read-only')
+  );
+  skillSec.appendChild(lhd);
+
+  if (!filteredSkills.length) {
+    skillSec.appendChild(
+      el('div', 'insp-empty', q ? 'ไม่พบ Skill หรือ Command ที่ตรงกับคำค้น' : 'ไม่พบ Built-in Skill ในระบบ')
+    );
+  } else {
+    const grid = el('div', 'plug-builtin-grid');
+    for (const sk of filteredSkills) {
+      const active = selectedBuiltinSkillKey === sk.key;
+      const card = el('button', `plug-skill-card${active ? ' active' : ''}`);
+      card.type = 'button';
+      card.setAttribute('aria-pressed', String(active));
+      const top = el('div', 'plug-skill-card-top');
+      top.append(el('strong', 'mono plug-skill-name', sk.name), el('span', 'plug-tag', sk.source));
+      card.appendChild(top);
+      card.appendChild(el('div', 'plug-skill-desc', sk.description || 'คลิกเพื่อดูรายละเอียด'));
+      card.addEventListener('click', () => {
+        soundEngine.playClick();
+        selectedBuiltinSkillKey = active ? '' : sk.key;
+        renderPlugins();
+      });
+      grid.appendChild(card);
+    }
+    skillSec.appendChild(grid);
+  }
+  wrap.appendChild(skillSec);
+
+  /* MCP Servers section — responsive 3-column card grid */
+  const mcpSec = el('div', 'plug-builtin-sec');
+  const mcpMap = state.settings.mcp_on?.[state.settings.provider] || {};
+  const cliMcps = state.toolsData.mcp || [];
+  const filteredMcps = cliMcps.filter((m) => match(m.name, m.detail, m.source));
+
+  const rhd = el('div', 'plug-card-hd');
+  rhd.append(el('h3', '', `Built-in MCP Servers (${filteredMcps.length})`), el('span', 'plug-badge', 'read-only'));
+  mcpSec.appendChild(rhd);
+
+  if (!filteredMcps.length) {
+    mcpSec.appendChild(
+      el(
+        'div',
+        'insp-empty',
+        q
+          ? 'ไม่พบ MCP ที่ตรงกับคำค้น'
+          : state.toolsData.mcpSupported === false
+            ? 'Mochi อ่านรายการ MCP ของ CLI นี้ไม่ได้ (CLI จัดการเอง)'
+            : 'ไม่พบ MCP server ของ CLI ในขณะนี้'
+      )
+    );
+  } else {
+    const grid = el('div', 'plug-builtin-grid');
+    for (const m of filteredMcps) {
+      const isOn = !m.configuredOff && mcpMap[m.name] !== false;
+      const card = el('div', 'plug-skill-card static');
+      const top = el('div', 'plug-skill-card-top');
+      top.append(
+        el('strong', 'mono plug-skill-name', m.name),
+        el('span', `plug-badge${isOn ? ' active' : ''}`, m.configuredOff ? 'off' : isOn ? 'on' : 'off')
+      );
+      card.appendChild(top);
+      if (m.source) card.appendChild(el('span', 'plug-tag', m.source));
+      if (m.detail) card.appendChild(el('div', 'plug-skill-desc mono', m.detail));
+      grid.appendChild(card);
+    }
+    mcpSec.appendChild(grid);
+  }
+  wrap.appendChild(mcpSec);
+
+  for (const w of state.toolsData.warnings || []) wrap.appendChild(el('div', 'insp-empty', `⚠ ${w}`));
+
+  return wrap;
+}
+
 export function renderPlugins(): void {
   const root = els.pluginsRoot;
   if (!root) return;
@@ -1076,6 +1292,7 @@ export function renderPlugins(): void {
   if (activeSubTab === 'bundles') root.appendChild(renderBundlesTab(data));
   else if (activeSubTab === 'skills') root.appendChild(renderSkillsTab(data));
   else if (activeSubTab === 'mcp') root.appendChild(renderMcpTab(data));
+  else if (activeSubTab === 'builtin') root.appendChild(renderBuiltinTab(data));
   else root.appendChild(renderInstructionsTab(data));
 }
 

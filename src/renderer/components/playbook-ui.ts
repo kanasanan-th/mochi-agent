@@ -96,8 +96,8 @@ function button(label: string, cls: string | undefined, onClick: (b: HTMLButtonE
   return b;
 }
 
-// Disables everything in a widget once it has been answered (or is out of date).
-export function lockWidget(w: HTMLElement): void {
+// Disables everything in a widget once it has been answered (or is out of date), collapsing it cleanly instead of dimming.
+export function lockWidget(w: HTMLElement, summaryText?: string): void {
   if (w.dataset.locked === '1') return;
   w.dataset.locked = '1';
   w.classList.add('locked');
@@ -105,6 +105,24 @@ export function lockWidget(w: HTMLElement): void {
     'input, textarea, button.mw-btn'
   ))
     c.disabled = true;
+
+  if (summaryText !== undefined || w.classList.contains('mw-ask')) {
+    w.classList.add('collapsed');
+    const titleText = w.querySelector('.mw-title')?.textContent?.trim() || 'คำถาม';
+    const sum = el('button', 'mw-collapse-head');
+    sum.type = 'button';
+    sum.setAttribute('aria-expanded', 'false');
+    const label = summaryText ? `✓ ${titleText} — ${summaryText}` : `✓ ${titleText} (ตอบแล้ว)`;
+    const chev = el('span', 'mw-collapse-chev', '▸');
+    sum.append(el('span', 'mw-collapse-txt', label), chev);
+    sum.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isCollapsed = w.classList.toggle('collapsed');
+      sum.setAttribute('aria-expanded', String(!isCollapsed));
+      chev.textContent = isCollapsed ? '▸' : '▾';
+    });
+    w.prepend(sum);
+  }
 }
 
 export function lockOldWidgets(container: ParentNode): void {
@@ -322,6 +340,79 @@ function canvasWidget(data: CanvasBlock, ctx: WidgetContext): HTMLElement {
   );
   w.appendChild(bar);
   return w;
+}
+
+export interface PermissionCardOption {
+  value: string;
+  label: string;
+  recommended?: boolean;
+}
+
+export interface PermissionCardOptions {
+  container: HTMLElement;
+  title: string;
+  question: string;
+  detail?: string;
+  options: PermissionCardOption[];
+  submitLabel?: string;
+  onDecide: (value: string) => void;
+}
+
+/* Renders a permission request directly in chat using the exact same mochi-ask card styling. */
+export function appendChatPermissionCard(opts: PermissionCardOptions): HTMLElement {
+  const bubble = el('div', 'bubble assistant has-tail');
+  const body = el('div', 'bubble-body');
+  const w = el('div', 'mochi-widget mw-ask');
+  w.setAttribute('role', 'alertdialog');
+  w.setAttribute('aria-label', opts.title);
+  w.appendChild(el('div', 'mw-title', opts.title));
+
+  const qBox = el('div', 'mw-q');
+  qBox.appendChild(el('div', 'mw-q-text', opts.question));
+  if (opts.detail) qBox.appendChild(el('div', 'insp-perm-url mono', opts.detail));
+
+  const group = `perm-${Math.random().toString(36).slice(2, 8)}`;
+  const optList = el('div', 'mw-opts');
+  let selected = opts.options.find((o) => o.recommended)?.value || opts.options[0]?.value || '';
+
+  for (const o of opts.options) {
+    const label = el('label', 'mw-opt');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = group;
+    input.value = o.value;
+    input.checked = o.value === selected;
+    input.addEventListener('change', () => {
+      if (input.checked) selected = o.value;
+    });
+    label.append(input, el('span', '', o.label));
+    optList.appendChild(label);
+  }
+  qBox.appendChild(optList);
+  w.appendChild(qBox);
+
+  const status = el('div', 'mw-status');
+  const bar = el('div', 'mw-bar');
+  bar.appendChild(
+    button(opts.submitLabel || 'ยืนยัน', 'primary', () => {
+      if (!selected) {
+        status.textContent = 'กรุณาเลือกหนึ่งตัวเลือก';
+        return;
+      }
+      const chosenLabel = opts.options.find((o) => o.value === selected)?.label || selected;
+      status.textContent = `เลือกแล้ว: ${chosenLabel}`;
+      lockWidget(w, chosenLabel);
+      opts.onDecide(selected);
+    })
+  );
+  w.append(status, bar);
+
+  body.appendChild(w);
+  bubble.appendChild(body);
+  opts.container.querySelector('.empty-state')?.remove();
+  opts.container.appendChild(bubble);
+  opts.container.scrollTop = opts.container.scrollHeight;
+  return bubble;
 }
 
 /* Replaces ```mochi-*``` code blocks inside `root` with widgets. A block that

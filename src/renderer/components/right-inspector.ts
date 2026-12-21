@@ -8,9 +8,19 @@ import { els, dd } from '../store/elements';
 import { state } from '../store/state';
 import { fmtTime, folderName } from '../utils/format';
 import { showNotice } from './notice';
+import { appendChatPermissionCard } from './playbook-ui';
+import { OBSERVE_SCRIPT, formatObservation, normalizeObservedPage } from '../logic/browser-observe';
 import { renderPlaywrightTab } from './playwright-panel';
 import type { ActivityItem } from '../../shared/types/activity';
-import type { ChatMessage, FilePreviewResult, Job, Memory, MessageId } from '../../shared/types/slime-api';
+import type {
+  BrowserAction,
+  ChatMessage,
+  FilePreviewResult,
+  Job,
+  Memory,
+  MessageId,
+  AttachedFile
+} from '../../shared/types/slime-api';
 
 type InspectorTab = 'ctx' | 'proc' | 'diff' | 'env' | 'file' | 'browser' | 'pw';
 
@@ -23,6 +33,12 @@ interface ElectronWebview extends HTMLElement {
   goForward?: () => void;
   reload?: () => void;
   getURL?: () => string;
+  executeJavaScript?: (code: string, userGesture?: boolean) => Promise<unknown>;
+  findInPage?: (text: string) => number;
+  isLoading?: () => boolean;
+  capturePage?: () => Promise<{ toPNG?: () => Uint8Array | ArrayBuffer; toDataURL?: () => string }>;
+  sendInputEvent?: (event: { type: 'keyDown' | 'keyUp' | 'char'; keyCode: string }) => void;
+  stopFindInPage?: (action: 'clearSelection' | 'keepSelection' | 'activateSelection') => void;
 }
 
 interface OpenFileTab {
@@ -48,6 +64,18 @@ const openFiles: OpenFileTab[] = [];
 let activeFileHref = '';
 let browserUrl = '';
 let pendingBrowserUrl = '';
+let pendingPermissionUrl = '';
+let pendingPermissionHost = '';
+const allowedBrowserHosts = new Set<string>();
+let allowedBrowserSessionId: number | string | null = null;
+let browserCursorLabel = '';
+let browserCursorX = 50;
+let browserCursorY = 44;
+let browserCursorActive = false;
+let browserCursorEl: HTMLElement | null = null;
+let browserCursorTimer: ReturnType<typeof setTimeout> | null = null;
+const browserConsoleLogs: Array<{ level: 'warn' | 'error'; text: string }> = [];
+let browserConsoleOpen = false;
 let browserWebview: ElectronWebview | null = null;
 let browserWebviewReady = false;
 const browserHistory: string[] = [];
@@ -309,6 +337,19 @@ function renderProcessTab(body: HTMLElement): void {
         el('div', 'insp-io-box', job.title || '(no prompt title)')
       );
       accBody.appendChild(inWrap);
+
+      /* Active skills & MCP tools used in this job */
+      const jobSkills = job.skills || [];
+      const jobMcps = job.mcps || [];
+      if (jobSkills.length || jobMcps.length) {
+        const toolWrap = el('div', 'insp-io-sec');
+        toolWrap.appendChild(el('div', 'insp-io-label', 'Skills & MCP'));
+        const strip = el('div', 'job-tools');
+        for (const s of jobSkills) strip.appendChild(el('span', 'job-tool-pill k-skill', `skill: ${s}`));
+        for (const m of jobMcps) strip.appendChild(el('span', 'job-tool-pill k-mcp', `mcp: ${m}`));
+        toolWrap.appendChild(strip);
+        accBody.appendChild(toolWrap);
+      }
 
       /* Output / Stream section */
       const outWrap = el('div', 'insp-io-sec');
@@ -627,6 +668,52 @@ function navigateWebview(url: string): void {
   browserWebview.src = url;
 }
 
+function hostOfUrl(url: string): string {
+  try {
+    return new URL(url).hostname || url;
+  } catch {
+    return url;
+  }
+}
+
+function syncAllowedBrowserSession(): void {
+  const curId = state.settings.active_session_id ?? null;
+  if (curId !== allowedBrowserSessionId) {
+    allowedBrowserHosts.clear();
+    pendingPermissionUrl = '';
+    pendingPermissionHost = '';
+    allowedBrowserSessionId = curId;
+  }
+}
+
+export function showBrowserAgentAction(label: string, xPct = 50, yPct = 44, autoHideMs = 0): void {
+  browserCursorLabel = label;
+  browserCursorX = Math.max(8, Math.min(92, xPct));
+  browserCursorY = Math.max(10, Math.min(90, yPct));
+  browserCursorActive = true;
+  if (browserCursorTimer) {
+    clearTimeout(browserCursorTimer);
+    browserCursorTimer = null;
+  }
+  if (browserCursorEl) {
+    browserCursorEl.style.left = `${browserCursorX}%`;
+    browserCursorEl.style.top = `${browserCursorY}%`;
+    browserCursorEl.classList.add('active');
+    browserCursorEl.classList.remove('pressing');
+    void browserCursorEl.offsetWidth;
+    browserCursorEl.classList.add('pressing');
+    const txt = browserCursorEl.querySelector('.insp-cursor-label');
+    if (txt) txt.textContent = browserCursorLabel;
+  }
+  if (autoHideMs > 0) {
+    browserCursorTimer = setTimeout(() => {
+      browserCursorActive = false;
+      browserCursorEl?.classList.remove('active');
+      browserCursorTimer = null;
+    }, autoHideMs);
+  }
+}
+
 function ensureWebview(url: string): ElectronWebview {
   if (!browserWebview || !browserWebview.isConnected) {
     const wv = document.createElement('webview') as ElectronWebview;
@@ -646,12 +733,32 @@ function ensureWebview(url: string): ElectronWebview {
     });
     const onNav = (e: Event) => {
       const eventUrl = (e as Event & { url?: string }).url || safeWebviewCall((w) => w.getURL?.() || '', '');
-      if (eventUrl) recordBrowserUrl(eventUrl);
-      else syncBrowserNavButtons();
+      if (eventUrl) {
+        recordBrowserUrl(eventUrl);
+        showBrowserAgentAction(`Viewing · ${hostOfUrl(eventUrl)}`, 50, 22, 1800);
+      } else {
+        syncBrowserNavButtons();
+      }
     };
+    wv.addEventListener('did-start-loading', () => {
+      showBrowserAgentAction('Loading page…', 50, 18);
+    });
     wv.addEventListener('did-navigate', onNav);
     wv.addEventListener('did-navigate-in-page', onNav);
-    wv.addEventListener('did-stop-loading', () => syncBrowserNavButtons());
+    wv.addEventListener('did-stop-loading', () => {
+      syncBrowserNavButtons();
+      const cur = safeWebviewCall((w) => w.getURL?.() || '', browserUrl);
+      if (cur) showBrowserAgentAction(`Ready · ${hostOfUrl(cur)}`, 50, 26, 2200);
+    });
+    wv.addEventListener('console-message', (e: Event) => {
+      const ce = e as Event & { level?: number; message?: string };
+      if (typeof ce.level !== 'number' || ce.level < 2 || !ce.message) return;
+      const clean = ce.message.replace(/\s+/g, ' ').trim().slice(0, 220);
+      if (!clean) return;
+      browserConsoleLogs.push({ level: ce.level >= 3 ? 'error' : 'warn', text: clean });
+      if (browserConsoleLogs.length > 20) browserConsoleLogs.shift();
+      if (state.inspectorTab === 'browser') renderInspectorBody();
+    });
     browserWebview = wv;
     if (url) wv.src = url;
     return wv;
@@ -906,6 +1013,13 @@ function renderBrowserTab(body: HTMLElement): void {
   bar.append(backBtn, fwdBtn, relBtn, input, goBtn, extBtn);
   body.appendChild(bar);
 
+  syncAllowedBrowserSession();
+  if (pendingPermissionUrl) {
+    const waiting = el('div', 'insp-perm-waiting');
+    waiting.textContent = `รอการอนุญาตในแชทเพื่อเปิด ${pendingPermissionHost}…`;
+    body.appendChild(waiting);
+  }
+
   if (!browserUrl) {
     const empty = el('div', 'insp-ide-empty');
     empty.append(
@@ -917,8 +1031,59 @@ function renderBrowserTab(body: HTMLElement): void {
     return;
   }
 
+  const stage = el('div', 'insp-browser-stage');
   const wv = ensureWebview(browserUrl);
-  body.appendChild(wv);
+  const cursor = el('div', `insp-agent-cursor${browserCursorActive ? ' active' : ''}`);
+  cursor.setAttribute('aria-hidden', 'true');
+  cursor.style.left = `${browserCursorX}%`;
+  cursor.style.top = `${browserCursorY}%`;
+  const arrowWrap = el('span', 'insp-cursor-arrow');
+  arrowWrap.innerHTML = `<svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mochiCurFace" x1="4" y1="3" x2="27" y2="25" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#c4f1ff"/>
+        <stop offset="48%" stop-color="#9b8cff"/>
+        <stop offset="100%" stop-color="#7c5cff"/>
+      </linearGradient>
+      <linearGradient id="mochiCurRim" x1="2" y1="2" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+        <stop offset="55%" stop-color="#9ee6ff" stop-opacity="0.7"/>
+        <stop offset="100%" stop-color="#c490ff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <path d="M8 5.2C8 3.6 9.7 2.6 11.1 3.4L26.8 12.6C28.3 13.5 28.2 15.8 26.6 16.5L18.4 20.1L14.3 27.6C13.5 29.1 11.2 28.9 10.6 27.3L8 5.2Z" fill="#5138b8" fill-opacity="0.55" transform="translate(1.2, 2)"/>
+    <path d="M7.2 4.6C7.2 3.1 8.8 2.2 10.1 2.9L25.6 12C27.1 12.9 27 15 25.4 15.7L17.4 19.2L13.5 26.5C12.7 27.9 10.6 27.7 10 26.2L7.2 4.6Z" fill="url(#mochiCurFace)" stroke="url(#mochiCurRim)" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M9.6 5.4L22.2 12.8L16.3 15.4" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+  cursor.append(
+    el('span', 'insp-cursor-glow'),
+    el('span', 'insp-cursor-ring'),
+    el('span', 'insp-cursor-ring delay'),
+    arrowWrap,
+    el('span', 'insp-cursor-label', browserCursorLabel || 'Agent')
+  );
+  browserCursorEl = cursor;
+  stage.append(wv, cursor);
+  body.appendChild(stage);
+  if (browserConsoleLogs.length) {
+    const barWrap = el('div', 'insp-console');
+    const toggle = el('button', 'insp-console-toggle', `Console (${browserConsoleLogs.length})`);
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', String(browserConsoleOpen));
+    toggle.addEventListener('click', () => {
+      browserConsoleOpen = !browserConsoleOpen;
+      renderInspectorBody();
+    });
+    barWrap.appendChild(toggle);
+    if (browserConsoleOpen) {
+      const list = el('div', 'insp-console-list');
+      for (const item of browserConsoleLogs.slice(-12)) {
+        list.appendChild(el('div', `insp-console-row ${item.level}`, `[${item.level}] ${item.text}`));
+      }
+      barWrap.appendChild(list);
+    }
+    body.appendChild(barWrap);
+  }
   syncBrowserNavButtons();
 }
 
@@ -982,7 +1147,299 @@ export function openUrlInInspector(url: string): void {
   pendingBrowserUrl = normalized;
   if (inspectorWidth < 480) applyInspectorWidth(480, false);
   state.inspectorTab = 'browser';
+  showBrowserAgentAction(`Opening · ${hostOfUrl(normalized)}`, 50, 20, 2400);
   renderInspectorBody();
+}
+
+function describeField(selector?: string, text?: string): string {
+  if (text?.trim()) return `ปุ่ม/ข้อความ "${text.trim().slice(0, 40)}"`;
+  const s = (selector || '').toLowerCase();
+  if (/search|name=["']?q\b|\[type=["']?search/.test(s)) return 'ช่องค้นหา';
+  if (/email/.test(s)) return 'ช่องอีเมล';
+  if (/textarea/.test(s)) return 'ช่องพิมพ์ข้อความ';
+  if (/input/.test(s)) return 'ช่องกรอกข้อความ';
+  if (/button|submit|role=["']?button/.test(s)) return 'ปุ่มบนหน้าเว็บ';
+  if (/^a\b|link/.test(s)) return 'ลิงก์บนหน้าเว็บ';
+  return 'ตำแหน่งบนหน้าเว็บ';
+}
+
+export interface BrowserRunResult {
+  /* One line per action: what happened (done, not found, denied by the user). */
+  lines: string[];
+  /* Page text and screenshot files from "observe", ready to attach to the next message. */
+  files: AttachedFile[];
+  /* True when the agent asked to see the page, so Mochi sends the result back. */
+  observed: boolean;
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* Never waits forever on the page: resolves null when the call fails or takes too long. */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(t);
+        resolve(null);
+      }
+    );
+  });
+}
+
+function runInPage<T>(js: string): Promise<T | null> {
+  const p = safeWebviewCall((w) => w.executeJavaScript?.(js, true), undefined);
+  return p ? withTimeout(p as Promise<T>, 5000) : Promise.resolve(null);
+}
+
+function askBrowserPermission(title: string, question: string, allowLabel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    appendChatPermissionCard({
+      container: els.chatMessages,
+      title,
+      question,
+      options: [
+        { value: 'allow', label: allowLabel, recommended: true },
+        { value: 'deny', label: 'ยกเลิก' }
+      ],
+      submitLabel: 'ยืนยัน',
+      onDecide: (choice) => resolve(choice === 'allow')
+    });
+  });
+}
+
+async function waitForPageLoad(): Promise<void> {
+  for (let i = 0; i < 33 && safeWebviewCall((w) => Boolean(w.isLoading?.()), false); i++) await sleep(150);
+  await sleep(400);
+}
+
+/* The page's text and clickable elements as a .txt file plus a screenshot, both saved as attachments. */
+async function observePage(): Promise<{ line: string; files: AttachedFile[] }> {
+  await waitForPageLoad();
+  showBrowserAgentAction('Reading the page', 50, 40, 2200);
+  const page = normalizeObservedPage(await runInPage<unknown>(OBSERVE_SCRIPT));
+  if (!page) return { line: 'observe: the page could not be read', files: [] };
+  const files: AttachedFile[] = [];
+  const text = await api.saveTextFile(formatObservation(page));
+  if (text?.files?.length) files.push(...text.files);
+
+  let shot = 'screenshot unavailable';
+  try {
+    const img = await safeWebviewCall((w) => w.capturePage?.(), undefined);
+    let bytes: Uint8Array | null = null;
+    const png = img?.toPNG?.();
+    if (png) bytes = new Uint8Array(png);
+    else if (img?.toDataURL) bytes = Uint8Array.from(atob(img.toDataURL().split(',')[1] || ''), (c) => c.charCodeAt(0));
+    if (bytes?.length) {
+      const saved = await api.saveImage(bytes);
+      if (saved?.files?.length) {
+        files.push(...saved.files);
+        shot = 'screenshot attached';
+      }
+    }
+  } catch {
+    /* the text observation is still useful */
+  }
+  return { line: `observe: ${page.items.length} elements, ${shot}`, files };
+}
+
+/* Runs the agent's validated actions one after another and reports what happened to each, so the chat can send the
+   result back. click, type and press still ask the user first. */
+export async function runBrowserActions(actions: BrowserAction[] | null | undefined): Promise<BrowserRunResult> {
+  const result: BrowserRunResult = { lines: [], files: [], observed: false };
+  if (!actions?.length) return result;
+  if (inspectorWidth < 480) applyInspectorWidth(480, false);
+  state.inspectorTab = 'browser';
+  renderInspectorBody();
+  if (!browserUrl) {
+    showBrowserAgentAction('Open a URL to begin', 50, 32, 2600);
+    showNotice('เปิดหน้าต่าง Built-in Browser ให้แล้ว — กรุณาระบุหรือเปิด URL ก่อนสั่งงาน');
+    result.lines.push('no page is open in the Built-in Browser yet');
+    return result;
+  }
+
+  const cursorAt = (res: unknown, label: string): void => {
+    if (res && typeof res === 'object' && 'xPct' in res && 'yPct' in res) {
+      const pt = res as { xPct: number; yPct: number };
+      showBrowserAgentAction(label, pt.xPct, pt.yPct, 2400);
+    }
+  };
+  const hit = (res: unknown): boolean => Boolean(res && typeof res === 'object' && 'xPct' in res && 'yPct' in res);
+
+  for (const act of actions) {
+    if (act.type === 'scroll') {
+      const yPct = act.dir === 'top' ? 18 : act.dir === 'up' ? 30 : act.dir === 'bottom' ? 82 : 70;
+      const label =
+        act.dir === 'top'
+          ? 'Scrolling to top'
+          : act.dir === 'bottom'
+            ? 'Scrolling to bottom'
+            : act.dir === 'up'
+              ? `Scrolling up ${act.amount}px`
+              : `Scrolling down ${act.amount}px`;
+      showBrowserAgentAction(label, 50, yPct, 2000);
+      const amount = Math.min(3000, Math.max(50, Math.round(act.amount)));
+      const js =
+        act.dir === 'top'
+          ? 'window.scrollTo({ top: 0, behavior: "smooth" })'
+          : act.dir === 'bottom'
+            ? 'window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })'
+            : act.dir === 'up'
+              ? `window.scrollBy({ top: -${amount}, behavior: "smooth" })`
+              : `window.scrollBy({ top: ${amount}, behavior: "smooth" })`;
+      await runInPage(js);
+      result.lines.push(`scroll ${act.dir}: done`);
+    } else if (act.type === 'navigate') {
+      showBrowserAgentAction(act.action === 'reload' ? 'Reloading page' : `Going ${act.action}`, 50, 16, 1800);
+      safeWebviewCall(
+        (w) => (act.action === 'back' ? w.goBack?.() : act.action === 'forward' ? w.goForward?.() : w.reload?.()),
+        undefined
+      );
+      result.lines.push(`navigate ${act.action}: done`);
+    } else if (act.type === 'find') {
+      showBrowserAgentAction(`Finding: ${act.query.slice(0, 32)}`, 50, 40, 2600);
+      safeWebviewCall((w) => {
+        w.findInPage?.(act.query);
+      }, undefined);
+      result.lines.push(`find "${act.query.slice(0, 40)}": searched (highlighted on the page)`);
+    } else if (act.type === 'click') {
+      const desc = describeField(act.selector, act.text);
+      const ok = await askBrowserPermission(
+        'ขออนุญาตคลิกบนหน้าเว็บ',
+        `ต้องการให้คลิก${desc} บนหน้า ${hostOfUrl(browserUrl)} ไหมครับ?`,
+        'อนุญาตให้คลิก'
+      );
+      if (!ok) {
+        result.lines.push(`click ${desc}: denied by the user`);
+        continue;
+      }
+      const js = `(() => {
+        const sel = ${JSON.stringify(act.selector || '')};
+        const txt = ${JSON.stringify((act.text || '').toLowerCase())};
+        let target = null;
+        try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+        if (!target && txt) {
+          const cands = [...document.querySelectorAll('a,button,[role="button"],input[type="submit"],input[type="button"]')];
+          target = cands.find((e) => (e.textContent || e.value || '').toLowerCase().includes(txt)) || null;
+        }
+        if (!target) return null;
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const r = target.getBoundingClientRect();
+        target.click();
+        return { xPct: (r.left + r.width / 2) / Math.max(1, window.innerWidth) * 100, yPct: (r.top + r.height / 2) / Math.max(1, window.innerHeight) * 100 };
+      })()`;
+      const res = await runInPage<unknown>(js);
+      cursorAt(res, `Clicked ${desc.slice(0, 28)}`);
+      if (!hit(res)) showNotice(`ไม่พบ${desc} บนหน้าเว็บ`);
+      result.lines.push(`click ${desc}: ${hit(res) ? 'clicked' : 'not found on the page'}`);
+    } else if (act.type === 'type') {
+      const fieldDesc = describeField(act.selector);
+      const ok = await askBrowserPermission(
+        'ขออนุญาตกรอกข้อความบนหน้าเว็บ',
+        `ต้องการให้พิมพ์ข้อความ "${act.text.slice(0, 60)}" ลงใน${fieldDesc} ของหน้า ${hostOfUrl(browserUrl)} ไหมครับ?`,
+        'อนุญาตให้พิมพ์ (ไม่กดส่ง)'
+      );
+      if (!ok) {
+        result.lines.push(`type into ${fieldDesc}: denied by the user`);
+        continue;
+      }
+      const js = `(() => {
+        let el = null;
+        try { el = document.querySelector(${JSON.stringify(act.selector)}); } catch (e) { el = null; }
+        if (!el || !('value' in el) || (el.type && /password/i.test(el.type))) return null;
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const r = el.getBoundingClientRect();
+        el.focus();
+        el.value = ${JSON.stringify(act.text)};
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { xPct: (r.left + r.width / 2) / Math.max(1, window.innerWidth) * 100, yPct: (r.top + r.height / 2) / Math.max(1, window.innerHeight) * 100 };
+      })()`;
+      const res = await runInPage<unknown>(js);
+      cursorAt(res, 'Typed text');
+      if (!hit(res)) showNotice(`ไม่พบ${fieldDesc} หรือเป็นช่องข้อมูลส่วนตัวที่ไม่อนุญาตให้กรอก`);
+      result.lines.push(`type into ${fieldDesc}: ${hit(res) ? 'typed (not submitted)' : 'field not found or private'}`);
+    } else if (act.type === 'press') {
+      const ok = await askBrowserPermission(
+        'ขออนุญาตกดปุ่มบนหน้าเว็บ',
+        `ต้องการให้กดปุ่ม ${act.key} บนหน้า ${hostOfUrl(browserUrl)} ไหมครับ? (Enter อาจส่งฟอร์ม)`,
+        `อนุญาตให้กด ${act.key}`
+      );
+      if (!ok) {
+        result.lines.push(`press ${act.key}: denied by the user`);
+        continue;
+      }
+      showBrowserAgentAction(`Pressing ${act.key}`, 50, 40, 1800);
+      safeWebviewCall((w) => {
+        w.focus();
+        const keyCode = act.key;
+        w.sendInputEvent?.({ type: 'keyDown', keyCode });
+        if (act.key === 'Enter') w.sendInputEvent?.({ type: 'char', keyCode: '\r' });
+        w.sendInputEvent?.({ type: 'keyUp', keyCode });
+      }, undefined);
+      result.lines.push(`press ${act.key}: sent`);
+    } else if (act.type === 'wait') {
+      showBrowserAgentAction(`Waiting ${act.ms}ms`, 50, 40, Math.min(act.ms, 2000));
+      await sleep(act.ms);
+      result.lines.push(`wait ${act.ms}ms: done`);
+    } else if (act.type === 'observe') {
+      const obs = await observePage();
+      result.files.push(...obs.files);
+      result.lines.push(obs.line);
+      result.observed = true;
+    }
+    await sleep(350);
+  }
+  return result;
+}
+
+export function requestBrowserPermission(url: string): void {
+  const normalized = normalizeBrowserUrl(url);
+  if (!normalized) {
+    showNotice('Only http:// and https:// URLs can open in Built-in Browser.');
+    return;
+  }
+  syncAllowedBrowserSession();
+  const host = hostOfUrl(normalized);
+  if (allowedBrowserHosts.has(host)) {
+    openUrlInInspector(normalized);
+    return;
+  }
+  pendingPermissionUrl = normalized;
+  pendingPermissionHost = host;
+  if (inspectorWidth < 480) applyInspectorWidth(480, false);
+  state.inspectorTab = 'browser';
+  showBrowserAgentAction(`Waiting permission · ${host}`, 50, 32);
+  renderInspectorBody();
+  appendChatPermissionCard({
+    container: els.chatMessages,
+    title: 'ขออนุญาตเปิดเว็บไซต์ใน Built-in Browser',
+    question: `Agent ต้องการเปิดเว็บไซต์ ${host}`,
+    detail: normalized,
+    options: [
+      { value: 'once', label: 'เปิดในเบราว์เซอร์ (ครั้งนี้)', recommended: true },
+      { value: 'host', label: `อนุญาต ${host} ในแชทนี้` },
+      { value: 'deny', label: 'ยกเลิก' }
+    ],
+    submitLabel: 'ยืนยัน',
+    onDecide: (choice) => {
+      const target = pendingPermissionUrl || normalized;
+      pendingPermissionUrl = '';
+      pendingPermissionHost = '';
+      if (choice === 'deny') {
+        browserCursorActive = false;
+        renderInspectorBody();
+        return;
+      }
+      if (choice === 'host') allowedBrowserHosts.add(host);
+      openUrlInInspector(target);
+      showBrowserAgentAction(`${choice === 'host' ? 'Allowed' : 'Opening'} · ${host}`, 50, 20, 2500);
+    }
+  });
 }
 
 export function renderInspectorBody(): void {

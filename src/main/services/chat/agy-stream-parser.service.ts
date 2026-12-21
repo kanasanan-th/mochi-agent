@@ -67,6 +67,7 @@ function readDeniedActions(result: Record<string, unknown>): string[] {
 const COMMAND_TOOLS = new Set(['run_command', 'command_status', 'send_command_input', 'run_workflow']);
 const FILE_TOOLS = new Set([
   'view_file',
+  'read_file',
   'list_dir',
   'find_by_name',
   'grep_search',
@@ -109,14 +110,52 @@ const PARAM_KEYS = [
   'Message'
 ];
 
+/* Extracts a skill name when a file-read tool opens a SKILL.md inside a skills/<name>/ directory. */
+function skillNameFromPath(filePath: string): string | null {
+  if (!filePath) return null;
+  const m = /(?:^|[\\/])skills[\\/]([^\\/]+)[\\/]SKILL\.md$/i.exec(filePath.trim());
+  return m ? clipText(redactSecrets(m[1]), 60) : null;
+}
+
 export function classifyAgyTool(toolName: string, parameters: unknown): ToolLabel {
   const params = isRecord(parameters) ? parameters : {};
+
+  /* agy calls MCP servers via call_mcp_tool({ ServerName, ToolName, Arguments }). */
+  if (toolName === 'call_mcp_tool') {
+    const server = str(params.ServerName) || str(params.server_name) || str(params.server);
+    const tool = str(params.ToolName) || str(params.tool_name) || str(params.tool);
+    const mcpName = [server, tool].filter(Boolean).join('.') || 'call_mcp_tool';
+    const rawArgs = params.Arguments ?? params.arguments;
+    const argsStr =
+      typeof rawArgs === 'string'
+        ? rawArgs
+        : isRecord(rawArgs) && Object.keys(rawArgs).length
+          ? JSON.stringify(rawArgs)
+          : '';
+    return {
+      kind: 'mcp',
+      name: clipText(redactSecrets(mcpName), 80),
+      detail: clipText(redactSecrets(argsStr), ACTIVITY_LIMITS.detail)
+    };
+  }
+
   let detail = '';
   for (const k of PARAM_KEYS) {
     const v = str(params[k]);
     if (v) {
       detail = v;
       break;
+    }
+  }
+  if (FILE_TOOLS.has(toolName)) {
+    const filePath = str(params.Path) || str(params.AbsolutePath) || str(params.TargetFile) || str(params.path);
+    const skillName = toolName === 'read_file' || toolName === 'view_file' ? skillNameFromPath(filePath) : null;
+    if (skillName) {
+      return {
+        kind: 'skill',
+        name: skillName,
+        detail: clipText(redactSecrets(filePath), ACTIVITY_LIMITS.detail)
+      };
     }
   }
   if (!detail && Object.keys(params).length) detail = JSON.stringify(params);
@@ -129,9 +168,7 @@ export function classifyAgyTool(toolName: string, parameters: unknown): ToolLabe
         ? 'search'
         : AGENT_TOOLS.has(toolName)
           ? 'agent'
-          : toolName === 'call_mcp_tool'
-            ? 'mcp'
-            : 'tool';
+          : 'tool';
   return { kind, name: toolName || 'tool', detail: clean };
 }
 
@@ -140,6 +177,37 @@ export interface AgyOutcome extends StreamOutcome {
   expanded: { name: string; type: string }[];
   /* Tool/permission actions agy auto-denied in headless mode (e.g. "Bash (command)"). */
   deniedActions: string[];
+  /* Intercepted native ask_question tool call converted to a fenced mochi-ask block. */
+  askQuestionBlock: string | null;
+}
+
+/* Converts agy's native ask_question({ questions: [...] }) payload into a safe mochi-ask JSON block. */
+function convertAskQuestion(params: unknown): string | null {
+  if (!isRecord(params) || !Array.isArray(params.questions)) return null;
+  const out: Array<{
+    id: string;
+    text: string;
+    type: 'choice' | 'multi' | 'text';
+    options?: Array<{ value: string; label: string }>;
+  }> = [];
+  for (const [i, raw] of params.questions.slice(0, 4).entries()) {
+    if (!isRecord(raw)) continue;
+    const text = clipText(redactSecrets(str(raw.question) || str(raw.text)), 240);
+    if (!text) continue;
+    const rawOpts = Array.isArray(raw.options) ? raw.options : [];
+    const options = rawOpts
+      .slice(0, 6)
+      .map((o, j) => {
+        const label = clipText(redactSecrets(typeof o === 'string' ? o : str(isRecord(o) ? o.label : '')), 120);
+        return label ? { value: `o${j + 1}`, label } : null;
+      })
+      .filter((x): x is { value: string; label: string } => x !== null);
+    const type: 'choice' | 'multi' | 'text' =
+      options.length >= 2 ? (raw.is_multi_select === true || raw.multi === true ? 'multi' : 'choice') : 'text';
+    out.push({ id: `q${i + 1}`, text, type, ...(type !== 'text' ? { options } : {}) });
+  }
+  if (!out.length) return null;
+  return `\`\`\`mochi-ask\n${JSON.stringify({ title: 'คำถามจาก Agent', questions: out })}\n\`\`\``;
 }
 
 export class AgyStreamParser {
@@ -155,6 +223,7 @@ export class AgyStreamParser {
   private usage: ActivityUsage | null = null;
   private expanded: { name: string; type: string }[] = [];
   private deniedActions: string[] = [];
+  private askQuestionBlock: string | null = null;
   private readonly now: () => number;
 
   constructor(private readonly options: StreamParserOptions = {}) {
@@ -186,7 +255,8 @@ export class AgyStreamParser {
       sawEvents: this.sawEvents,
       usage: this.usage,
       expanded: this.expanded,
-      deniedActions: this.deniedActions
+      deniedActions: this.deniedActions,
+      askQuestionBlock: this.askQuestionBlock
     };
   }
 
@@ -224,6 +294,24 @@ export class AgyStreamParser {
       .map((c) => ({ name: str(c.name).slice(0, 80), type: str(c.type).slice(0, 20) }))
       .filter((c) => c.name && c.type !== 'system')
       .slice(0, 10);
+    /* Surface expanded slash commands/skills live and record them in Activity. */
+    for (const [idx, c] of this.expanded.entries()) {
+      if (this.items.length >= ACTIVITY_LIMITS.items) {
+        this.truncated++;
+        continue;
+      }
+      const item: ActivityItem = {
+        id: `exp-${idx}`,
+        kind: 'skill',
+        name: clipText(redactSecrets(c.name), 80),
+        detail: c.type ? clipText(redactSecrets(c.type), 40) : '',
+        status: 'ok',
+        startedAt: this.now(),
+        ms: 0
+      };
+      this.items.push(item);
+      this.options.onItem?.(item, 'start');
+    }
   }
 
   private onStep(step: Record<string, unknown>): void {
@@ -237,6 +325,9 @@ export class AgyStreamParser {
     if (type !== 'tool') return;
     const info = isRecord(step.tool_info) ? step.tool_info : {};
     const name = str(step.tool_name) || str(info.name);
+    if (name === 'ask_question' && !this.askQuestionBlock) {
+      this.askQuestionBlock = convertAskQuestion(info.parameters);
+    }
     let item = this.bySteps.get(index);
     if (!item) {
       if (this.items.length >= ACTIVITY_LIMITS.items) {

@@ -173,6 +173,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         assistantMsg,
         memoryAdded,
         openAction: aiRes.open ?? null,
+        browserActions: aiRes.browserActions ?? [],
         sessions: db.listSessions(40),
         progression: progRes.ui,
         rpgEvent: {

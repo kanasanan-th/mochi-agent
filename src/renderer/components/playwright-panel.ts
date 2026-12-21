@@ -2,6 +2,7 @@ import type {
   PwBrowserChannel,
   PwLoginState,
   PwProfile,
+  PwProgressEntry,
   PwProjectSyncResult,
   PwRunMode,
   PwRunResult,
@@ -13,7 +14,13 @@ import type {
 } from '../../shared/types/playwright';
 import { api } from '../libs/api';
 import { iconSvg } from '../libs/icons';
-import { buildAgentFailurePrompt, formatPwDuration, formatTimecode, summarizeRunCounts } from '../logic/playwright';
+import {
+  buildAgentFailurePrompt,
+  buildTimeline,
+  formatPwDuration,
+  formatTimecode,
+  summarizeRunCounts
+} from '../logic/playwright';
 import { els } from '../store/elements';
 import { state } from '../store/state';
 import { showNotice } from './notice';
@@ -45,6 +52,9 @@ let loginState: PwLoginState = {
 };
 let isRunning = false;
 let liveLogText = '';
+/* What the current (or last) run did and when, fed by the runner's progress events. */
+let progress: PwProgressEntry[] = [];
+let progressRunId = '';
 let lastResult: PwRunResult | null = null;
 let showProfileForm = false;
 let selectedVideoId = '';
@@ -98,6 +108,16 @@ function ensureEventListener(): void {
     } else if (ev.type === 'log') {
       const line = ev.text.trim().split(/\r?\n/).pop() || '';
       if (line) liveLogText = line.slice(0, 140);
+      callbacks.onRefresh();
+    } else if (ev.type === 'progress') {
+      if (ev.entry.runId !== progressRunId) {
+        progressRunId = ev.entry.runId;
+        progress = [];
+      }
+      progress.push(ev.entry);
+      if (progress.length > 200) progress.shift();
+      /* A run the agent started shows up here too. */
+      if (ev.entry.phase !== 'done') isRunning = true;
       callbacks.onRefresh();
     } else if (ev.type === 'result') {
       isRunning = false;
@@ -193,6 +213,8 @@ async function triggerRun(opts: { testFile?: string | null; useProjectScript?: b
   if (isRunning) return;
 
   isRunning = true;
+  progress = [];
+  progressRunId = '';
   liveLogText = 'Starting Playwright...';
   selectedVideoId = '';
   revokeVideoBlob();
@@ -235,6 +257,40 @@ async function triggerRun(opts: { testFile?: string | null; useProjectScript?: b
     selectedVideoId = res.videos[0].id;
   }
   callbacks.onRefresh();
+}
+
+const PHASE_LABEL: Record<PwProgressEntry['phase'], string> = {
+  prepare: 'เตรียม',
+  build: 'Build',
+  launch: 'เริ่ม',
+  test: 'เทส',
+  artifacts: 'ผลลัพธ์',
+  done: 'จบ'
+};
+
+/* "What finished and when": one row per step with its time since the run started. */
+function renderTimeline(parent: HTMLElement): void {
+  const rows = buildTimeline(progress);
+  if (!rows.length) return;
+  const list = el('ol', 'pw-timeline');
+  list.setAttribute('aria-label', 'ไทม์ไลน์การรัน');
+  for (const r of rows) {
+    const li = el('li', `pw-tl-row ${r.state}`);
+    li.append(
+      el('span', 'pw-tl-time pw-mono', `+${formatPwDuration(r.offsetMs)}`),
+      el('span', `pw-dot ${r.state === 'done' ? 'ok' : r.state === 'fail' ? 'fail' : 'idle'}`),
+      el('span', 'pw-tl-phase', PHASE_LABEL[r.phase]),
+      el('span', 'pw-tl-label', r.label)
+    );
+    if (r.state === 'running') li.append(el('span', 'pw-tl-state', 'กำลังทำ…'));
+    else if (r.durationMs !== null && r.durationMs > 0)
+      li.append(el('span', 'pw-mono pw-tl-dur', formatPwDuration(r.durationMs)));
+    list.append(li);
+  }
+  if (rows.some((r) => r.source === 'agent')) {
+    parent.append(el('div', 'pw-meta', 'เริ่มโดย Agent (Mochi Playwright MCP)'));
+  }
+  parent.append(list);
 }
 
 function renderProfileForm(parent: HTMLElement): void {
@@ -378,6 +434,7 @@ function renderRunnerTab(body: HTMLElement): void {
     stopBtn.addEventListener('click', () => void api.pwStop());
     top.append(title, stopBtn);
     runCard.append(top, el('div', 'pw-mono pw-meta', liveLogText || 'Running...'));
+    renderTimeline(runCard);
     body.append(runCard);
   }
 
@@ -555,6 +612,13 @@ function renderRunnerTab(body: HTMLElement): void {
 
     if (lastResult.error) {
       body.append(el('div', 'pw-err-box', lastResult.error));
+    }
+
+    if (!isRunning && progress.length && progressRunId === lastResult.runId) {
+      const box = el('details', 'pw-timeline-box');
+      box.append(el('summary', '', `ไทม์ไลน์การรัน · ${progress.length} ขั้น`));
+      renderTimeline(box);
+      body.append(box);
     }
 
     const list = el('div', 'pw-case-list');

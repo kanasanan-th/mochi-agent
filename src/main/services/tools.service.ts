@@ -23,6 +23,13 @@ import type {
 } from '../types/tools.types';
 
 const MAX_BODY = 60 * 1024;
+
+/* Files that could not be read or parsed during one listTools() call, so a broken config shows up as a warning
+   instead of a server or skill that silently vanishes. Listing is synchronous, so a module-level sink is safe. */
+let warningSink: string[] | null = null;
+const warn = (text: string): void => {
+  if (warningSink && warningSink.length < 20 && !warningSink.includes(text)) warningSink.push(text);
+};
 const home = os.homedir();
 
 const readText = (p: string): string | null => {
@@ -113,11 +120,15 @@ function claudeMcpDefinitions(projectPath?: string | null): Record<string, McpDe
       }
     }
     add(j.mcpServers, 'user');
-  } catch {}
+  } catch {
+    warn('~/.claude.json is not valid JSON, so its MCP servers are not listed');
+  }
   if (projectPath) {
     try {
       add(asRecord(JSON.parse(readText(path.join(projectPath, '.mcp.json')) || '{}')).mcpServers, 'project file');
-    } catch {}
+    } catch {
+      warn('.mcp.json is not valid JSON, so its MCP servers are not listed');
+    }
   }
   return defs;
 }
@@ -168,10 +179,15 @@ function listMcp(provider: string, projectPath?: string | null): McpListing[] {
    added unless at least one server is on; then only those servers are loaded
    (--strict-mcp-config ignores every other source).
    Returns { args, cleanup }. */
-function claudeMcpArgs(projectPath: string | null | undefined, enabledNames?: Iterable<string> | null): ClaudeMcpArgs {
+function claudeMcpArgs(
+  projectPath: string | null | undefined,
+  enabledNames?: Iterable<string> | null,
+  /* Servers Mochi itself provides for this run (the Playwright test server), always loaded. */
+  builtin?: Record<string, McpServerDef>
+): ClaudeMcpArgs {
   const wanted = new Set(enabledNames || []);
-  if (!wanted.size) return { args: [], cleanup() {} };
-  const servers: Record<string, McpServerDef> = {};
+  if (!wanted.size && !builtin) return { args: [], cleanup() {} };
+  const servers: Record<string, McpServerDef> = { ...builtin };
   for (const [name, d] of Object.entries(claudeMcpDefinitions(projectPath))) {
     if (wanted.has(name)) servers[name] = d.def;
   }
@@ -260,7 +276,9 @@ function listSkills(projectPath?: string | null, provider?: string): ToolEntry[]
     let entries: fs.Dirent[] = [];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {}
+    } catch {
+      warn(`skills folder "${path.basename(dir)}" could not be read`);
+    }
     for (const e of entries) {
       if (!e.isDirectory() && !e.isSymbolicLink()) continue;
       const file = path.join(dir, e.name, 'SKILL.md');
@@ -268,7 +286,11 @@ function listSkills(projectPath?: string | null, provider?: string): ToolEntry[]
       if (text === null) continue;
       const { meta } = parseFrontmatter(text);
       const name = (meta.name || e.name).trim();
-      if (!/^[\w.:-]+$/.test(name) || seen.has(name)) continue;
+      if (!/^[\w.:-]+$/.test(name)) {
+        warn(`skill folder "${e.name}" has an invalid name in its SKILL.md, so it is not listed`);
+        continue;
+      }
+      if (seen.has(name)) continue;
       seen.set(name, {
         name,
         description: clip(meta.description),
@@ -317,11 +339,20 @@ function listCommands(projectPath?: string | null): ToolEntry[] {
 
 function listTools(provider: string, projectPath?: string | null): ToolsListing {
   const strip = ({ file, ...rest }: ToolEntry): Omit<ToolEntry, 'file'> => rest; // never send file paths to the page
-  return {
-    mcp: listMcp(provider, projectPath),
-    skills: listSkills(projectPath, provider).map(strip),
-    commands: listCommands(projectPath).map(strip)
-  };
+  const warnings: string[] = [];
+  warningSink = warnings;
+  try {
+    return {
+      mcp: listMcp(provider, projectPath),
+      /* Only Claude Code and Codex keep MCP servers where Mochi can read them. */
+      mcpSupported: provider === 'claude' || provider === 'codex',
+      skills: listSkills(projectPath, provider).map(strip),
+      commands: listCommands(projectPath).map(strip),
+      warnings
+    };
+  } finally {
+    warningSink = null;
+  }
 }
 
 /* "/review src/a.ts" -> the command's text with arguments filled in, or the
@@ -350,8 +381,11 @@ function expandSlash(text: string, projectPath?: string | null, provider?: strin
   if (skill) {
     const { body } = parseFrontmatter(readText(skill.file) || '');
     const instructions = body.slice(0, MAX_BODY).trim();
+    /* Relative paths in the skill (scripts/, references/) are relative to its own folder, which is not the project. */
+    const skillDir = path.dirname(skill.file);
     const out =
-      `Follow the skill "${name}" below for this task. Its text is guidance from the user's own skill library.\n\n` +
+      `Follow the skill "${name}" below for this task. Its text is guidance from the user's own skill library.\n` +
+      `Skill folder: ${skillDir}\nResolve any relative path in the skill (scripts/, references/, assets/) against this folder; do not search the disk for them.\n\n` +
       `--- skill: ${name} ---\n${instructions}\n--- end of skill ---\n\n` +
       `Task: ${args || '(no extra details given; use the skill on the project as described)'}`;
     return { text: out, used: { kind: 'skill', name } };

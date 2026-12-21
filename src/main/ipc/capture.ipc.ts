@@ -85,6 +85,15 @@ export function registerCaptureIpc(): void {
     }
   });
 
+  ipcMain.handle('capture:save-text', (_event, text: unknown) => {
+    try {
+      if (typeof text !== 'string') return { error: 'Invalid text' };
+      return { files: describeFiles([capture.saveTextFile(shotsDir(), text, { prefix: 'page' }).path]) };
+    } catch (err) {
+      return { error: errorMessage(err) };
+    }
+  });
+
   // An image pasted into the chat box arrives as bytes.
   ipcMain.handle('capture:save-image', (_event, bytes: unknown) => {
     try {

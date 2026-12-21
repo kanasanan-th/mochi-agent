@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as tools from '../tools.service';
+import { PW_MCP_SERVER_NAME, getPwMcpBridge } from '../playwright/mcp-bridge.service';
 import {
   SHELL_UNSAFE,
   clip,
@@ -163,16 +164,33 @@ export async function runClaude(ctx: RunContext): Promise<string> {
   if (model && model !== 'default') args.push('--model', model);
   if (effort) args.push('--effort', effort);
   // MCP servers the user switched off: start Claude with only the others.
-  const mcp = tools.claudeMcpArgs(ctx.workspace.root, ctx.mcpOn);
+  /* Mochi's own Playwright server: the agent can run the test of the feature it built (see mcp-bridge.service). */
+  const pwReg = ctx.workspace.root
+    ? (getPwMcpBridge()?.register(ctx.workspace.root, ctx.mode === 'ask' ? 'ask' : 'edit') ?? null)
+    : null;
+  const mcp = tools.claudeMcpArgs(
+    ctx.workspace.root,
+    ctx.mcpOn,
+    pwReg
+      ? { [PW_MCP_SERVER_NAME]: { type: 'http', url: pwReg.url, headers: { Authorization: `Bearer ${pwReg.token}` } } }
+      : undefined
+  );
   args.push(...mcp.args);
+  if (pwReg) args.push('--allowedTools', `mcp__${PW_MCP_SERVER_NAME}`);
   for (const dir of new Set(imagePaths(ctx.attachments).map((p) => path.dirname(p)))) args.push('--add-dir', dir);
   if (ctx.mode === 'ask') args.push('--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit');
+
+  const formatToolLog = (item: { kind: string; name: string; detail: string }): string => {
+    const prefix = item.kind === 'skill' ? '[skill] ' : item.kind === 'mcp' ? '[mcp] ' : '';
+    const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
+    return clip(`${prefix}${what}`, 120);
+  };
 
   const parser = new ClaudeStreamParser({
     onItem: (item, phase) => {
       if (phase === 'start') {
-        const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
-        onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+        if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
+        onLog({ jobId, level: 'tool', text: formatToolLog(item), time: Date.now() });
       } else if (phase === 'end' && item.output) {
         onLog({
           jobId,
@@ -197,6 +215,7 @@ export async function runClaude(ctx: RunContext): Promise<string> {
     });
   } finally {
     mcp.cleanup();
+    pwReg?.dispose();
   }
 
   const outcome = parser.end();
@@ -243,8 +262,10 @@ export async function runCodex(ctx: RunContext): Promise<string> {
   const parser = new CodexEventParser({
     onItem: (item, phase) => {
       if (phase !== 'start') return;
+      if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
+      const prefix = item.kind === 'skill' ? '[skill] ' : item.kind === 'mcp' ? '[mcp] ' : '';
       const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
-      onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+      onLog({ jobId, level: 'tool', text: clip(`${prefix}${what}`, 120), time: Date.now() });
     }
   });
   let run = await runProcess({
@@ -371,8 +392,10 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     new AgyStreamParser({
       onItem: (item, phase) => {
         if (phase === 'start') {
+          if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
+          const prefix = item.kind === 'skill' ? '[skill] ' : item.kind === 'mcp' ? '[mcp] ' : '';
           const what = item.detail ? `${item.name}: ${item.detail}` : item.name;
-          onLog({ jobId, level: 'tool', text: clip(what, 110), time: Date.now() });
+          onLog({ jobId, level: 'tool', text: clip(`${prefix}${what}`, 120), time: Date.now() });
         } else if (phase === 'end' && item.output) {
           onLog({
             jobId,
@@ -422,8 +445,6 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     ms: outcome.ms,
     usage: outcome.usage
   });
-  for (const c of outcome.expanded)
-    onLog({ jobId, level: 'info', text: `agy expanded /${c.name} (${c.type})`, time: Date.now() });
   if (outcome.deniedActions.length > 0) {
     onLog({
       jobId,
@@ -439,6 +460,20 @@ export async function runAgy(ctx: RunContext): Promise<string> {
       level: 'warn',
       text: `agy did not expand /${ctx.expectSlash}: it was treated as plain text`,
       time: Date.now()
+    });
+  }
+  if (outcome.askQuestionBlock && !(outcome.text && /```mochi-ask/i.test(outcome.text))) {
+    onLog({
+      jobId,
+      level: 'warn',
+      text: 'intercepted native ask_question: converted to mochi-ask card',
+      time: Date.now()
+    });
+    const extra = outcome.text?.trim() ? `${outcome.text.trim()}\n\n` : '';
+    return JSON.stringify({
+      reply: `${extra}${outcome.askQuestionBlock}`,
+      emotion: 'confused',
+      effect: 'question'
     });
   }
   if (outcome.isError) throw new Error(clip(outcome.text || 'agy returned an error', 300));

@@ -16,6 +16,8 @@ interface ActiveLogin {
 
 export class PlaywrightLoginSessionService {
   private active: ActiveLogin | null = null;
+  /* True while the browser is starting, so a second click cannot open a second one. */
+  private starting = false;
   private readonly authStore: PlaywrightAuthStore;
   private readonly onStateChange?: (state: PwLoginState) => void;
 
@@ -46,7 +48,7 @@ export class PlaywrightLoginSessionService {
     projectPath: string,
     profileId: string
   ): Promise<{ ok: true; state: PwLoginState } | { ok: false; error: string }> {
-    if (this.active) {
+    if (this.active || this.starting) {
       return { ok: false, error: 'A login session is already in progress. Finish or cancel it first.' };
     }
 
@@ -61,6 +63,8 @@ export class PlaywrightLoginSessionService {
       return { ok: false, error: 'Invalid login URL' };
     }
 
+    this.starting = true;
+    let browser: Browser | null = null;
     try {
       /* Dynamic import keeps playwright external to the esbuild main bundle. */
       const pw = (await import('playwright')) as typeof import('playwright');
@@ -69,7 +73,8 @@ export class PlaywrightLoginSessionService {
         launchOpts.channel = profile.browserChannel;
       }
 
-      const browser = await pw.chromium.launch(launchOpts);
+      browser = await pw.chromium.launch(launchOpts);
+      const launched = browser;
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const page = await context.newPage();
 
@@ -84,8 +89,8 @@ export class PlaywrightLoginSessionService {
         context
       };
 
-      browser.on('disconnected', () => {
-        if (this.active?.browser === browser) {
+      launched.on('disconnected', () => {
+        if (this.active?.browser === launched) {
           this.active = null;
           this.emit();
         }
@@ -99,9 +104,13 @@ export class PlaywrightLoginSessionService {
       return { ok: true, state: this.getState() };
     } catch (err) {
       this.active = null;
+      /* The browser may already be open when a later step failed: do not leave it running. */
+      await browser?.close().catch(() => {});
       this.emit();
       const msg = err instanceof Error ? err.message : String(err);
       return { ok: false, error: `Failed to launch login browser: ${msg}` };
+    } finally {
+      this.starting = false;
     }
   }
 

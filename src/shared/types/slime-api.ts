@@ -198,6 +198,8 @@ export interface Job {
   endedAt: number | null;
   pid: number | null;
   lastLog: string;
+  skills?: string[];
+  mcps?: string[];
 }
 
 export interface AgentLogEntry {
@@ -413,6 +415,8 @@ export interface ToolsListing {
   mcp: McpEntry[];
   skills: ToolEntry[];
   commands: ToolEntry[];
+  mcpSupported?: boolean;
+  warnings?: string[];
   error?: string;
 }
 
@@ -534,12 +538,24 @@ export interface SendMessagePayload {
 }
 
 export type OpenAction = { type: 'browser'; url: string } | { type: 'file'; path: string };
+export type BrowserScrollDir = 'up' | 'down' | 'top' | 'bottom';
+export type BrowserNavDir = 'back' | 'forward' | 'reload';
+export type BrowserAction =
+  | { type: 'scroll'; dir: BrowserScrollDir; amount: number }
+  | { type: 'navigate'; action: BrowserNavDir }
+  | { type: 'find'; query: string }
+  | { type: 'click'; selector?: string; text?: string }
+  | { type: 'type'; selector: string; text: string }
+  | { type: 'press'; key: 'Enter' | 'Tab' | 'Escape' }
+  | { type: 'wait'; ms: number }
+  | { type: 'observe' };
 
 export interface SendMessageResult {
   userMsg?: ChatMessage | null;
   assistantMsg?: ChatMessage | null;
   memoryAdded?: string[];
   openAction?: OpenAction | null;
+  browserActions?: BrowserAction[];
   sessions?: Session[];
   progression?: ProgressionSnapshot;
   rpgEvent?: RpgEvent;
@@ -666,6 +682,8 @@ export interface SlimeAPI {
   captureScreen(): Promise<CaptureResult>;
   captureClipboard(): Promise<CaptureResult>;
   saveImage(bytes: Uint8Array): Promise<CaptureResult>;
+  /* Page text the Built-in Browser observed, saved as a throw-away .txt attachment for the agent. */
+  saveTextFile(text: string): Promise<CaptureResult>;
   onCaptureAttached(callback: (res: CaptureResult) => void): Unsubscribe;
   playbookDocsStatus(projectPath: string): Promise<PlaybookDocsStatus>;
   playbookScaffoldDocs(projectPath: string): Promise<PlaybookScaffoldResult>;
@@ -773,6 +791,7 @@ export interface SlimeAPI {
   pwClearSession(projectPath: string, profileId: string): Promise<{ ok: true } | { ok: false; error: string }>;
   pwRun(req: PwRunRequest): Promise<PwRunResult>;
   pwStop(): Promise<{ ok: boolean }>;
+  pwAnswerPermission(id: string, allow: boolean): Promise<{ ok: boolean }>;
   pwReadVideo(runId: string, videoId: string): Promise<PwVideoReadResult>;
   pwOpenVideoExternal(runId: string, videoId: string): Promise<{ ok: boolean; error?: string }>;
   onPwEvent(callback: (event: PwEvent) => void): Unsubscribe;

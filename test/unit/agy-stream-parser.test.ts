@@ -53,6 +53,7 @@ test('[happy] a stream gives the reply, the tool calls with their time, and the 
   assert.deepEqual(
     out.items.map((i) => [i.kind, i.name, i.detail, i.status, i.ms]),
     [
+      ['skill', 'swarm', 'skill', 'ok', 0],
       ['command', 'run_command', 'npm test', 'ok', 21500],
       ['file', 'view_file', 'C:\\p\\a.ts', 'ok', 200]
     ]
@@ -62,6 +63,27 @@ test('[happy] a stream gives the reply, the tool calls with their time, and the 
 test('[happy] tools are classified and the most telling parameter is shown', () => {
   assert.equal(classifyAgyTool('search_web', { query: 'electron 45' }).kind, 'search');
   assert.equal(classifyAgyTool('call_mcp_tool', { name: 'github.search' }).kind, 'mcp');
+  assert.deepEqual(
+    classifyAgyTool('call_mcp_tool', {
+      ServerName: 'supabase_mcp',
+      ToolName: 'execute_sql',
+      Arguments: { query: 'select 1' }
+    }),
+    { kind: 'mcp', name: 'supabase_mcp.execute_sql', detail: '{"query":"select 1"}' }
+  );
+  assert.equal(
+    classifyAgyTool('read_file', { Path: 'c:/Project/ai-pet/.agents/skills/mochi-capabilities/SKILL.md' }).kind,
+    'skill'
+  );
+  assert.equal(
+    classifyAgyTool('read_file', { Path: 'c:/Project/ai-pet/.agents/skills/mochi-capabilities/SKILL.md' }).name,
+    'mochi-capabilities'
+  );
+  assert.equal(
+    classifyAgyTool('view_file', { AbsolutePath: 'C:\\Users\\a\\.gemini\\config\\skills\\vercel-cli\\SKILL.md' }).name,
+    'vercel-cli'
+  );
+  assert.equal(classifyAgyTool('read_file', { Path: 'src/index.ts' }).kind, 'file');
   assert.equal(classifyAgyTool('invoke_subagent', { Prompt: 'review' }).kind, 'agent');
   assert.equal(classifyAgyTool('browser_click_element', { x: 1 }).kind, 'tool');
   assert.equal(classifyAgyTool('write_to_file', { TargetFile: 'a.txt', Content: 'x' }).detail, 'a.txt');
@@ -119,6 +141,7 @@ test('[happy] the listener hears when a call starts and ends', () => {
   const seen: string[] = [];
   parseAgyStream(SAMPLE, { onItem: (i, phase) => seen.push(`${phase}:${i.name}:${i.status}`) });
   assert.deepEqual(seen, [
+    'start:swarm:ok',
     'start:run_command:pending',
     'end:run_command:ok',
     'start:view_file:pending',
@@ -208,6 +231,27 @@ test('[notfound] missing usage and denied_actions return null and empty list', (
   assert.equal(out.usage, null);
   assert.equal(out.ms, null);
   assert.deepEqual(out.deniedActions, []);
+  assert.equal(out.askQuestionBlock, null);
+});
+
+test('[happy] [edge] native ask_question tool call is converted to a mochi-ask block', () => {
+  const stream = [
+    ev(
+      tool(1, 'ACTIVE', 'ask_question', {
+        questions: [
+          { question: 'เลือกสีธีม?', options: ['สว่าง', 'มืด'], is_multi_select: false },
+          { question: 'หมายเหตุเพิ่มเติม' }
+        ]
+      })
+    ),
+    ev(result(''))
+  ].join('\n');
+  const out = parseAgyStream(stream);
+  assert.ok(out.askQuestionBlock);
+  assert.match(out.askQuestionBlock, /^```mochi-ask\n/);
+  assert.match(out.askQuestionBlock, /เลือกสีธีม/);
+  assert.match(out.askQuestionBlock, /"type":"choice"/);
+  assert.match(out.askQuestionBlock, /"type":"text"/);
 });
 
 test('[perf] 5,000 events parse in well under a second', () => {

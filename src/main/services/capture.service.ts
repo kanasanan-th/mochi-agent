@@ -40,6 +40,29 @@ function saveImage(
   return { path: file, name, size: buf.length };
 }
 
+const MAX_TEXT_BYTES = 200 * 1024;
+
+/* Page text from the Built-in Browser, saved as a .txt attachment (the prompt embeds it as data). The name is
+   always generated here, never taken from the page. */
+function saveTextFile(
+  dir: string,
+  text: unknown,
+  { prefix = 'page', now = Date.now() }: SaveImageOptions = {}
+): SavedImage {
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Empty text');
+  const buf = Buffer.from(text.slice(0, MAX_TEXT_BYTES), 'utf8').subarray(0, MAX_TEXT_BYTES);
+  fs.mkdirSync(dir, { recursive: true });
+  const safe =
+    String(prefix)
+      .replace(/[^a-z0-9_-]/gi, '')
+      .slice(0, 20) || 'page';
+  let name = `${safe}-${now}.txt`;
+  for (let i = 1; fs.existsSync(path.join(dir, name)); i++) name = `${safe}-${now}-${i}.txt`;
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, buf);
+  return { path: file, name, size: buf.length };
+}
+
 // Screenshots are throw-away context: delete old ones.
 function pruneOldImages(dir: string, maxAgeMs = 24 * 3600 * 1000, now = Date.now()): number {
   let removed = 0;
@@ -64,4 +87,4 @@ function pruneOldImages(dir: string, maxAgeMs = 24 * 3600 * 1000, now = Date.now
   return removed;
 }
 
-export { MAX_IMAGE_BYTES, sniffImageType, saveImage, pruneOldImages };
+export { MAX_IMAGE_BYTES, MAX_TEXT_BYTES, sniffImageType, saveImage, saveTextFile, pruneOldImages };

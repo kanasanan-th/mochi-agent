@@ -1,6 +1,6 @@
 import type { AgentLogEntry, ChatMessage } from '../../shared/types/slime-api';
 
-export type LiveStepKind = 'tool' | 'cmd' | 'file' | 'info' | 'warn' | 'err';
+export type LiveStepKind = 'skill' | 'mcp' | 'tool' | 'cmd' | 'file' | 'info' | 'warn' | 'err';
 export type LiveStepStatus = 'run' | 'ok' | 'warn' | 'fail';
 
 export interface LiveStep {
@@ -43,9 +43,14 @@ export function logEntryToLiveStep(entry: AgentLogEntry): LiveStep | null {
     return { kind: 'warn', badge: 'warn', text, status: 'warn', time };
   }
   if (entry.level === 'tool') {
-    const isFile = /^(view_file|read|edit|write|replace|multi_replace|apply_patch|list_dir|find_by_name|grep)/i.test(
-      text
-    );
+    if (/^\[skill\]\s+/i.test(text)) {
+      return { kind: 'skill', badge: 'skill', text: text.replace(/^\[skill\]\s+/i, ''), status: 'run', time };
+    }
+    if (/^\[mcp\]\s+/i.test(text)) {
+      return { kind: 'mcp', badge: 'mcp', text: text.replace(/^\[mcp\]\s+/i, ''), status: 'run', time };
+    }
+    const isFile =
+      /^(view_file|read_file|read|edit|write|replace|multi_replace|apply_patch|list_dir|find_by_name|grep)/i.test(text);
     const isCmd = /^(run_command|bash|shell|powershell|cmd)/i.test(text);
     const kind: LiveStepKind = isFile ? 'file' : isCmd ? 'cmd' : 'tool';
     return { kind, badge: kind, text, status: 'run', time };

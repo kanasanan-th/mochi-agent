@@ -2,7 +2,9 @@ import * as snapshots from '../snapshots.service';
 import { clip, errorMessage } from '../../libs/process';
 import { ACTIVITY_LIMITS, type Activity, type ActivityLogLine } from '../../../shared/types/activity';
 import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload, ToolActivity } from '../../types/chat.types';
-import { buildConversationPrompt } from './prompt.service';
+import { expandSlash, listTools } from '../tools.service';
+import { getPwMcpBridge } from '../playwright/mcp-bridge.service';
+import { PW_TESTING_POLICY, buildConversationPrompt, formatAvailableTools } from './prompt.service';
 import { parseSlimeJson } from './reply-parser.service';
 import { redactSecrets } from './stream-parser.service';
 import { getJobsSnapshot, jobsList, nextJobId } from './jobs.service';
@@ -49,7 +51,9 @@ export async function askAI({
     startedAt: Date.now(),
     endedAt: null,
     pid: null,
-    lastLog: 'Starting'
+    lastLog: 'Starting',
+    skills: [],
+    mcps: []
   };
   jobsList.unshift(job);
   if (jobsList.length > 25) jobsList.length = 25;
@@ -128,6 +132,15 @@ export async function askAI({
     }
   };
 
+  /* Listing reads a few folders; a failure must not stop the chat. */
+  let availableTools = '';
+  try {
+    availableTools = formatAvailableTools(listTools(provider, workspace.root), mcpOn);
+  } catch {}
+  if (provider === 'claude' && workspace.root && getPwMcpBridge()) {
+    availableTools = [availableTools, PW_TESTING_POLICY].filter(Boolean).join('\n\n');
+  }
+
   const prompt = buildConversationPrompt(
     text,
     history,
@@ -139,7 +152,8 @@ export async function askAI({
     slashFirst,
     personality,
     aceMode,
-    customInstructions
+    customInstructions,
+    availableTools
   );
   /* The name after the leading slash, so the adapter can check that the CLI really expanded it. */
   const expectSlash = slashFirst ? (/^\/([\w.:-]+)/.exec(text)?.[1] ?? null) : null;
@@ -162,38 +176,81 @@ export async function askAI({
     expectSlash,
     recordActivity: (outcome) => {
       toolActivity = outcome;
+    },
+    recordJobTool: (kind, name) => {
+      const clean = redactSecrets(clip(name, 60));
+      if (!clean) return;
+      const list = kind === 'skill' ? (job.skills ??= []) : (job.mcps ??= []);
+      if (!list.includes(clean) && list.length < 16) {
+        list.push(clean);
+        onJobsChange?.(getJobsSnapshot());
+      }
+    }
+  };
+
+  const runProvider = async (c: RunContext): Promise<string> => {
+    switch (provider) {
+      case 'demo':
+        return runDemo({ userText: c.text, effort, workspace, jobId, onLog: emit });
+      case 'claude':
+        return runClaude(c);
+      case 'codex':
+        return runCodex(c);
+      case 'agy':
+        return runAgy(c);
+      case 'opencode':
+        return runOpenCode(c);
+      case 'gemini':
+        return runGemini(c);
+      case 'ollama':
+        return runOllama(c);
+      default:
+        throw new Error(`Unknown provider: ${provider}`);
     }
   };
 
   try {
-    let raw: string;
-    switch (provider) {
-      case 'demo':
-        raw = await runDemo({ userText: text, effort, workspace, jobId, onLog: emit });
-        break;
-      case 'claude':
-        raw = await runClaude(ctx);
-        break;
-      case 'codex':
-        raw = await runCodex(ctx);
-        break;
-      case 'agy':
-        raw = await runAgy(ctx);
-        break;
-      case 'opencode':
-        raw = await runOpenCode(ctx);
-        break;
-      case 'gemini':
-        raw = await runGemini(ctx);
-        break;
-      case 'ollama':
-        raw = await runOllama(ctx);
-        break;
-      default:
-        throw new Error(`Unknown provider: ${provider}`);
-    }
+    let parsed = parseSlimeJson(await runProvider(ctx));
 
-    const parsed = parseSlimeJson(raw);
+    /* The model asked for a skill: load it the same way "/name" does and run the task once more. Only one extra
+       turn, only a listed skill the model may call itself, and never when the user already started with a slash. */
+    if (parsed.useSkill && !slashFirst) {
+      const wanted = parsed.useSkill;
+      const listed = listTools(provider, workspace.root).skills.find((s) => s.name === wanted);
+      const expanded = listed && !listed.userOnly ? expandSlash(`/${wanted} ${text}`, workspace.root, provider) : null;
+      if (expanded?.used?.kind === 'skill') {
+        emit({ jobId, level: 'info', text: `skill /${wanted} (requested by the agent)`, time: Date.now() });
+        const native = expanded.native === true;
+        const second = await runProvider({
+          ...ctx,
+          text: expanded.text,
+          expectSlash: native ? wanted : null,
+          prompt: buildConversationPrompt(
+            expanded.text,
+            history,
+            effort,
+            workspace,
+            mode,
+            attachments,
+            memories,
+            native,
+            personality,
+            aceMode,
+            customInstructions,
+            ''
+          )
+        });
+        parsed = parseSlimeJson(second);
+      } else {
+        emit({
+          jobId,
+          level: 'warn',
+          text: `agent asked for an unavailable skill: ${clip(wanted, 40)}`,
+          time: Date.now()
+        });
+      }
+      delete parsed.useSkill;
+    }
     parsed.changes = await collectChanges();
     job.filesChanged = parsed.changes?.total || 0;
     job.status = 'done';

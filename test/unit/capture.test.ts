@@ -60,3 +60,27 @@ test('[edge] ollama only gets images for vision models', () => {
   assert.equal(withVision.images?.length, 1);
   assert.equal(typeof withVision.images?.[0], 'string');
 });
+
+test('[happy] saveTextFile writes a generated .txt name into the folder', () => {
+  const dir = path.join(tmp, 'text');
+  const a = capture.saveTextFile(dir, 'page text', { prefix: 'page', now: 5 });
+  const b = capture.saveTextFile(dir, 'page text', { prefix: 'page', now: 5 });
+  assert.equal(a.name, 'page-5.txt');
+  assert.equal(b.name, 'page-5-1.txt');
+  assert.equal(fs.readFileSync(a.path, 'utf8'), 'page text');
+});
+
+test('[edge] saveTextFile cuts text at the size limit and cleans the prefix', () => {
+  const dir = path.join(tmp, 'text2');
+  const big = capture.saveTextFile(dir, 'x'.repeat(capture.MAX_TEXT_BYTES + 5000), { prefix: '../evil', now: 1 });
+  assert.equal(big.size, capture.MAX_TEXT_BYTES);
+  assert.match(big.name, /^evil-1\.txt$/);
+  assert.equal(path.dirname(big.path), dir);
+});
+
+test('[error] saveTextFile refuses empty or non-text input', () => {
+  const dir = path.join(tmp, 'text3');
+  assert.throws(() => capture.saveTextFile(dir, ''), /Empty text/);
+  assert.throws(() => capture.saveTextFile(dir, '   '), /Empty text/);
+  assert.throws(() => capture.saveTextFile(dir, { a: 1 }), /Empty text/);
+});

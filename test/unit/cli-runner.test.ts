@@ -7,6 +7,7 @@ import type { Attachment, ChatMode, Effort, HistoryMessage, Workspace } from '..
 import * as runner from '../../src/main/services/cli-runner.service';
 import { requireOutput } from '../../src/main/libs/process';
 import { sanitizeCachedProviders } from '../../src/main/libs/provider-cache';
+import { formatAvailableTools } from '../../src/main/services/chat/prompt.service';
 import { agyModeFor, isUnsupportedAgyAutoMode } from '../../src/main/services/chat/runners.service';
 const { parseSlimeJson, buildConversationPrompt, formatMemories } = runner;
 
@@ -166,7 +167,9 @@ test('[edge] prompt: only the last 12 messages are sent and long ones are clippe
   assert.match(p, /msg-8\b/);
   assert.match(p, /msg-19\b/);
   const long = prompt({ history: [{ role: 'user', content: 'x'.repeat(5000) }] });
-  assert.ok(long.length < 5000, 'a very long message must be clipped');
+  /* The message is cut to 1500 characters, however long the rest of the prompt is. */
+  assert.doesNotMatch(long, /x{1501}/, 'a very long message must be clipped');
+  assert.match(long, /x{1000}/);
 });
 
 test('[edge] prompt: a very long list of changed files is shortened', () => {
@@ -490,4 +493,144 @@ test('[happy] buildConversationPrompt steers /browser requests strictly to Mochi
   );
   assert.match(p, /Mochi in-app \/browser/);
   assert.match(p, /Do NOT call any external browser subagent/);
+});
+
+test('[happy] buildConversationPrompt includes Ask First, mochi-ask, and default Playbook in edit mode', () => {
+  const editPrompt = prompt({ mode: 'edit' });
+  assert.match(editPrompt, /ASK FIRST/);
+  assert.match(editPrompt, /mochi-ask/);
+  assert.match(editPrompt, /Playbook by default/);
+  const askPrompt = prompt({ mode: 'ask' });
+  assert.match(askPrompt, /ASK FIRST/);
+  assert.doesNotMatch(askPrompt, /Playbook by default/);
+});
+
+test('[happy] [edge] [error] parseSlimeJson validates allow-listed browser_action entries', () => {
+  const valid = parse(
+    JSON.stringify({
+      reply: 'scrolling',
+      emotion: 'happy',
+      effect: 'none',
+      browser_action: [
+        { type: 'scroll', dir: 'down', amount: 600 },
+        { type: 'scroll', direction: 'top', amount: 99999 },
+        { type: 'navigate', action: 'reload' },
+        { type: 'find', query: '  Mochi  ' },
+        { type: 'click', selector: 'button.search', text: 'Search' },
+        { type: 'type', selector: 'input[name=q]', text: 'hello' },
+        { type: 'type', selector: 'input[type=password]', text: 'nope' },
+        { type: 'exec', code: 'alert(1)' },
+        { type: 'scroll', dir: 'sideways' },
+        { type: 'find', query: '' }
+      ]
+    })
+  );
+  assert.deepEqual(valid.browserActions, [
+    { type: 'scroll', dir: 'down', amount: 600 },
+    { type: 'scroll', dir: 'top', amount: 3000 },
+    { type: 'navigate', action: 'reload' },
+    { type: 'find', query: 'Mochi' },
+    { type: 'click', selector: 'button.search', text: 'Search' },
+    { type: 'type', selector: 'input[name=q]', text: 'hello' }
+  ]);
+});
+
+test('[happy] formatAvailableTools lists skills, commands and only the enabled MCP servers', () => {
+  const out = formatAvailableTools(
+    {
+      mcp: [
+        { name: 'github', detail: '', source: 'user', switchable: true, configuredOff: false },
+        { name: 'off-one', detail: '', source: 'user', switchable: true, configuredOff: false }
+      ],
+      skills: [{ name: 'pdf', description: 'Work with PDF files', source: 'user' }],
+      commands: [{ name: 'review', description: 'Review a diff', source: 'project' }]
+    },
+    ['github']
+  );
+  assert.match(out, /\/pdf: Work with PDF files/);
+  assert.match(out, /\/review: Review a diff/);
+  assert.match(out, /MCP servers enabled: github\n/);
+  assert.doesNotMatch(out, /off-one/);
+  assert.match(out, /Do NOT search the disk/);
+  assert.match(
+    buildConversationPrompt(
+      'hi',
+      [],
+      'medium',
+      { root: null } as Workspace,
+      'ask',
+      [],
+      [],
+      false,
+      'calm',
+      true,
+      [],
+      out
+    ),
+    /AVAILABLE TOOLS/
+  );
+});
+
+test('[edge] formatAvailableTools handles no listing, empty lists and a huge skill library', () => {
+  assert.equal(formatAvailableTools(null, []), '');
+  const empty = formatAvailableTools({ mcp: [], skills: [], commands: [] }, []);
+  assert.match(empty, /Skills: none/);
+  assert.match(empty, /MCP servers enabled: none/);
+  const many = Array.from({ length: 500 }, (_, i) => ({
+    name: `s${i}`,
+    description: 'x'.repeat(400),
+    source: 'user' as const
+  }));
+  const big = formatAvailableTools({ mcp: [], skills: many, commands: [] }, []);
+  assert.ok(big.length < 3800);
+});
+
+test('[edge] formatAvailableTools says so when the CLI keeps MCP servers where Mochi cannot read them', () => {
+  const out = formatAvailableTools({ mcp: [], mcpSupported: false, skills: [], commands: [] }, []);
+  assert.match(out, /cannot list this CLI's MCP servers/);
+  assert.doesNotMatch(out, /MCP servers enabled/);
+});
+
+test('[happy] parseSlimeJson keeps a valid use_skill name (a leading slash is dropped)', () => {
+  assert.equal(parseSlimeJson('{"reply":"ok","use_skill":"design-check"}').useSkill, 'design-check');
+  assert.equal(parseSlimeJson('{"reply":"ok","use_skill":" /pdf "}').useSkill, 'pdf');
+  assert.equal(parseSlimeJson('{"reply":"ok"}').useSkill, undefined);
+});
+
+test('[edge] parseSlimeJson drops a use_skill that is not a plain skill name', () => {
+  for (const bad of ['../x', 'a b', '', 7, null, 'x'.repeat(65), 'a;b']) {
+    assert.equal(parseSlimeJson(JSON.stringify({ reply: 'ok', use_skill: bad })).useSkill, undefined, String(bad));
+  }
+});
+
+test('[happy] parseSlimeJson keeps observe, press and wait browser actions', () => {
+  const out = parseSlimeJson(
+    JSON.stringify({
+      reply: 'ok',
+      browser_action: [{ type: 'press', key: 'enter' }, { type: 'wait', ms: 500 }, { type: 'observe' }]
+    })
+  );
+  assert.deepEqual(out.browserActions, [
+    { type: 'press', key: 'Enter' },
+    { type: 'wait', ms: 500 },
+    { type: 'observe' }
+  ]);
+});
+
+test('[edge] parseSlimeJson limits wait time and drops keys that are not allowed', () => {
+  const out = parseSlimeJson(
+    JSON.stringify({
+      reply: 'ok',
+      browser_action: [
+        { type: 'wait', ms: 999999 },
+        { type: 'wait', ms: 'x' },
+        { type: 'press', key: 'Delete' },
+        { type: 'press' }
+      ]
+    })
+  );
+  assert.deepEqual(out.browserActions, [
+    { type: 'wait', ms: 3000 },
+    { type: 'wait', ms: 1000 }
+  ]);
 });

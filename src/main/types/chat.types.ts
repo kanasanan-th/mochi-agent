@@ -71,6 +71,8 @@ export interface Job {
   endedAt: number | null;
   pid: number | null;
   lastLog: string;
+  skills?: string[];
+  mcps?: string[];
 }
 
 export type JobSnapshot = Job;
@@ -102,14 +104,27 @@ export type Attachment = string;
 export type Memory = string | { text?: unknown };
 
 export type OpenAction = { type: 'browser'; url: string } | { type: 'file'; path: string };
+export type BrowserAction =
+  | { type: 'scroll'; dir: 'up' | 'down' | 'top' | 'bottom'; amount: number }
+  | { type: 'navigate'; action: 'back' | 'forward' | 'reload' }
+  | { type: 'find'; query: string }
+  | { type: 'click'; selector?: string; text?: string }
+  | { type: 'type'; selector: string; text: string }
+  | { type: 'press'; key: 'Enter' | 'Tab' | 'Escape' }
+  | { type: 'wait'; ms: number }
+  | { type: 'observe' };
 
 export interface SlimePayload {
   reply: string;
   emotion: string;
   effect: string;
   remember?: string[];
+  /* A skill the model asks Mochi to load and run in a second turn (validated name only). */
+  useSkill?: string;
   /* Optional UI action the model asks Mochi to perform (strictly validated allow-list). */
   open?: OpenAction | null;
+  /* Optional safe Built-in Browser actions (scroll, navigate, find). */
+  browserActions?: BrowserAction[];
   changes?: ChangeSet | null;
   /* What the agent did while answering (tool calls and the job log). */
   activity?: Activity | null;
@@ -161,6 +176,8 @@ export interface RunContext {
   expectSlash?: string | null;
   /* A CLI that reports its tool calls hands them over here when it finishes. */
   recordActivity?: (outcome: ToolActivity) => void;
+  /* Records a skill or MCP server.tool used live so the running job card can display it. */
+  recordJobTool?: (kind: 'skill' | 'mcp', name: string) => void;
 }
 
 export interface RunProcessOptions {

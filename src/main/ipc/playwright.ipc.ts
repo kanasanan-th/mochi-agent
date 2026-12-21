@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import type { IpcDeps } from './types';
@@ -6,6 +7,7 @@ import { PlaywrightAuthStore } from '../services/playwright/auth-store.service';
 import { PlaywrightLoginSessionService } from '../services/playwright/login-session.service';
 import { PlaywrightRunnerService } from '../services/playwright/runner.service';
 import { detectPlaywrightRuntime, syncProjectTests } from '../services/playwright/runtime.service';
+import { PwMcpBridge, setPwMcpBridge } from '../services/playwright/mcp-bridge.service';
 
 function broadcastPwEvent(event: PwEvent): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -33,7 +35,49 @@ export function registerPlaywrightIpc(_deps: IpcDeps): void {
   const runner = new PlaywrightRunnerService({
     artifactsDir: path.join(userData, 'pw-artifacts'),
     authStore,
-    onLog: (runId, text) => broadcastPwEvent({ type: 'log', runId, text })
+    onLog: (runId, text) => broadcastPwEvent({ type: 'log', runId, text }),
+    onProgress: (entry) => broadcastPwEvent({ type: 'progress', entry })
+  });
+
+  /* Questions to the user from the agent (running the whole suite): answered through pw:answer-permission. */
+  const pendingPermissions = new Map<string, (allow: boolean) => void>();
+  const askPermission = (title: string, detail: string): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (pendingPermissions.size >= 5) return resolve(false);
+      const id = `perm_${crypto.randomBytes(6).toString('hex')}`;
+      const timer = setTimeout(() => {
+        pendingPermissions.delete(id);
+        resolve(false);
+      }, 120_000);
+      pendingPermissions.set(id, (allow) => {
+        clearTimeout(timer);
+        pendingPermissions.delete(id);
+        resolve(allow);
+      });
+      broadcastPwEvent({ type: 'permission', id, title, detail });
+    });
+
+  /* The Mochi Playwright MCP server for agents (see mcp-bridge.service for its safety rules). */
+  const mcpBridge = new PwMcpBridge({
+    sync: (projectPath) => syncProjectTests(projectPath),
+    askPermission,
+    runTest: async (req) => {
+      const result = await runner.run(req, { source: 'agent' });
+      broadcastPwEvent({ type: 'result', result });
+      return result;
+    }
+  });
+  void mcpBridge
+    .start()
+    .then(() => setPwMcpBridge(mcpBridge))
+    .catch(() => setPwMcpBridge(null));
+
+  /* A running test and an open login browser must not outlive the app. */
+  app.on('before-quit', () => {
+    runner.dispose();
+    mcpBridge.stop();
+    setPwMcpBridge(null);
+    void loginService.cancelLogin();
   });
 
   ipcMain.handle('pw:detect-runtime', (_event, projectPath: unknown) => {
@@ -90,6 +134,14 @@ export function registerPlaywrightIpc(_deps: IpcDeps): void {
   });
 
   ipcMain.handle('pw:stop', () => runner.stop());
+
+  ipcMain.handle('pw:answer-permission', (_event, payload: unknown) => {
+    if (!isRecord(payload)) return { ok: false };
+    const answer = pendingPermissions.get(String(payload.id ?? ''));
+    if (!answer) return { ok: false };
+    answer(payload.allow === true);
+    return { ok: true };
+  });
 
   ipcMain.handle('pw:read-video', (_event, payload: unknown) => {
     if (!isRecord(payload)) return { ok: false, error: 'Invalid payload' };

@@ -62,7 +62,9 @@ export function createWindow(): void {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      /* The preload only uses contextBridge, ipcRenderer and webUtils from 'electron' and is one bundled file,
+         so it runs fine in the Chromium sandbox. */
+      sandbox: true,
       webviewTag: true,
       backgroundThrottling: false
     }

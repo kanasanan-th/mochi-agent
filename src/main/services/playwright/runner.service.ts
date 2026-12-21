@@ -5,6 +5,8 @@ import path from 'node:path';
 import type {
   PwProfile,
   PwRunRequest,
+  PwProgressEntry,
+  PwProgressPhase,
   PwRunResult,
   PwStepBookmark,
   PwTestCaseResult,
@@ -27,6 +29,7 @@ export interface PlaywrightRunnerOptions {
   artifactsDir: string;
   authStore: PlaywrightAuthStore;
   onLog?: (runId: string, text: string) => void;
+  onProgress?: (entry: PwProgressEntry) => void;
 }
 
 interface PwJsonSpec {
@@ -35,6 +38,7 @@ interface PwJsonSpec {
   ok?: boolean;
   tests?: Array<{
     status?: string;
+    projectName?: string;
     results?: Array<{
       status?: string;
       duration?: number;
@@ -75,6 +79,8 @@ function killTree(pid: number): void {
 export function parsePlaywrightJsonReport(rawOutput: string): {
   cases: PwTestCaseResult[];
   videoPaths: Array<{
+    /* Index into `cases`, so a video is matched to its own test even when titles repeat across files. */
+    caseIndex: number;
     testTitle: string;
     status: 'passed' | 'failed' | 'skipped';
     filePath: string;
@@ -95,6 +101,7 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
 
   const cases: PwTestCaseResult[] = [];
   const videoPaths: Array<{
+    caseIndex: number;
     testTitle: string;
     status: 'passed' | 'failed' | 'skipped';
     filePath: string;
@@ -107,40 +114,37 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
       for (const spec of suite.specs) {
         const specTitle = spec.title || 'Unnamed test';
         const specFile = spec.file || file;
-        const firstTest = spec.tests?.[0];
-        const lastResult = firstTest?.results?.[firstTest.results.length - 1];
-        const rawStatus = lastResult?.status || (spec.ok ? 'passed' : 'failed');
-        const status: PwTestCaseResult['status'] =
-          rawStatus === 'passed'
-            ? 'passed'
-            : rawStatus === 'skipped'
-              ? 'skipped'
-              : rawStatus === 'timedOut'
-                ? 'timedOut'
-                : 'failed';
-        const durationMs = typeof lastResult?.duration === 'number' ? lastResult.duration : 0;
-        const error = lastResult?.error?.message ? redactPlaywrightLog(lastResult.error.message, 2000) : null;
+        /* One case per project run (chromium, firefox, ...), not only the first. */
+        const runs = spec.tests?.length ? spec.tests : [undefined];
+        for (const run of runs) {
+          const lastResult = run?.results?.[run.results.length - 1];
+          const rawStatus = lastResult?.status || (spec.ok ? 'passed' : 'failed');
+          const status: PwTestCaseResult['status'] =
+            rawStatus === 'passed'
+              ? 'passed'
+              : rawStatus === 'skipped'
+                ? 'skipped'
+                : rawStatus === 'timedOut'
+                  ? 'timedOut'
+                  : 'failed';
+          const durationMs = typeof lastResult?.duration === 'number' ? lastResult.duration : 0;
+          const error = lastResult?.error?.message ? redactPlaywrightLog(lastResult.error.message, 2000) : null;
+          const title = runs.length > 1 && run?.projectName ? `${specTitle} [${run.projectName}]` : specTitle;
 
-        for (const att of lastResult?.attachments ?? []) {
-          if (att.path && (att.contentType === 'video/webm' || att.path.toLowerCase().endsWith('.webm'))) {
-            videoPaths.push({
-              testTitle: specTitle,
-              status: status === 'passed' ? 'passed' : status === 'skipped' ? 'skipped' : 'failed',
-              filePath: att.path,
-              durationMs
-            });
+          for (const att of lastResult?.attachments ?? []) {
+            if (att.path && (att.contentType === 'video/webm' || att.path.toLowerCase().endsWith('.webm'))) {
+              videoPaths.push({
+                caseIndex: cases.length,
+                testTitle: title,
+                status: status === 'passed' ? 'passed' : status === 'skipped' ? 'skipped' : 'failed',
+                filePath: att.path,
+                durationMs
+              });
+            }
           }
-        }
 
-        cases.push({
-          title: specTitle,
-          file: specFile,
-          status,
-          durationMs,
-          error,
-          videoId: null,
-          steps: []
-        });
+          cases.push({ title, file: specFile, status, durationMs, error, videoId: null, steps: [] });
+        }
       }
     }
     if (Array.isArray(suite.suites)) {
@@ -152,45 +156,81 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
   return { cases, videoPaths };
 }
 
+/* One line of node:test output -> a finished case, or null when the line is not a result. */
+export function parseNodeTestLine(line: string, defaultFile: string): PwTestCaseResult | null {
+  const passMatch = line.match(/^\s*(?:✔|ok \d+ -)\s+(.+?)(?:\s+\(([0-9.]+)ms\))?\s*$/);
+  if (passMatch) {
+    return {
+      title: passMatch[1].trim(),
+      file: defaultFile,
+      status: 'passed',
+      durationMs: passMatch[2] ? Math.round(Number(passMatch[2])) : 0,
+      error: null,
+      videoId: null,
+      steps: []
+    };
+  }
+  const failMatch = line.match(/^\s*(?:✖|not ok \d+ -)\s+(.+?)(?:\s+\(([0-9.]+)ms\))?\s*$/);
+  if (failMatch) {
+    return {
+      title: failMatch[1].trim(),
+      file: defaultFile,
+      status: 'failed',
+      durationMs: failMatch[2] ? Math.round(Number(failMatch[2])) : 0,
+      error: 'Test failed (see output log)',
+      videoId: null,
+      steps: []
+    };
+  }
+  return null;
+}
+
 export function parseNodeTestOutput(rawOutput: string, defaultFile: string): PwTestCaseResult[] {
   const cases: PwTestCaseResult[] = [];
-  const lines = rawOutput.split(/\r?\n/);
-  for (const line of lines) {
-    const passMatch = line.match(/^\s*(?:✔|ok \d+ -)\s+(.+?)(?:\s+\(([0-9.]+)ms\))?\s*$/);
-    if (passMatch) {
-      cases.push({
-        title: passMatch[1].trim(),
-        file: defaultFile,
-        status: 'passed',
-        durationMs: passMatch[2] ? Math.round(Number(passMatch[2])) : 0,
-        error: null,
-        videoId: null,
-        steps: []
-      });
-      continue;
-    }
-    const failMatch = line.match(/^\s*(?:✖|not ok \d+ -)\s+(.+?)(?:\s+\(([0-9.]+)ms\))?\s*$/);
-    if (failMatch) {
-      cases.push({
-        title: failMatch[1].trim(),
-        file: defaultFile,
-        status: 'failed',
-        durationMs: failMatch[2] ? Math.round(Number(failMatch[2])) : 0,
-        error: 'Test failed (see output log)',
-        videoId: null,
-        steps: []
-      });
-    }
+  for (const line of rawOutput.split(/\r?\n/)) {
+    const c = parseNodeTestLine(line, defaultFile);
+    if (c) cases.push(c);
   }
   return cases;
 }
+
+/* Run folders (videos up to 40 MB each) pile up in userData: remove the old ones. */
+export function pruneOldArtifacts(dir: string, maxAgeMs = 7 * 24 * 3600 * 1000, now = Date.now()): number {
+  let removed = 0;
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return 0;
+  }
+  for (const name of names) {
+    if (!/^run_[a-f0-9]+$/.test(name)) continue;
+    const full = path.join(dir, name);
+    try {
+      const st = fs.statSync(full);
+      if (st.isDirectory() && now - st.mtimeMs > maxAgeMs) {
+        fs.rmSync(full, { recursive: true, force: true });
+        removed++;
+      }
+    } catch {
+      /* in use or already gone: try again next start */
+    }
+  }
+  return removed;
+}
+
+/* A JSON report is one object printed at the end, so keep far more than the log tail would. */
+const MAX_STDOUT_CHARS = 8_000_000;
 
 export class PlaywrightRunnerService {
   private readonly artifactsDir: string;
   private readonly authStore: PlaywrightAuthStore;
   private readonly onLog?: (runId: string, text: string) => void;
+  private readonly onProgress?: (entry: PwProgressEntry) => void;
+  private source: 'user' | 'agent' = 'user';
   private activeChild: ChildProcess | null = null;
   private activeRunId: string | null = null;
+  private activeBrowser: { close(): Promise<void> } | null = null;
   private cancelled = false;
   private readonly videoRegistry = new Map<string, { filePath: string; fileName: string; sizeBytes: number }>();
 
@@ -198,6 +238,31 @@ export class PlaywrightRunnerService {
     this.artifactsDir = path.resolve(opts.artifactsDir);
     this.authStore = opts.authStore;
     this.onLog = opts.onLog;
+    this.onProgress = opts.onProgress;
+    pruneOldArtifacts(this.artifactsDir);
+  }
+
+  private progress(
+    runId: string,
+    phase: PwProgressPhase,
+    label: string,
+    state: PwProgressEntry['state'],
+    durationMs?: number
+  ): void {
+    this.onProgress?.({
+      runId,
+      at: Date.now(),
+      phase,
+      label: redactPlaywrightLog(label, 160),
+      state,
+      source: this.source,
+      ...(durationMs !== undefined ? { durationMs } : {})
+    });
+  }
+
+  /* Called when the app quits: stop a running test and close its browser. */
+  dispose(): void {
+    this.stop();
   }
 
   isRunning(): boolean {
@@ -210,6 +275,8 @@ export class PlaywrightRunnerService {
     if (this.activeChild?.pid) {
       killTree(this.activeChild.pid);
     }
+    /* The direct Web run has no child process: closing its browser makes the pending step fail and the run end. */
+    if (this.activeBrowser) void this.activeBrowser.close().catch(() => {});
     return { ok: true };
   }
 
@@ -268,7 +335,7 @@ export class PlaywrightRunnerService {
     return entry && fs.existsSync(entry.filePath) ? entry.filePath : null;
   }
 
-  async run(rawReq: PwRunRequest | unknown): Promise<PwRunResult> {
+  async run(rawReq: PwRunRequest | unknown, opts: { source?: 'user' | 'agent' } = {}): Promise<PwRunResult> {
     const startedAt = Date.now();
     const runId = `run_${crypto.randomBytes(6).toString('hex')}`;
     const check = validateRunRequest(rawReq);
@@ -313,21 +380,40 @@ export class PlaywrightRunnerService {
 
     this.activeRunId = runId;
     this.cancelled = false;
+    this.source = opts.source ?? 'user';
+    this.progress(
+      runId,
+      'prepare',
+      this.source === 'agent' ? 'Agent ขอรันเทส — เตรียมการรัน' : 'เริ่มรัน — เตรียมการรัน',
+      'start'
+    );
 
     try {
       /* If no testFile and no project script requested, run direct Web smoke + WebM video recording. */
-      if (!req.testFile && !req.useProjectScript && profile && profile.targetType === 'web') {
-        return await this.runDirectWebRecording(
-          runId,
-          req,
-          profile,
-          tempState?.filePath ?? null,
-          runArtifactDir,
-          startedAt
-        );
-      }
-
-      return await this.runSubprocessSuite(runId, req, profile, tempState?.filePath ?? null, runArtifactDir, startedAt);
+      const result =
+        !req.testFile && !req.useProjectScript && profile && profile.targetType === 'web'
+          ? await this.runDirectWebRecording(
+              runId,
+              req,
+              profile,
+              tempState?.filePath ?? null,
+              runArtifactDir,
+              startedAt
+            )
+          : await this.runSubprocessSuite(runId, req, profile, tempState?.filePath ?? null, runArtifactDir, startedAt);
+      const counts = `ผ่าน ${result.passed} · ไม่ผ่าน ${result.failed} · ข้าม ${result.skipped}`;
+      this.progress(
+        runId,
+        'done',
+        result.status === 'cancelled'
+          ? 'ยกเลิกการรัน'
+          : result.error
+            ? `จบ: ${result.error.slice(0, 100)}`
+            : `จบ: ${counts}`,
+        result.ok ? 'done' : 'fail',
+        result.durationMs
+      );
+      return result;
     } finally {
       tempState?.cleanup();
       this.activeChild = null;
@@ -348,6 +434,8 @@ export class PlaywrightRunnerService {
     const videoMode = req.videoMode ?? 'on';
     const steps: PwStepBookmark[] = [];
     const logs: string[] = [];
+    let browser: import('playwright').Browser | null = null;
+    let context: import('playwright').BrowserContext | null = null;
 
     if (!isAllowedWebUrl(profile.targetUrl)) {
       return this.errorResult(runId, profile.id, profile.name, mode, videoMode, startedAt, 'Invalid target URL');
@@ -361,7 +449,12 @@ export class PlaywrightRunnerService {
       }
 
       this.onLog?.(runId, `Launching ${profile.browserChannel} (${mode})...`);
-      const browser = await pw.chromium.launch(launchOpts);
+      this.progress(runId, 'prepare', 'เตรียมการรัน', 'done', Date.now() - startedAt);
+      const launchStart = Date.now();
+      this.progress(runId, 'launch', `เปิดเบราว์เซอร์ ${profile.browserChannel} (${mode})`, 'start');
+      browser = await pw.chromium.launch(launchOpts);
+      this.activeBrowser = browser;
+      if (this.cancelled) throw new Error('Run cancelled by user');
       const ctxOpts: Parameters<typeof browser.newContext>[0] = {
         viewport: { width: 1280, height: 720 }
       };
@@ -370,11 +463,13 @@ export class PlaywrightRunnerService {
         ctxOpts.recordVideo = { dir: artifactDir, size: { width: 1280, height: 720 } };
       }
 
-      const context = await browser.newContext(ctxOpts);
+      context = await browser.newContext(ctxOpts);
       const page = await context.newPage();
       const consoleErrors: string[] = [];
       page.on('pageerror', (err) => consoleErrors.push(err.message));
 
+      this.progress(runId, 'launch', 'เบราว์เซอร์พร้อมแล้ว', 'done', Date.now() - launchStart);
+      this.progress(runId, 'test', `เปิดหน้า ${profile.targetUrl}`, 'start');
       const t0 = Date.now();
       steps.push({ title: `goto ${profile.targetUrl}`, offsetMs: 0, failed: false });
       this.onLog?.(runId, `Navigating to ${profile.targetUrl}...`);
@@ -383,6 +478,7 @@ export class PlaywrightRunnerService {
         waitUntil: 'domcontentloaded',
         timeout: (req.timeoutSec ?? PW_LIMITS.defaultTimeoutSec) * 1000
       });
+      if (this.cancelled) throw new Error('Run cancelled by user');
       const statusCode = resp?.status() ?? 0;
       const title = await page.title().catch(() => '');
       steps.push({
@@ -390,6 +486,13 @@ export class PlaywrightRunnerService {
         offsetMs: Math.max(100, Date.now() - t0),
         failed: statusCode >= 400
       });
+      this.progress(
+        runId,
+        'test',
+        `โหลดหน้าแล้ว (HTTP ${statusCode || 'ok'}) "${title.slice(0, 40)}"`,
+        statusCode >= 400 ? 'fail' : 'done',
+        Date.now() - t0
+      );
       await page.waitForTimeout(600);
 
       const videoHandle = page.video();
@@ -452,6 +555,9 @@ export class PlaywrightRunnerService {
         output: redactPlaywrightLog(logs.join('\n'))
       };
     } catch (err) {
+      if (this.cancelled) {
+        return this.cancelledResult(runId, profile.id, profile.name, mode, videoMode, startedAt, logs.join('\n'));
+      }
       const msg = err instanceof Error ? err.message : String(err);
       return this.errorResult(
         runId,
@@ -462,6 +568,11 @@ export class PlaywrightRunnerService {
         startedAt,
         redactPlaywrightLog(msg, 2000)
       );
+    } finally {
+      /* Always release the browser, also when the page failed to load. */
+      this.activeBrowser = null;
+      await context?.close().catch(() => {});
+      await browser?.close().catch(() => {});
     }
   }
 
@@ -587,6 +698,28 @@ export class PlaywrightRunnerService {
     }
 
     const timeoutMs = (req.timeoutSec ?? PW_LIMITS.defaultTimeoutSec) * 1000;
+    /* Stop pressed while the binary was being looked up: nothing to kill yet, so do not start at all. */
+    if (this.cancelled) {
+      return this.cancelledResult(runId, profile?.id ?? null, targetLabel, mode, videoMode, startedAt, '');
+    }
+    this.progress(runId, 'prepare', `พร้อมรัน: ${targetLabel}`, 'done', Date.now() - startedAt);
+    this.progress(runId, 'launch', `เริ่มโปรเซส ${targetLabel}`, 'start');
+    const launchedAt = Date.now();
+    let sawOutput = false;
+    /* Live progress from the output: the build step finishing and each test as it ends. */
+    const onLine = (line: string): void => {
+      if (!sawOutput) {
+        sawOutput = true;
+        this.progress(runId, 'launch', 'โปรเซสเริ่มทำงานแล้ว', 'done', Date.now() - launchedAt);
+      }
+      const built = /Done in (\d+)\s*ms/i.exec(line);
+      if (built) {
+        this.progress(runId, 'build', `build เสร็จ (${built[1]}ms)`, 'done', Number(built[1]));
+        return;
+      }
+      const c = parseNodeTestLine(line, targetLabel);
+      if (c) this.progress(runId, 'test', c.title.slice(0, 90), c.status === 'passed' ? 'done' : 'fail', c.durationMs);
+    };
     const { code, stdout, stderr, timedOut, spawnError } = await this.execProcess(
       runId,
       cmd,
@@ -594,32 +727,23 @@ export class PlaywrightRunnerService {
       req.projectPath,
       env,
       timeoutMs,
-      useShell
+      useShell,
+      onLine
     );
+    this.progress(runId, 'artifacts', 'รวบรวมผลและวิดีโอ', 'start');
     const endedAt = Date.now();
     const durationMs = endedAt - startedAt;
 
     if (this.cancelled) {
-      return {
-        ok: false,
+      return this.cancelledResult(
         runId,
-        status: 'cancelled',
-        profileId: profile?.id ?? null,
+        profile?.id ?? null,
         targetLabel,
         mode,
         videoMode,
         startedAt,
-        endedAt,
-        durationMs,
-        passed: 0,
-        failed: 0,
-        skipped: 0,
-        cases: [],
-        videos: [],
-        traceAvailable: false,
-        output: redactPlaywrightLog(`${stdout}\n${stderr}`.trim()),
-        error: 'Run cancelled by user'
-      };
+        `${stdout}\n${stderr}`.trim()
+      );
     }
 
     const videos: PwVideoArtifact[] = [];
@@ -632,8 +756,8 @@ export class PlaywrightRunnerService {
         const reg = this.registerVideoFile(runId, vp.filePath, vp.testTitle, vp.status, vp.durationMs);
         if (reg) {
           videos.push(reg);
-          const matchCase = cases.find((c) => c.title === vp.testTitle && !c.videoId);
-          if (matchCase) matchCase.videoId = reg.id;
+          const matchCase = cases[vp.caseIndex];
+          if (matchCase && !matchCase.videoId) matchCase.videoId = reg.id;
         }
       }
     } else {
@@ -653,6 +777,7 @@ export class PlaywrightRunnerService {
       /* ignore */
     }
 
+    this.progress(runId, 'artifacts', `พบ ${cases.length} เคส · วิดีโอ ${videos.length} ไฟล์`, 'done');
     const passed = cases.filter((c) => c.status === 'passed').length;
     const failed = cases.filter((c) => c.status === 'failed' || c.status === 'timedOut').length;
     const skipped = cases.filter((c) => c.status === 'skipped').length;
@@ -689,12 +814,23 @@ export class PlaywrightRunnerService {
     cwd: string,
     env: NodeJS.ProcessEnv,
     timeoutMs: number,
-    shell = false
+    shell = false,
+    onLine?: (line: string) => void
   ): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean; spawnError: string | null }> {
     return new Promise((resolve) => {
       let stdout = '';
       let stderr = '';
       let timedOut = false;
+      let pending = '';
+      /* Calls onLine for every complete line of stdout (chunks can split a line). */
+      const feed = (text: string): void => {
+        if (!onLine) return;
+        pending += text;
+        const parts = pending.split(/\r?\n/);
+        pending = parts.pop() ?? '';
+        if (pending.length > 4000) pending = '';
+        for (const line of parts) onLine(line);
+      };
 
       const finalArgs = shell ? args.map(quoteForShell) : args;
       let child: ChildProcess;
@@ -704,7 +840,9 @@ export class PlaywrightRunnerService {
           env,
           shell,
           stdio: ['ignore', 'pipe', 'pipe'],
-          windowsHide: true
+          windowsHide: true,
+          /* Own process group, so killTree can stop npm, node and the browser together on macOS and Linux. */
+          detached: process.platform !== 'win32'
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -712,6 +850,7 @@ export class PlaywrightRunnerService {
         return;
       }
       this.activeChild = child;
+      if (this.cancelled && child.pid) killTree(child.pid);
 
       const timer = setTimeout(() => {
         timedOut = true;
@@ -721,7 +860,8 @@ export class PlaywrightRunnerService {
       child.stdout?.on('data', (chunk: Buffer) => {
         const text = chunk.toString('utf8');
         stdout += text;
-        if (stdout.length > 200_000) stdout = stdout.slice(-200_000);
+        feed(text);
+        if (stdout.length > MAX_STDOUT_CHARS) stdout = stdout.slice(-MAX_STDOUT_CHARS);
         this.onLog?.(runId, redactPlaywrightLog(text, 400));
       });
 
@@ -742,6 +882,38 @@ export class PlaywrightRunnerService {
         resolve({ code: code ?? 1, stdout, stderr, timedOut, spawnError: null });
       });
     });
+  }
+
+  private cancelledResult(
+    runId: string,
+    profileId: string | null,
+    targetLabel: string,
+    mode: PwRunResult['mode'],
+    videoMode: PwRunResult['videoMode'],
+    startedAt: number,
+    output: string
+  ): PwRunResult {
+    const endedAt = Date.now();
+    return {
+      ok: false,
+      runId,
+      status: 'cancelled',
+      profileId,
+      targetLabel,
+      mode,
+      videoMode,
+      startedAt,
+      endedAt,
+      durationMs: endedAt - startedAt,
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      cases: [],
+      videos: [],
+      traceAvailable: false,
+      output: redactPlaywrightLog(output),
+      error: 'Run cancelled by user'
+    };
   }
 
   private errorResult(

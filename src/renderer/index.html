@@ -401,14 +401,15 @@
                     ></button>
                     <div id="mode-menu" class="pop menu hidden" role="menu" aria-label="Permission mode"></div>
                   </div>
-                  <div class="menu-anchor">
+                  <div class="menu-anchor hidden">
                     <button
                       id="btn-playbook"
-                      class="chip playbook"
+                      class="chip playbook hidden"
                       type="button"
                       title="Playbook: วางแผน → mock-up → implement → ตรวจ"
                       aria-haspopup="menu"
                       aria-expanded="false"
+                      tabindex="-1"
                     >
                       Playbook
                     </button>
@@ -419,6 +420,7 @@
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded="false"
+                    tabindex="-1"
                   ></button>
                   <span class="grow"></span>
                   <button id="btn-send" class="send-btn" type="submit" title="Send" aria-label="Send">

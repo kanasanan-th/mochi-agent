@@ -50,8 +50,12 @@ export type PublicToolEntry = Omit<ToolEntry, 'file'>;
 
 export interface ToolsListing {
   mcp: McpListing[];
+  /* False when Mochi cannot read this CLI's MCP servers (the CLI manages them itself). */
+  mcpSupported: boolean;
   skills: PublicToolEntry[];
   commands: PublicToolEntry[];
+  /* Config files that could not be read or parsed, so the page can say why something is missing. */
+  warnings: string[];
 }
 
 export interface UsedSlash {

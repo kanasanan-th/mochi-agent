@@ -163,6 +163,12 @@ test('[happy] expandSlash: a skill is wrapped with its instructions and the task
   assert.doesNotMatch(r.text, /name: review-pr/, 'frontmatter must not leak into the prompt');
 });
 
+test('[happy] expandSlash: a skill tells the agent which folder its relative paths belong to', () => {
+  const r = tools.expandSlash('/review-pr #42', null);
+  assert.match(r.text, /Skill folder: .*review-pr\r?\n/);
+  assert.match(r.text, /do not search the disk/);
+});
+
 test('[edge] expandSlash: a command beats a skill of the same name; multi-line arguments survive', () => {
   put('.claude/commands/review-pr.md', 'COMMAND VERSION $ARGUMENTS');
   assert.equal(tools.expandSlash('/review-pr a\nb', null).text, 'COMMAND VERSION a\nb');
@@ -283,4 +289,32 @@ test('[edge] a block-scalar description and a missing flag are read correctly', 
   const fm = tools.parseFrontmatter('---\nname: a\ndescription: |\n  line one\n  line two\nother: x\n---\nbody');
   assert.equal(fm.meta.description, 'line one line two');
   assert.equal(fm.meta.other, 'x');
+});
+
+test('[error] listTools reports an unreadable .mcp.json and a bad skill name instead of dropping them silently', () => {
+  put('work/proj/.mcp.json', '{ not json');
+  put('.claude/skills/bad-skill/SKILL.md', '---\nname: bad name!\ndescription: x\n---\nbody');
+  const r = tools.listTools('claude', project);
+  assert.ok(r.warnings.some((w) => /\.mcp\.json is not valid JSON/.test(w)));
+  assert.ok(r.warnings.some((w) => /bad-skill/.test(w)));
+  assert.ok(!r.skills.some((s) => s.name === 'bad name!'));
+  fs.rmSync(path.join(home, 'work/proj/.mcp.json'));
+  fs.rmSync(path.join(home, '.claude/skills/bad-skill'), { recursive: true, force: true });
+  const after = tools.listTools('claude', project).warnings;
+  assert.ok(!after.some((w) => /\.mcp\.json/.test(w)), 'the warning goes away once the file is fixed');
+  assert.ok(!after.some((w) => /bad-skill/.test(w)));
+});
+
+test('[edge] listTools marks MCP as unsupported for CLIs Mochi cannot read', () => {
+  assert.equal(tools.listTools('agy', null).mcpSupported, false);
+  assert.equal(tools.listTools('claude', null).mcpSupported, true);
+});
+
+test('[happy] claudeMcpArgs: a built-in server is loaded even when the user switched every other server off', () => {
+  const m = tools.claudeMcpArgs(project, [], { 'mochi-playwright': { type: 'http', url: 'http://127.0.0.1:1/mcp' } });
+  assert.equal(m.args[0], '--mcp-config');
+  assert.equal(m.args[2], '--strict-mcp-config');
+  const cfg = JSON.parse(fs.readFileSync(m.args[1], 'utf8'));
+  assert.deepEqual(Object.keys(cfg.mcpServers), ['mochi-playwright']);
+  m.cleanup();
 });

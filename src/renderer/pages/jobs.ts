@@ -74,6 +74,25 @@ export function renderJobs() {
     stop.innerHTML = `${iconSvg('stop', 12)}Stop`;
     stop.addEventListener('click', () => api.cancelJob(j.id));
     query(card, '.job-top', HTMLElement).appendChild(stop);
+    const skills = j.skills || [];
+    const mcps = j.mcps || [];
+    if (skills.length || mcps.length) {
+      const strip = document.createElement('div');
+      strip.className = 'job-tools';
+      for (const s of skills) {
+        const pill = document.createElement('span');
+        pill.className = 'job-tool-pill k-skill';
+        pill.textContent = `skill: ${s}`;
+        strip.appendChild(pill);
+      }
+      for (const m of mcps) {
+        const pill = document.createElement('span');
+        pill.className = 'job-tool-pill k-mcp';
+        pill.textContent = `mcp: ${m}`;
+        strip.appendChild(pill);
+      }
+      card.appendChild(strip);
+    }
     els.jobsList.appendChild(card);
   }
 

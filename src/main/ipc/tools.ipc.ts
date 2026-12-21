@@ -9,7 +9,7 @@ export function registerToolsIpc(): void {
     try {
       return tools.listTools(asString(provider), isUsableDir(projectPath) ? projectPath : null);
     } catch (err) {
-      return { mcp: [], skills: [], commands: [], error: errorMessage(err) };
+      return { mcp: [], mcpSupported: false, skills: [], commands: [], warnings: [], error: errorMessage(err) };
     }
   });
 }

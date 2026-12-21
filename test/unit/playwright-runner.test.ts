@@ -6,8 +6,10 @@ import path from 'node:path';
 import { PlaywrightAuthStore } from '../../src/main/services/playwright/auth-store.service';
 import {
   PlaywrightRunnerService,
+  parseNodeTestLine,
   parseNodeTestOutput,
-  parsePlaywrightJsonReport
+  parsePlaywrightJsonReport,
+  pruneOldArtifacts
 } from '../../src/main/services/playwright/runner.service';
 import { detectPlaywrightRuntime, syncProjectTests } from '../../src/main/services/playwright/runtime.service';
 
@@ -168,4 +170,99 @@ test('[perf] parsePlaywrightJsonReport parses 500 specs well under 200ms', () =>
   assert.ok(parsed);
   assert.equal(parsed.cases.length, 500);
   assert.ok(dt < 200, `Expected parse under 200ms, got ${dt}ms`);
+});
+
+test('[edge] parsePlaywrightJsonReport keeps every project run and matches videos by case, not by title', () => {
+  const video = (p: string) => [{ name: 'video', contentType: 'video/webm', path: p }];
+  const raw = JSON.stringify({
+    suites: [
+      {
+        file: 'a.spec.ts',
+        specs: [
+          {
+            title: 'opens home',
+            file: 'a.spec.ts',
+            tests: [
+              {
+                projectName: 'chromium',
+                results: [{ status: 'passed', duration: 5, attachments: video('/v/a-chromium.webm') }]
+              },
+              { projectName: 'firefox', results: [{ status: 'failed', duration: 7, error: { message: 'boom' } }] }
+            ]
+          }
+        ]
+      },
+      {
+        file: 'b.spec.ts',
+        specs: [
+          {
+            title: 'opens home',
+            file: 'b.spec.ts',
+            tests: [{ results: [{ status: 'passed', duration: 3, attachments: video('/v/b.webm') }] }]
+          }
+        ]
+      }
+    ]
+  });
+  const parsed = parsePlaywrightJsonReport(raw);
+  assert.ok(parsed);
+  assert.deepEqual(
+    parsed.cases.map((c) => [c.title, c.file, c.status]),
+    [
+      ['opens home [chromium]', 'a.spec.ts', 'passed'],
+      ['opens home [firefox]', 'a.spec.ts', 'failed'],
+      ['opens home', 'b.spec.ts', 'passed']
+    ]
+  );
+  assert.deepEqual(
+    parsed.videoPaths.map((v) => [v.caseIndex, v.filePath]),
+    [
+      [0, '/v/a-chromium.webm'],
+      [2, '/v/b.webm']
+    ]
+  );
+});
+
+test('[happy] pruneOldArtifacts removes only old run folders', () => {
+  const dir = makeTempDir();
+  const now = Date.now();
+  const old = path.join(dir, 'run_aaaa11');
+  const fresh = path.join(dir, 'run_bbbb22');
+  const other = path.join(dir, 'keep-me');
+  for (const d of [old, fresh, other]) fs.mkdirSync(d);
+  const longAgo = new Date(now - 10 * 24 * 3600 * 1000);
+  fs.utimesSync(old, longAgo, longAgo);
+  fs.utimesSync(other, longAgo, longAgo);
+  assert.equal(pruneOldArtifacts(dir, 7 * 24 * 3600 * 1000, now), 1);
+  assert.equal(fs.existsSync(old), false);
+  assert.equal(fs.existsSync(fresh), true);
+  assert.equal(fs.existsSync(other), true, 'folders that are not run folders are never touched');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('[notfound] pruneOldArtifacts and dispose are safe when there is nothing to clean or stop', () => {
+  assert.equal(pruneOldArtifacts(path.join(os.tmpdir(), 'mochi-no-such-dir-xyz')), 0);
+  const dir = makeTempDir();
+  const runner = new PlaywrightRunnerService({
+    artifactsDir: path.join(dir, 'art'),
+    authStore: new PlaywrightAuthStore({ baseDir: path.join(dir, 'profiles') })
+  });
+  assert.doesNotThrow(() => runner.dispose());
+  assert.equal(runner.stop().ok, false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('[happy] parseNodeTestLine reads one result line and ignores everything else', () => {
+  assert.deepEqual(parseNodeTestLine('  ✔ opens the app (12.4ms)', 'a.e2e.ts'), {
+    title: 'opens the app',
+    file: 'a.e2e.ts',
+    status: 'passed',
+    durationMs: 12,
+    error: null,
+    videoId: null,
+    steps: []
+  });
+  assert.equal(parseNodeTestLine('not ok 3 - breaks', 'a.e2e.ts')?.status, 'failed');
+  assert.equal(parseNodeTestLine('⚡ Done in 86ms', 'a.e2e.ts'), null);
+  assert.equal(parseNodeTestLine('', 'a.e2e.ts'), null);
 });

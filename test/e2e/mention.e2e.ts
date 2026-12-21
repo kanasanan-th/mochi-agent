@@ -120,7 +120,8 @@ test('[happy] a sent message tells the agent what each @ is, and what was not fo
   await mochi.page.press('#chat-input', 'Escape');
   await mochi.page.press('#chat-input', 'Enter');
   await mochi.page.waitForFunction(
-    () => document.getElementById('chat-messages')?.textContent?.includes('note='),
+    /* The reply is typed one character at a time: wait for its last words, not for the first ones. */
+    () => document.getElementById('chat-messages')?.textContent?.includes('Not found: ghost.ts'),
     null,
     { timeout: 30_000 }
   );

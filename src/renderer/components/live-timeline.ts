@@ -161,15 +161,19 @@ export function mountLiveTimeline(opts: LiveTimelineOptions): LiveTimelineHandle
       steps = res.steps;
       hiddenTotal += res.hiddenCount;
       statusText.textContent =
-        step.kind === 'cmd'
-          ? 'กำลังรันคำสั่ง…'
-          : step.kind === 'file'
-            ? 'กำลังอ่าน/แก้ไขไฟล์…'
-            : step.kind === 'tool'
-              ? 'กำลังใช้เครื่องมือ…'
-              : step.status === 'fail'
-                ? 'พบข้อผิดพลาด'
-                : 'กำลังดำเนินการ…';
+        step.kind === 'skill'
+          ? 'กำลังเรียกใช้ Skill…'
+          : step.kind === 'mcp'
+            ? 'กำลังเรียกใช้ MCP…'
+            : step.kind === 'cmd'
+              ? 'กำลังรันคำสั่ง…'
+              : step.kind === 'file'
+                ? 'กำลังอ่าน/แก้ไขไฟล์…'
+                : step.kind === 'tool'
+                  ? 'กำลังใช้เครื่องมือ…'
+                  : step.status === 'fail'
+                    ? 'พบข้อผิดพลาด'
+                    : 'กำลังดำเนินการ…';
       renderSteps();
     },
     setStopping() {

@@ -38,17 +38,27 @@ test('[edge] the slash menu lists commands and filters as the user types', async
   await page.fill('#chat-input', '');
 });
 
+/* The Playbook button is hidden in the composer: the menu is opened with the /playbook command. */
+const openPlaybookMenu = async (): Promise<void> => {
+  const { page } = mochi;
+  await page.fill('#chat-input', '/playbook');
+  await page.press('#chat-input', 'Enter');
+  await page.waitForSelector('#playbook-menu:not(.hidden)', { timeout: 5000 });
+};
+const playbookLabel = (): Promise<string> =>
+  mochi.page.evaluate(() => document.getElementById('btn-playbook')?.textContent?.trim() ?? '');
+
 test('[happy] starting Playbook with an idea shows a plan widget; approving it moves to the next step', async () => {
   const { page } = mochi;
-  await page.fill('#chat-input', 'plan-test export notes');
-  await page.click('#btn-playbook');
+  await openPlaybookMenu();
+  await page.fill('#chat-input', 'plan-test export notes'); /* the menu uses what is in the box as the idea */
   await page.click('#playbook-menu >> text=เริ่ม Playbook ใหม่');
   await page.waitForSelector('.mochi-widget.mw-plan', { timeout: 30_000 });
   assert.match(await page.innerText('.mw-plan'), /Export notes as Markdown/);
-  assert.match(await page.innerText('#btn-playbook'), /Playbook · 1\/6/);
+  assert.match(await playbookLabel(), /Playbook · 1\/6/);
 
   /* Approving moves the Playbook on only at step 2, so go there from the menu and get the plan for that step. */
-  await page.click('#btn-playbook');
+  await openPlaybookMenu();
   await page.click('#playbook-menu >> text=2. ร่างแผนและรออนุมัติ');
   await page.waitForFunction(
     async () => !(await window.slimeAPI.listJobs()).some((j) => j.status === 'running'),
@@ -58,7 +68,7 @@ test('[happy] starting Playbook with an idea shows a plan widget; approving it m
     }
   );
   await page.waitForTimeout(1500); /* the reply is typed out before the widget can be used */
-  assert.match(await page.innerText('#btn-playbook'), /Playbook · 2\/6/);
+  assert.match(await playbookLabel(), /Playbook · 2\/6/);
 
   await page.locator('.mw-plan >> text=อนุมัติแผน').last().click();
   await page.waitForFunction(

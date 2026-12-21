@@ -18,6 +18,8 @@ export interface ToolsData {
   mcp: McpEntry[];
   skills: ToolEntry[];
   commands: ToolEntry[];
+  mcpSupported?: boolean;
+  warnings?: string[];
 }
 
 /* Shared mutable UI state. One instance; modules import it and read/write its fields. */

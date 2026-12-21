@@ -130,7 +130,25 @@ export interface PwVideoReadResult {
   error?: string;
 }
 
+/* What a run is doing and when each part finished, so the panel can show a timeline instead of one log line. */
+export type PwProgressPhase = 'prepare' | 'build' | 'launch' | 'test' | 'artifacts' | 'done';
+
+export interface PwProgressEntry {
+  runId: string;
+  /* Epoch ms when this happened. */
+  at: number;
+  phase: PwProgressPhase;
+  label: string;
+  state: 'start' | 'done' | 'fail';
+  durationMs?: number;
+  /* Who started the run: the user in the panel, or the agent through the Mochi Playwright MCP. */
+  source: 'user' | 'agent';
+}
+
 export type PwEvent =
   | { type: 'log'; runId: string; text: string }
   | { type: 'login'; state: PwLoginState }
+  | { type: 'progress'; entry: PwProgressEntry }
+  /* The agent asks the user before running the whole suite. Answer with pwAnswerPermission(id, allow). */
+  | { type: 'permission'; id: string; title: string; detail: string }
   | { type: 'result'; result: PwRunResult };

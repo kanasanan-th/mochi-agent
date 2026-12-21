@@ -19,6 +19,21 @@ test('[happy] formatElapsed renders M:SS and clamps negative values to 0:00', ()
 });
 
 test('[happy] logEntryToLiveStep classifies tools, commands, warnings, and errors', () => {
+  const skillStep = logEntryToLiveStep({
+    jobId: 1,
+    level: 'tool',
+    text: '[skill] mochi-capabilities: SKILL.md',
+    time: 98
+  });
+  assert.equal(skillStep?.kind, 'skill');
+  assert.equal(skillStep?.badge, 'skill');
+  assert.equal(skillStep?.text, 'mochi-capabilities: SKILL.md');
+
+  const mcpStep = logEntryToLiveStep({ jobId: 1, level: 'tool', text: '[mcp] supabase_mcp.list_tables', time: 99 });
+  assert.equal(mcpStep?.kind, 'mcp');
+  assert.equal(mcpStep?.badge, 'mcp');
+  assert.equal(mcpStep?.text, 'supabase_mcp.list_tables');
+
   const fileStep = logEntryToLiveStep({ jobId: 1, level: 'tool', text: 'view_file: src/a.ts', time: 100 });
   assert.equal(fileStep?.kind, 'file');
   assert.equal(fileStep?.status, 'run');
