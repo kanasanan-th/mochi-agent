@@ -12,7 +12,7 @@
   --text: #e6e9ef;
   --text-2: #cfd5df;
   --muted: #9aa3b2;
-  --faint: #7a8393;
+  --faint: #939cac;
   --accent: #7cc4f2;
   --accent-ink: #0f2238;
   --user: #2a3a4f;
@@ -2327,8 +2327,8 @@ button {
 }
 
 .file-chip button {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   border: 0;
@@ -4703,7 +4703,7 @@ html.reduce-motion {
   --text-3: #2e384a;
   --text-strong: #0b1220;
   --muted: #4f5b6f;
-  --faint: #5d6a7f;
+  --faint: #59667b;
   --faint-2: #7f8a9c;
   --neutral-3: #c5ccd7;
   --neutral-4: #a9b2c0;
@@ -4985,7 +4985,6 @@ html.reduce-motion {
 }
 
 .fx-crest,
-.fx-inner,
 .fx-canvas {
   display: none;
   pointer-events: none;
@@ -4997,23 +4996,13 @@ html.reduce-motion {
   display: block;
   position: absolute;
   left: 14px;
-  right: 14px;
+  /* An svg does not stretch between left and right by itself: give it the whole width. */
+  width: calc(100% - 28px);
   top: -8px;
   height: 11px;
   z-index: 1;
   overflow: visible;
   animation: fxCrestPulse 3s ease-in-out infinite;
-}
-
-:root[data-chat-effect='arcane'] .fx-inner,
-:root[data-chat-effect='ember'] .fx-inner,
-:root[data-chat-effect='slime'] .fx-inner {
-  display: block;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  z-index: 0;
 }
 
 :root[data-chat-effect='arcane'] .fx-canvas,
@@ -5028,78 +5017,12 @@ html.reduce-motion {
   z-index: 2;
 }
 
-.fx-glow,
-.fx-corners {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
 .fx-host.fx-casting .fx-crest {
   animation-duration: 1.1s;
 }
 
-/* 1. Arcane Mana Barrier */
-:root[data-chat-effect='arcane'] .fx-host {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--syn-folder) 48%, transparent),
-    0 0 18px color-mix(in srgb, var(--syn-folder) 18%, transparent);
-}
-:root[data-chat-effect='arcane'] .fx-host.fx-casting {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--syn-folder) 78%, transparent),
-    0 0 24px color-mix(in srgb, var(--syn-folder) 34%, transparent);
-}
-:root[data-chat-effect='arcane'] .fx-corners {
-  color: var(--syn-folder);
-}
-:root[data-chat-effect='arcane'] .fx-glow {
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--syn-folder) 22%, transparent), transparent 56%),
-    radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--syn-skill) 18%, transparent), transparent 54%);
-}
-
-/* 2. Guild Hearth & Ember */
-:root[data-chat-effect='ember'] .fx-host {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--edit) 48%, transparent),
-    0 0 18px color-mix(in srgb, var(--edit) 16%, transparent);
-}
-:root[data-chat-effect='ember'] .fx-host.fx-casting {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--edit) 78%, transparent),
-    0 0 24px color-mix(in srgb, var(--edit) 32%, transparent);
-}
-:root[data-chat-effect='ember'] .fx-corners {
-  color: var(--edit);
-}
-:root[data-chat-effect='ember'] .fx-glow {
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--edit) 22%, transparent), transparent 56%),
-    radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--danger) 18%, transparent), transparent 54%);
-}
-
-/* 3. Slime Dew & Meadow */
-:root[data-chat-effect='slime'] .fx-host {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ok) 48%, transparent),
-    0 0 18px color-mix(in srgb, var(--ok) 16%, transparent);
-}
-:root[data-chat-effect='slime'] .fx-host.fx-casting {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ok) 78%, transparent),
-    0 0 24px color-mix(in srgb, var(--ok) 32%, transparent);
-}
-:root[data-chat-effect='slime'] .fx-corners {
-  color: var(--ok);
-}
-:root[data-chat-effect='slime'] .fx-glow {
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--ok) 22%, transparent), transparent 56%),
-    radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--syn-folder) 18%, transparent), transparent 54%);
-}
-
+/* The effect is only the wavy crest above the box and the particles that rise from it: no outline, no glow, no corner
+   marks, so the box keeps its plain surface colour (white in the light theme). */
 @keyframes fxCrestPulse {
   0%,
   100% {
@@ -7601,6 +7524,7 @@ html.reduce-motion {
 .pw-timeline-box[open] > summary {
   margin-bottom: 8px;
 }
+
 /* Jobs tab: the tool calls of a job */
 .tc-list {
   display: flex;

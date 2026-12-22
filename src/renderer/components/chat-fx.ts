@@ -17,7 +17,6 @@ interface FxHost {
   form: HTMLFormElement;
   input: HTMLTextAreaElement;
   crest: SVGSVGElement;
-  corners: SVGSVGElement;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D | null;
   particles: Particle[];
@@ -34,7 +33,6 @@ const THEME_CONFIG: Record<
   ActiveEffect,
   {
     crest: (gradId: string) => string;
-    corners: string;
     colors: readonly string[];
     shape: 'diamond' | 'ember' | 'bubble';
   }
@@ -49,12 +47,6 @@ const THEME_CONFIG: Record<
       '</linearGradient></defs>' +
       `<path d="M0,12 Q35,5 70,8 T140,7 T210,5 T280,8 T350,5 T420,8 T490,6 L520,12 L520,14 L0,14 Z" fill="url(#${g})"/>` +
       '<path d="M8,11 Q70,4 140,7 T280,7 T420,6 T512,11" fill="none" stroke="#c8ecff" stroke-opacity="0.6" stroke-width="1.1"/>',
-    corners:
-      '<g stroke="currentColor" stroke-width="1" fill="none" opacity="0.5">' +
-      '<path d="M12,24 L12,12 L24,12"/><circle cx="17" cy="17" r="2"/>' +
-      '<path d="M548,24 L548,12 L536,12"/><circle cx="543" cy="17" r="2"/>' +
-      '<path d="M548,72 L548,84 L536,84"/>' +
-      '</g>',
     colors: ['#8ad8ff', '#b9a8ff', '#dff5ff'],
     shape: 'diamond'
   },
@@ -68,12 +60,6 @@ const THEME_CONFIG: Record<
       '<stop offset="100%" stop-color="#f29b4b" stop-opacity="0.1"/>' +
       '</linearGradient></defs>' +
       `<path d="M0,12 C40,7 70,10 110,6 C155,3 190,10 245,5 C295,2 340,9 395,6 C445,4 480,9 520,12 L520,14 L0,14 Z" fill="url(#${g})"/>`,
-    corners:
-      '<g stroke="currentColor" stroke-width="1.2" fill="none" opacity="0.55">' +
-      '<path d="M10,22 L10,10 L22,10 M14,14 L19,14"/>' +
-      '<path d="M550,22 L550,10 L538,10 M546,14 L541,14"/>' +
-      '<path d="M10,74 L10,86 L22,86"/><path d="M550,74 L550,86 L538,86"/>' +
-      '</g>',
     colors: ['#ffd07a', '#ff944d', '#ff6b4a'],
     shape: 'ember'
   },
@@ -87,11 +73,6 @@ const THEME_CONFIG: Record<
       '</linearGradient></defs>' +
       `<path d="M0,12 Q24,3 48,9 Q76,2 108,8 Q142,3 176,9 Q214,2 252,8 Q290,3 328,9 Q368,2 406,8 Q444,3 480,9 Q502,5 520,12 L520,14 L0,14 Z" fill="url(#${g})"/>` +
       '<path d="M16,9 Q48,5 76,7 M154,7 Q184,4 214,6 M340,7 Q376,3 410,7" fill="none" stroke="#e4fff8" stroke-opacity="0.75" stroke-width="1.3" stroke-linecap="round"/>',
-    corners:
-      '<g stroke="currentColor" stroke-width="1.1" fill="none" opacity="0.52">' +
-      '<circle cx="534" cy="22" r="5"/><circle cx="544" cy="31" r="2.6"/><circle cx="523" cy="15" r="2"/>' +
-      '<circle cx="22" cy="78" r="4"/><circle cx="32" cy="84" r="2"/>' +
-      '</g>',
     colors: ['#8ef2d4', '#8ad6ff', '#d8fff4'],
     shape: 'bubble'
   }
@@ -172,8 +153,8 @@ function frame(): void {
   }
   tick++;
   const cfg = THEME_CONFIG[currentEffect];
-  const rate = casting ? 5 : 13;
-  const maxParticles = casting ? 28 : 14;
+  const rate = casting ? 3 : 6;
+  const maxParticles = casting ? 56 : 32;
 
   for (const host of hosts) {
     const ctx = host.ctx;
@@ -235,19 +216,10 @@ function syncLoop(): void {
 function attachHost(form: HTMLFormElement, input: HTMLTextAreaElement): void {
   form.classList.add('fx-host');
   const crest = makeSvg('fx-crest', '0 0 520 14');
-  const inner = document.createElement('div');
-  inner.className = 'fx-inner';
-  inner.setAttribute('aria-hidden', 'true');
-  const glow = document.createElement('div');
-  glow.className = 'fx-glow';
-  const corners = makeSvg('fx-corners', '0 0 560 96');
-  inner.append(glow, corners);
-
   const canvas = document.createElement('canvas');
   canvas.className = 'fx-canvas';
   canvas.setAttribute('aria-hidden', 'true');
 
-  form.prepend(inner);
   form.prepend(crest);
   form.prepend(canvas);
 
@@ -256,7 +228,6 @@ function attachHost(form: HTMLFormElement, input: HTMLTextAreaElement): void {
     form,
     input,
     crest,
-    corners,
     canvas,
     ctx: canvas.getContext('2d'),
     particles: [],
@@ -269,11 +240,14 @@ function attachHost(form: HTMLFormElement, input: HTMLTextAreaElement): void {
     new ResizeObserver(() => resizeHost(host)).observe(form);
   }
   input.addEventListener('input', () => {
-    if (isAnimating()) spawnParticle(host, true);
+    if (isAnimating()) {
+      spawnParticle(host, true);
+      spawnParticle(host, true);
+    }
   });
   form.addEventListener('submit', () => {
     if (!isAnimating()) return;
-    for (let i = 0; i < 10; i++) spawnParticle(host, true);
+    for (let i = 0; i < 18; i++) spawnParticle(host, true);
   });
 }
 
@@ -289,12 +263,10 @@ export function setChatFxMode(effect: ChatEffect, reduced: boolean): void {
   for (const host of hosts) {
     if (effect === 'none') {
       host.crest.innerHTML = '';
-      host.corners.innerHTML = '';
       clearHost(host);
     } else {
       const cfg = THEME_CONFIG[effect];
       host.crest.innerHTML = cfg.crest(`fx-g-${effect}-${host.id}`);
-      host.corners.innerHTML = cfg.corners;
       host.particles.length = 0;
     }
   }
@@ -307,7 +279,7 @@ export function setChatFxCasting(isCasting: boolean): void {
   for (const host of hosts) {
     host.form.classList.toggle('fx-casting', casting);
     if (casting && isAnimating() && isHostVisible(host)) {
-      for (let i = 0; i < 6; i++) spawnParticle(host, true);
+      for (let i = 0; i < 12; i++) spawnParticle(host, true);
     }
   }
 }

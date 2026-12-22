@@ -1,5 +1,6 @@
 import { formatModelName } from '../logic/model-format';
 import { formatErrorLog } from '../logic/live-timeline';
+import { isErrorReply } from '../logic/reply-status';
 import { iconSvg } from '../libs/icons';
 import { decorateMochiBlocks, lockOldWidgets } from './playbook-ui';
 import { decorateCodeBlocks, renderMarkdown } from '../libs/markdown';
@@ -31,10 +32,6 @@ export function findPrecedingUserText(bubbleEl: Element | null) {
     prev = prev.previousElementSibling;
   }
   return '';
-}
-export function isErrorReply(msg: ChatMessage | null | undefined) {
-  const c = String(msg?.content || '');
-  return msg?.emotion === 'confused' || /No response came back|failed:|Error:/i.test(c);
 }
 
 /* Styles a failed assistant bubble with a clear status header plus Retry and Copy Log actions. */
