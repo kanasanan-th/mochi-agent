@@ -306,7 +306,7 @@ test('[error] listTools reports an unreadable .mcp.json and a bad skill name ins
 });
 
 test('[edge] listTools marks MCP as unsupported for CLIs Mochi cannot read', () => {
-  assert.equal(tools.listTools('agy', null).mcpSupported, false);
+  assert.equal(tools.listTools('opencode', null).mcpSupported, false);
   assert.equal(tools.listTools('claude', null).mcpSupported, true);
 });
 
@@ -317,4 +317,58 @@ test('[happy] claudeMcpArgs: a built-in server is loaded even when the user swit
   const cfg = JSON.parse(fs.readFileSync(m.args[1], 'utf8'));
   assert.deepEqual(Object.keys(cfg.mcpServers), ['mochi-playwright']);
   m.cleanup();
+});
+
+test('[happy] agy servers are read from the global and the workspace file, in both entry shapes, with disabled ones marked', () => {
+  put(
+    '.gemini/config/mcp_config.json',
+    JSON.stringify({
+      mcpServers: {
+        'ms-learn': { type: 'http', url: 'https://learn.microsoft.com/api/mcp' },
+        'by-cli': { serverUrl: 'https://example.com/mcp', headers: { 'X-A': 'b' } },
+        local: { command: 'cmd.exe', args: ['/c', 'echo'], disabled: true }
+      }
+    })
+  );
+  put(
+    'work/proj/.agents/mcp_config.json',
+    JSON.stringify({ mcpServers: { 'only-here': { command: 'node', args: ['s.js'] } } })
+  );
+  const r = tools.listTools('agy', project);
+  assert.equal(r.mcpSupported, true);
+  const by = Object.fromEntries(r.mcp.map((m) => [m.name, m]));
+  assert.deepEqual(Object.keys(by).sort(), ['by-cli', 'local', 'ms-learn', 'only-here']);
+  assert.equal(by['ms-learn'].detail, 'learn.microsoft.com');
+  assert.equal(by['by-cli'].detail, 'example.com', 'serverUrl is read like url');
+  assert.equal(by.local.configuredOff, true);
+  assert.equal(by['only-here'].source, 'project file');
+  assert.equal(by['ms-learn'].switchable, false, 'agy keeps its own on/off state');
+  fs.rmSync(path.join(home, '.gemini/config'), { recursive: true, force: true });
+  fs.rmSync(path.join(home, 'work/proj/.agents/mcp_config.json'));
+});
+
+test('[error] a broken agy or gemini settings file becomes a warning, not a crash', () => {
+  put('.gemini/config/mcp_config.json', '{ nope');
+  put('.gemini/settings.json', '{ also nope');
+  const a = tools.listTools('agy', null);
+  assert.ok(a.warnings.some((w) => /mcp_config\.json is not valid JSON/.test(w)));
+  const g = tools.listTools('gemini', null);
+  assert.ok(g.warnings.some((w) => /settings\.json is not valid JSON/.test(w)));
+  assert.deepEqual(g.mcp, []);
+  fs.rmSync(path.join(home, '.gemini/config'), { recursive: true, force: true });
+  fs.rmSync(path.join(home, '.gemini/settings.json'));
+});
+
+test('[happy] gemini servers come from settings.json, with httpUrl read as the address', () => {
+  put(
+    '.gemini/settings.json',
+    JSON.stringify({
+      theme: 'dark',
+      mcpServers: { remote: { httpUrl: 'https://api.example.com/mcp/' }, proc: { command: 'python3', args: ['s.py'] } }
+    })
+  );
+  const r = tools.listTools('gemini', null);
+  assert.deepEqual(r.mcp.map((m) => m.name).sort(), ['proc', 'remote']);
+  assert.equal(r.mcp.find((m) => m.name === 'remote')?.detail, 'api.example.com');
+  fs.rmSync(path.join(home, '.gemini/settings.json'));
 });

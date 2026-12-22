@@ -5,6 +5,16 @@ import { state } from '../store/state';
 import { showNotice } from '../components/notice';
 import { openFileInInspector } from '../components/right-inspector';
 import { refreshTools } from './tools';
+import { MCP_AGENTS, MCP_AGENT_CAPS, type McpAgent } from '../../shared/types/mcp-global';
+import {
+  agentMcpNote,
+  agentOfProvider,
+  buildAgentMcpDraft,
+  emptyAgentMcpForm,
+  joinArgs,
+  type AgentMcpForm
+} from '../logic/mcp-form';
+import type { McpEntry } from '../../shared/types/slime-api';
 import { switchTab } from './shell';
 import type {
   InstructionRule,
@@ -62,6 +72,14 @@ let skillDraft: { name: string; scope: SkillScope; description: string; body: st
   scope: 'project'
 };
 let skillAuditReport: SkillAuditReport | null = null;
+/* Adding a server to an agent's own configuration (global): the form, the command shown for confirmation, the list of
+   that agent's servers (read on demand) and the one being removed (asked twice). */
+let agentForm: AgentMcpForm | null = null;
+let agentPreview: { command: string; cwd: string } | null = null;
+let agentList: { agent: McpAgent; items: McpEntry[]; loading: boolean } | null = null;
+let agentRemoving = '';
+/* The result of the last action, shown inside the card: a notice goes to the chat, which is hidden on this page. */
+let agentMessage: { text: string; ok: boolean } | null = null;
 let mcpDraft: {
   name: string;
   transport: McpTransport;
@@ -861,7 +879,290 @@ function renderMcpTab(data: PluginStudioState): HTMLElement {
   });
 
   grid.append(left, right);
-  return grid;
+  const stack = el('div', 'plug-stack');
+  stack.append(grid, renderAgentMcpCard(data));
+  return stack;
+}
+
+/* `silent` is for calls made while the page is being drawn: it must not draw again before the list has arrived. */
+async function loadAgentList(agent: McpAgent, projectPath: string | null, silent = false): Promise<void> {
+  agentList = { agent, items: [], loading: true };
+  if (!silent) renderPlugins();
+  const res = await api.listTools(agent, projectPath || '').catch(() => null);
+  agentList = { agent, items: res?.mcp ?? [], loading: false };
+  renderPlugins();
+}
+
+/* ---- MCP servers in an agent's own configuration (global) ---- */
+function renderAgentMcpCard(data: PluginStudioState): HTMLElement {
+  const card = el('div', 'plug-card');
+  if (!agentForm) agentForm = emptyAgentMcpForm(agentOfProvider(state.settings.provider) ?? 'agy');
+  const form = agentForm;
+  const caps = MCP_AGENT_CAPS[form.agent];
+
+  const hd = el('div', 'plug-card-hd');
+  hd.append(el('h3', '', 'MCP ของ Agent (Global)'), el('span', 'plug-badge', 'เพิ่มผ่านคำสั่ง mcp ของ CLI'));
+  card.appendChild(hd);
+  card.appendChild(
+    el(
+      'p',
+      'muted',
+      'เพิ่ม ลบ หรือเปิด/ปิด MCP ในการตั้งค่าของ Agent เอง (ใช้ได้ทุกโปรเจกต์) Mochi รันคำสั่ง mcp ของ CLI นั้นให้ ไม่แก้ไฟล์ตั้งค่าเอง และแสดงคำสั่งเต็มให้ยืนยันก่อนทุกครั้ง'
+    )
+  );
+
+  /* The bundled web tools: the form is filled in, and the person still sees the command and confirms it. */
+  const web = el('div', 'plug-row2');
+  const webBtn = el('button', 'btn mini', 'ติดตั้ง mochi-web (ค้นเว็บ) ให้ Agent นี้');
+  webBtn.type = 'button';
+  webBtn.title =
+    'web_search และ web_fetch ไม่ต้องมี API key: ข้อความค้นหาและ URL ที่ Agent สั่งจะถูกส่งออกไปยังเว็บ (DuckDuckGo, Wikipedia ฯลฯ)';
+  webBtn.addEventListener('click', async () => {
+    const p = await api.getMochiWebPreset();
+    if (!p.ok) {
+      agentMessage = { ok: false, text: p.error };
+    } else {
+      agentForm = {
+        ...form,
+        scope: 'global',
+        name: p.name,
+        transport: 'stdio',
+        command: p.command,
+        argsText: joinArgs(p.args),
+        envText: '',
+        headersText: ''
+      };
+      agentPreview = null;
+      agentMessage = {
+        ok: p.nodeFound,
+        text: p.nodeFound
+          ? 'เตรียมค่า mochi-web ให้แล้ว กด "ดูคำสั่งก่อนเพิ่ม" เพื่อตรวจก่อนติดตั้ง'
+          : 'ไม่พบ node ใน PATH: Agent จะเริ่ม mochi-web ไม่ได้จนกว่าจะติดตั้ง Node.js'
+      };
+    }
+    renderPlugins();
+  });
+  web.append(webBtn, el('span', 'muted', 'ให้ Agent ค้นเว็บและอ่านหน้าเว็บได้ (ไม่ต้องมี API key)'));
+  card.appendChild(web);
+
+  const pick = el('div', 'plug-row2');
+  const agentLabel = el('label', 'plug-field', 'Agent');
+  const agentSel = el('select', 'plug-input');
+  for (const a of MCP_AGENTS) {
+    const opt = el('option', '', MCP_AGENT_CAPS[a].label);
+    opt.value = a;
+    if (form.agent === a) opt.selected = true;
+    agentSel.appendChild(opt);
+  }
+  agentSel.addEventListener('change', () => {
+    const next = MCP_AGENTS.find((a) => a === agentSel.value) ?? 'agy';
+    agentForm = { ...form, agent: next, scope: 'global' };
+    agentPreview = null;
+    agentRemoving = '';
+    agentMessage = null;
+    void loadAgentList(next, data.projectPath);
+  });
+  agentLabel.appendChild(agentSel);
+  const scopeLabel = el('label', 'plug-field', 'ขอบเขต');
+  const scopeSel = el('select', 'plug-input');
+  for (const s of caps.scopes) {
+    const opt = el('option', '', s === 'global' ? 'Global (ทุกโปรเจกต์)' : 'Project (โฟลเดอร์ที่เลือก)');
+    opt.value = s;
+    if (form.scope === s) opt.selected = true;
+    scopeSel.appendChild(opt);
+  }
+  scopeSel.addEventListener('change', () => {
+    form.scope = scopeSel.value === 'project' ? 'project' : 'global';
+    agentPreview = null;
+    renderPlugins();
+  });
+  scopeLabel.appendChild(scopeSel);
+  pick.append(agentLabel, scopeLabel);
+  card.appendChild(pick);
+
+  /* The servers that agent already has. */
+  if (!agentList || agentList.agent !== form.agent) void loadAgentList(form.agent, data.projectPath, true);
+  const list = el('div', 'plug-list');
+  if (!agentList || agentList.loading) list.appendChild(el('p', 'muted', 'กำลังอ่านรายการ…'));
+  else if (!agentList.items.length) list.appendChild(el('p', 'muted', `ยังไม่พบ MCP server ของ ${caps.label}`));
+  for (const m of agentList?.items ?? []) {
+    const row = el('div', 'plug-item');
+    const meta = el('div', 'plug-item-meta');
+    const t = el('div', 'plug-item-title');
+    t.append(
+      el('span', 'plug-pill mcp', m.source),
+      el('span', '', m.name),
+      el('span', `plug-pill ${m.configuredOff ? '' : 'ok'}`, m.configuredOff ? 'off' : 'on')
+    );
+    meta.append(t, el('div', 'plug-item-desc mono', m.detail || ''));
+    row.appendChild(meta);
+    /* Only servers in the agent's own user or project settings can be changed here. */
+    const own = m.source === 'user' || (form.agent === 'gemini' && m.source === 'project file');
+    if (own) {
+      if (caps.toggle) {
+        const tog = el('button', 'btn mini', m.configuredOff ? 'Enable' : 'Disable');
+        tog.type = 'button';
+        tog.title = `${form.agent} mcp ${m.configuredOff ? 'enable' : 'disable'} ${m.name}`;
+        tog.addEventListener('click', async () => {
+          const res = await api.toggleMcpInAgent(form.agent, m.name, Boolean(m.configuredOff));
+          agentMessage = { ok: res.ok, text: res.ok ? `${m.configuredOff ? 'เปิด' : 'ปิด'} "${m.name}" แล้ว` : res.error };
+          await afterAgentChange(data);
+        });
+        row.appendChild(tog);
+      }
+      const confirming = agentRemoving === `${form.agent}:${m.name}`;
+      const del = el('button', `btn mini ${confirming ? 'danger' : ''}`, confirming ? 'ยืนยันลบ' : 'Remove');
+      del.type = 'button';
+      del.title = `${form.agent} mcp remove ${m.name}`;
+      del.addEventListener('click', async () => {
+        if (!confirming) {
+          agentRemoving = `${form.agent}:${m.name}`;
+          renderPlugins();
+          return;
+        }
+        agentRemoving = '';
+        const scope = form.agent === 'gemini' && m.source === 'project file' ? 'project' : 'global';
+        const res = await api.removeMcpFromAgent(form.agent, scope, m.name, data.projectPath);
+        agentMessage = { ok: res.ok, text: res.ok ? `ลบ "${m.name}" แล้ว` : res.error };
+        await afterAgentChange(data);
+      });
+      row.appendChild(del);
+    }
+    list.appendChild(row);
+  }
+  card.appendChild(list);
+
+  /* The form. */
+  const f = el('form', 'plug-form');
+  /* Editing a field makes the shown command stale: the confirm button is switched off until it is previewed again. */
+  const staleCheck = (): void => {
+    if (!agentPreview) return;
+    agentPreview = null;
+    f.querySelector('.plug-cmd')?.classList.add('stale');
+    f.querySelectorAll<HTMLButtonElement>('button[data-confirm]').forEach((b) => {
+      b.disabled = true;
+      b.title = 'แก้ไขแล้ว: กดดูคำสั่งใหม่ก่อน';
+    });
+  };
+  const row = el('div', 'plug-row2');
+  const nameLabel = el('label', 'plug-field', 'Server Name (a-z, 0-9, -)');
+  const nameInput = el('input', 'plug-input mono');
+  nameInput.value = form.name;
+  nameInput.placeholder = 'filesystem';
+  nameInput.addEventListener('input', () => {
+    form.name = nameInput.value;
+    staleCheck();
+  });
+  nameLabel.appendChild(nameInput);
+  const trLabel = el('label', 'plug-field', 'Transport');
+  const trSel = el('select', 'plug-input');
+  for (const [val, txt] of [
+    ['stdio', 'Stdio (Local Command)'],
+    ['http', 'HTTP (Remote URL)']
+  ]) {
+    const opt = el('option', '', txt);
+    opt.value = val;
+    if (form.transport === val) opt.selected = true;
+    trSel.appendChild(opt);
+  }
+  trSel.addEventListener('change', () => {
+    form.transport = trSel.value === 'http' ? 'http' : 'stdio';
+    agentPreview = null;
+    renderPlugins();
+  });
+  trLabel.appendChild(trSel);
+  row.append(nameLabel, trLabel);
+  f.appendChild(row);
+
+  const field = (label: string, key: keyof AgentMcpForm, placeholder: string, area = false): HTMLElement => {
+    const wrap = el('label', 'plug-field', label);
+    const input = area ? el('textarea', 'plug-input mono') : el('input', 'plug-input mono');
+    input.value = String(form[key] ?? '');
+    input.placeholder = placeholder;
+    input.addEventListener('input', () => {
+      (form as unknown as Record<string, string>)[key] = input.value;
+      staleCheck();
+    });
+    if (input instanceof HTMLTextAreaElement) input.rows = 3;
+    wrap.appendChild(input);
+    return wrap;
+  };
+  if (form.transport === 'http') {
+    f.appendChild(field('Server URL (http:// or https://)', 'url', 'https://learn.microsoft.com/api/mcp'));
+    if (caps.headers) f.appendChild(field('Headers (Key: value ทีละบรรทัด)', 'headersText', 'X-Team: platform', true));
+    else f.appendChild(field('Bearer token variable (ชื่อตัวแปร ไม่ใช่ token)', 'bearerTokenEnvVar', 'API_TOKEN'));
+  } else {
+    const cmd = el('div', 'plug-row2');
+    cmd.append(
+      field('Command', 'command', 'npx'),
+      field('Args (space-separated)', 'argsText', '-y @modelcontextprotocol/server-filesystem .')
+    );
+    f.appendChild(cmd);
+    f.appendChild(
+      field(
+        'Env Vars (KEY=value ทีละบรรทัด)',
+        'envText',
+        caps.envReferences ? 'API_TOKEN=${MY_API_TOKEN}' : 'LOG_LEVEL=info',
+        true
+      )
+    );
+  }
+  f.appendChild(el('div', 'plug-alert ok', agentMcpNote(form.agent)));
+  if (agentMessage) f.appendChild(el('div', `plug-alert ${agentMessage.ok ? 'ok' : 'warn'}`, agentMessage.text));
+
+  if (agentPreview) {
+    f.appendChild(el('div', 'plug-field', 'คำสั่งที่จะรัน (ตรวจให้แน่ใจก่อนยืนยัน)'));
+    f.appendChild(el('pre', 'plug-cmd mono', agentPreview.command));
+  }
+
+  const acts = el('div', 'plug-actions');
+  if (!agentPreview) {
+    const prev = el('button', 'btn mini primary', 'ดูคำสั่งก่อนเพิ่ม');
+    prev.type = 'submit';
+    acts.appendChild(prev);
+  } else {
+    const ok = el('button', 'btn mini primary', 'ยืนยันและเพิ่ม');
+    ok.type = 'button';
+    ok.dataset.confirm = '1';
+    const shown = agentPreview.command;
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      const res = await api.addMcpToAgent(buildAgentMcpDraft(form), data.projectPath, shown);
+      if (res.ok) {
+        agentMessage = { ok: true, text: `เพิ่ม "${form.name.trim()}" ให้ ${caps.label} แล้ว` };
+        agentForm = emptyAgentMcpForm(form.agent);
+        agentPreview = null;
+        await afterAgentChange(data);
+      } else {
+        agentMessage = { ok: false, text: res.error };
+        agentPreview = null;
+        renderPlugins();
+      }
+    });
+    const cancel = el('button', 'btn mini', 'ยกเลิก');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => {
+      agentPreview = null;
+      renderPlugins();
+    });
+    acts.append(ok, cancel);
+  }
+  f.appendChild(acts);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    agentMessage = null;
+    const res = await api.previewMcpAdd(buildAgentMcpDraft(form), data.projectPath);
+    if (res.ok) agentPreview = { command: res.command, cwd: res.cwd };
+    else agentMessage = { ok: false, text: res.error };
+    renderPlugins();
+  });
+  card.appendChild(f);
+  return card;
+}
+
+async function afterAgentChange(data: PluginStudioState): Promise<void> {
+  await refreshTools();
+  if (agentForm) await loadAgentList(agentForm.agent, data.projectPath);
 }
 
 /* ---- Tab 4: Instructions & AGENTS.md ---- */

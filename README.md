@@ -78,6 +78,9 @@ Mochi เปิดเซิร์ฟเวอร์ MCP ในเครื่อ
 
 Agent ถูกสั่งให้เทสฟีเจอร์ที่ทำก่อนและไม่รันทั้งชุดเอง โหมด Ask รันเทสไม่ได้ และการรันของ Agent แสดงในแท็บ Playwright ทันที (ตอนนี้รองรับเฉพาะ Claude Code)
 
+### 4.1 ให้ Agent ค้นเว็บ (MCP `mochi-web`)
+เซิร์ฟเวอร์ MCP ที่ไม่ต้องมี API key ให้ Agent ทุกตัว (agy, Claude Code, Codex, Gemini CLI) ใช้ `web_search` (DuckDuckGo, Wikipedia, Hacker News, GitHub, arXiv) และ `web_fetch` (อ่านหน้าเว็บเป็นข้อความ) กดติดตั้งได้จาก Plugin Studio แท็บ MCP พร้อมตัวกัน SSRF และติดป้ายผลทุกอย่างเป็นข้อมูลที่ไม่เชื่อถือ มี skill `web-research` บอกวิธีค้นคว้าให้เชื่อถือได้
+
 ### 5. ซีนต่อสู้ ระบบ RPG และผู้ช่วยประจำวัน
 - **สไลม์ 3 มิติ (Three.js):** ตาที่มองตามเมาส์ทั่วจอ, squash & stretch, สกินธาตุ 5 สีปลดล็อกตามเลเวล และแอนิเมชันเปิด/ปิดแชท
 - **ซีนต่อสู้และ RPG:** ระหว่างที่ Agent ทำงาน สไลม์สู้กับมอนสเตอร์ (Swee, Ghost, Golem, Bat Beastman, Dragon) พร้อม XP, เลเวล, ภารกิจรายวัน, สตรีค, ตำรามอนสเตอร์ และ achievement 46 รายการ (`/achievements`)
@@ -85,7 +88,7 @@ Agent ถูกสั่งให้เทสฟีเจอร์ที่ท�
 - **Productivity Companion (`/focus`):** Pomodoro (25/5/15), Focus Mode, Tasks & Daily Goals, Habits, Reminders, Quick Notes และสถิติ 7 วัน
 - **Companion & Privacy:** แนะนำเรื่อง git/พักสายตา/clipboard error (opt-in), Meeting Auto-Quiet บน Windows (opt-in ไม่เก็บชื่อหน้าต่าง) และบุคลิกสไลม์ 4 แบบ
 - **Settings:** ธีม `Dark`, `Light`, `Midnight`, `Auto`, สีเน้น, ขนาดตัวอักษร, ความโปร่งใส, เสียง และ hotkey
-- **Plugin Studio (`/plugins`):** จัดการ Plugin Bundles, Skills Builder (`.agents/skills/`), MCP Servers (`.mcp.json` บล็อก secret จริงให้ใช้ `${ENV_VAR}`) และ Custom Instructions / `AGENTS.md`
+- **Plugin Studio (`/plugins`):** จัดการ Plugin Bundles, Skills Builder (`.agents/skills/`), MCP Servers (`.mcp.json` บล็อก secret จริงให้ใช้ `${ENV_VAR}`, และเพิ่ม/ลบ MCP ในการตั้งค่า global ของ agy, Claude Code, Codex, Gemini CLI ผ่านคำสั่ง `mcp` ของ CLI นั้นหลังยืนยันคำสั่งเต็ม) และ Custom Instructions / `AGENTS.md`
 
 ---
 

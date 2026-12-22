@@ -133,6 +133,12 @@ const slimeAPI = {
   deletePluginSkill: (name, scope, projectPath) => invoke('plugins:delete-skill', { name, scope, projectPath }),
   savePluginMcp: (draft, projectPath) => invoke('plugins:save-mcp', { draft, projectPath }),
   deletePluginMcp: (name, projectPath) => invoke('plugins:delete-mcp', { name, projectPath }),
+  previewMcpAdd: (draft, projectPath) => invoke('plugins:mcp-preview', { draft, projectPath }),
+  addMcpToAgent: (draft, projectPath, command) => invoke('plugins:mcp-add', { draft, projectPath, command }),
+  removeMcpFromAgent: (agent, scope, name, projectPath) =>
+    invoke('plugins:mcp-remove', { agent, scope, name, projectPath }),
+  toggleMcpInAgent: (agent, name, enabled) => invoke('plugins:mcp-toggle', { agent, name, enabled }),
+  getMochiWebPreset: () => invoke('plugins:mochi-web-preset'),
   savePluginInstruction: (draft, projectPath) => invoke('plugins:save-instruction', { draft, projectPath }),
   togglePluginInstruction: (id, enabled) => invoke('plugins:toggle-instruction', { id, enabled }),
   deletePluginInstruction: (id) => invoke('plugins:delete-instruction', { id }),

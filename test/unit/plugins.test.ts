@@ -202,6 +202,12 @@ test('[happy] [error] [notfound] mcp: saves stdio/http servers to .mcp.json and 
       env.proj
     );
     assert.equal(r2.ok, true);
+    /* Claude Code skips an entry that has a url but no type, so the file must say it is http. */
+    const written = JSON.parse(fs.readFileSync(path.join(env.proj, '.mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, Record<string, unknown>>;
+    };
+    assert.deepEqual(written.mcpServers['ms-learn'], { type: 'http', url: 'https://learn.microsoft.com/api/mcp' });
+    assert.equal(written.mcpServers['fs-local'].command, 'npx');
 
     const st = getPluginStudioState(env.db, env.proj, env.home);
     assert.equal(st.mcps.length, 2);

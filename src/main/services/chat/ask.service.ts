@@ -4,7 +4,8 @@ import { ACTIVITY_LIMITS, type Activity, type ActivityLogLine } from '../../../s
 import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload, ToolActivity } from '../../types/chat.types';
 import { expandSlash, listTools } from '../tools.service';
 import { getPwMcpBridge } from '../playwright/mcp-bridge.service';
-import { PW_TESTING_POLICY, buildConversationPrompt, formatAvailableTools } from './prompt.service';
+import { buildConversationPrompt, formatAvailableTools } from './prompt.service';
+import { formatToolGuide } from '../tool-guide';
 import { claudeDisallowedTools, enforceProtected, loadPolicy, policyPrompt } from '../policy.service';
 import { parseSlimeJson } from './reply-parser.service';
 import { redactSecrets } from './stream-parser.service';
@@ -231,10 +232,9 @@ export async function askAI({
   try {
     availableTools = formatAvailableTools(listTools(provider, userRoot), mcpOn);
   } catch {}
-  if (provider === 'claude' && workspace.root && getPwMcpBridge()) {
-    availableTools = [availableTools, PW_TESTING_POLICY].filter(Boolean).join('\n\n');
-  }
-  availableTools = [availableTools, policyText].filter(Boolean).join('\n\n');
+  const guideOn = new Set<string>(mcpOn || []);
+  if (provider === 'claude' && workspace.root && getPwMcpBridge()) guideOn.add('mochi-playwright');
+  availableTools = [availableTools, formatToolGuide(guideOn, mode), policyText].filter(Boolean).join('\n\n');
 
   const prompt = buildConversationPrompt(
     text,

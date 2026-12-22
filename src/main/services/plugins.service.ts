@@ -608,7 +608,8 @@ export function saveMcpServer(rawDraft: unknown, projectPath: string | null): Pl
       : {};
   const entry: Record<string, unknown> =
     transport === 'http'
-      ? { url, ...(env && Object.keys(env).length ? { env } : {}) }
+      ? /* Claude Code reads an entry with a url but no type as a stdio server and skips it, so the type is required. */
+        { type: 'http', url }
       : {
           command,
           ...(args && args.length ? { args } : {}),

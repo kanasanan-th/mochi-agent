@@ -49,6 +49,7 @@
 | `src/renderer/logic/playbook.ts` + `components/playbook-ui.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
 | `src/shared/types/productivity.ts` + `main/validation/productivity.validation.ts` + `main/services/productivity.service.ts` + `main/ipc/productivity.ipc.ts` + `renderer/logic/pomodoro.ts` + `renderer/pages/productivity.ts` | Productivity Companion: Pomodoro timer, Focus Mode, Tasks & Daily Goals, Quick Notes, สถิติ 7 วัน เก็บใน settings store และเชื่อม XP กับ progression | settings, progression |
 | `src/shared/types/playwright.ts` + `main/validation/playwright.validation.ts` + `main/services/playwright/*` + `main/ipc/playwright.ipc.ts` + `renderer/logic/playwright.ts` + `renderer/components/playwright-panel.ts` | Playwright Testing: ตรวจ browser runtime, ซิงก์ไฟล์เทสของโปรเจกต์, จัดการ Auth Profile เข้ารหัสด้วย `safeStorage` ใน `userData`, รันเทสพร้อมบันทึกวิดีโอ `.webm`, เล่น Video Replay และเปิดเป้าหมายเว็บใน Built-in Browser | playwright, safeStorage, child_process |
+- `src/main/services/web/*`: MCP `mochi-web` (web_search, web_fetch) เป็นโพรเซส stdio แยกที่ Agent เรียก (`mochi-web-server.ts` build เป็น `dist-electron/mochi-web-mcp.cjs`): `ip-guard.ts` และ `safe-fetch.service.ts` กัน SSRF, `html-text.ts` แปลงหน้าเว็บเป็นข้อความ, `web-search.service.ts` ค้นแบบไม่ใช้คีย์, `web-mcp.service.ts` นิยามเครื่องมือ
 
 ## การไหลของข้อมูลทางธุรกิจ
 

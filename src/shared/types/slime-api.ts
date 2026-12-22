@@ -15,6 +15,14 @@ import type {
   WorktreeRemoteData,
   WorktreeResult
 } from './worktree';
+import type {
+  McpAgent,
+  McpGlobalDraft,
+  McpGlobalPreview,
+  McpGlobalResult,
+  McpScope,
+  MochiWebPreset
+} from './mcp-global';
 import type { Prefs } from '../prefs';
 import type {
   NewHabitInput,
@@ -793,6 +801,17 @@ export interface SlimeAPI {
   deletePluginSkill(name: string, scope: SkillScope, projectPath: string | null): Promise<PluginActionResult>;
   savePluginMcp(draft: McpServerDraft, projectPath: string | null): Promise<PluginActionResult<{ filePath: string }>>;
   deletePluginMcp(name: string, projectPath: string | null): Promise<PluginActionResult>;
+  /* Servers in a CLI's own configuration (agy, claude, codex, gemini), added by running that CLI's "mcp" command. */
+  previewMcpAdd(draft: McpGlobalDraft, projectPath: string | null): Promise<McpGlobalPreview>;
+  addMcpToAgent(draft: McpGlobalDraft, projectPath: string | null, command: string): Promise<McpGlobalResult>;
+  removeMcpFromAgent(
+    agent: McpAgent,
+    scope: McpScope,
+    name: string,
+    projectPath: string | null
+  ): Promise<McpGlobalResult>;
+  toggleMcpInAgent(agent: McpAgent, name: string, enabled: boolean): Promise<McpGlobalResult>;
+  getMochiWebPreset(): Promise<MochiWebPreset>;
   savePluginInstruction(
     draft: InstructionRuleDraft,
     projectPath: string | null

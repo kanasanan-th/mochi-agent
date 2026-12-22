@@ -173,12 +173,6 @@ ${parts.join('\n')}
 - Do NOT search the disk (SKILL.md files, scripts, MCP config) to discover skills or MCP servers; this list is authoritative. To use a skill, set "use_skill" to its name in your JSON reply (Mochi loads it and runs the task again); commands are started by the user typing /name.`;
 }
 
-/* Shown when Mochi's Playwright MCP server is available to the agent (Claude Code with a project open). */
-export const PW_TESTING_POLICY = `TESTING (MCP server "mochi-playwright"):
-- After you build or change a feature, test THAT feature first: list_tests, then run_test with the test file that covers it. Report what you ran and the result.
-- Never run the whole suite on your own. run_all_tests asks the user for permission and may be refused; use it only when the user asked for the full suite.
-- If a feature has no test file, say so and offer to write one instead of running unrelated tests.`;
-
 export function buildConversationPrompt(
   userText: string,
   history: HistoryMessage[],

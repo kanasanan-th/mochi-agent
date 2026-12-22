@@ -7,6 +7,7 @@
    - run_test accepts only a file from the project's synced test list; running the whole suite always asks the user;
    - Ask mode is read-only, so it may only list tests and read the last result. */
 import crypto from 'node:crypto';
+import { guideInstructions } from '../tool-guide';
 import http from 'node:http';
 import type { PwProjectSyncResult, PwRunRequest, PwRunResult } from '../../../shared/types/playwright';
 
@@ -196,8 +197,7 @@ export async function handleMcpMessage(msg: unknown, scope: PwMcpScope, deps: Pw
         protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-03-26',
         capabilities: { tools: {} },
         serverInfo: { name: PW_MCP_SERVER_NAME, version: '1.0.0' },
-        instructions:
-          'Test only the feature you changed: list_tests, then run_test with that file. run_all_tests asks the user first.'
+        instructions: guideInstructions('playwright')
       });
     case 'ping':
       return ok({});

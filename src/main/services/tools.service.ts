@@ -159,9 +159,65 @@ function codexMcpDefinitions(): Record<string, McpDefinition> {
   return defs;
 }
 
+/* Reads the "mcpServers" object of a JSON file into `defs` (a name found earlier wins). A remote server may call its
+   address url, serverUrl or httpUrl; the rest of the app only knows url. Returns false when the file is broken. */
+function addJsonServers(defs: Record<string, McpDefinition>, file: string, source: ToolSource): boolean {
+  const text = readText(file);
+  if (!text || !text.trim()) return true;
+  let servers: Record<string, unknown>;
+  try {
+    servers = asRecord(asRecord(JSON.parse(text)).mcpServers);
+  } catch {
+    return false;
+  }
+  for (const [name, raw] of Object.entries(servers)) {
+    if (name in defs || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const def: McpServerDef = { ...(raw as Record<string, unknown>) };
+    const url = [def.url, def.serverUrl, def.httpUrl].find((u) => typeof u === 'string' && u);
+    if (url) def.url = url;
+    defs[name] = { def, source, enabled: (raw as Record<string, unknown>).disabled !== true };
+  }
+  return true;
+}
+
+/* Antigravity (agy): ~/.gemini/config/mcp_config.json for every project, <project>/.agents/mcp_config.json for one. */
+function agyMcpDefinitions(projectPath?: string | null): Record<string, McpDefinition> {
+  const defs: Record<string, McpDefinition> = {};
+  if (projectPath && !addJsonServers(defs, path.join(projectPath, '.agents', 'mcp_config.json'), 'project file')) {
+    warn('.agents/mcp_config.json is not valid JSON, so its MCP servers are not listed');
+  }
+  if (!addJsonServers(defs, path.join(home, '.gemini', 'config', 'mcp_config.json'), 'user')) {
+    warn('~/.gemini/config/mcp_config.json is not valid JSON, so its MCP servers are not listed');
+  }
+  return defs;
+}
+
+/* Gemini CLI: "mcpServers" in ~/.gemini/settings.json (user) and <project>/.gemini/settings.json (project). */
+function geminiMcpDefinitions(projectPath?: string | null): Record<string, McpDefinition> {
+  const defs: Record<string, McpDefinition> = {};
+  if (projectPath && !addJsonServers(defs, path.join(projectPath, '.gemini', 'settings.json'), 'project file')) {
+    warn('.gemini/settings.json is not valid JSON, so its MCP servers are not listed');
+  }
+  if (!addJsonServers(defs, path.join(home, '.gemini', 'settings.json'), 'user')) {
+    warn('~/.gemini/settings.json is not valid JSON, so its MCP servers are not listed');
+  }
+  return defs;
+}
+
+/* Which CLIs keep MCP servers where Mochi can read them. */
+export const MCP_READABLE_PROVIDERS = ['claude', 'codex', 'agy', 'gemini'];
+
 function listMcp(provider: string, projectPath?: string | null): McpListing[] {
   const defs: Record<string, McpDefinition> =
-    provider === 'claude' ? claudeMcpDefinitions(projectPath) : provider === 'codex' ? codexMcpDefinitions() : {};
+    provider === 'claude'
+      ? claudeMcpDefinitions(projectPath)
+      : provider === 'codex'
+        ? codexMcpDefinitions()
+        : provider === 'agy'
+          ? agyMcpDefinitions(projectPath)
+          : provider === 'gemini'
+            ? geminiMcpDefinitions(projectPath)
+            : {};
   return Object.entries(defs).map(([name, d]) => ({
     name,
     detail: hintFor(d.def),
@@ -345,7 +401,7 @@ function listTools(provider: string, projectPath?: string | null): ToolsListing 
     return {
       mcp: listMcp(provider, projectPath),
       /* Only Claude Code and Codex keep MCP servers where Mochi can read them. */
-      mcpSupported: provider === 'claude' || provider === 'codex',
+      mcpSupported: MCP_READABLE_PROVIDERS.includes(provider),
       skills: listSkills(projectPath, provider).map(strip),
       commands: listCommands(projectPath).map(strip),
       warnings

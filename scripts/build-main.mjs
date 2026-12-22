@@ -13,7 +13,9 @@ fs.rmSync(out, { recursive: true, force: true });
 await build({
   entryPoints: {
     main: path.join(root, 'src/main/index.ts'),
-    preload: path.join(root, 'src/main/preload/index.ts')
+    preload: path.join(root, 'src/main/preload/index.ts'),
+    /* A separate program: an agent CLI starts it with plain node as the "mochi-web" MCP server. */
+    'mochi-web-mcp': path.join(root, 'src/main/services/web/mochi-web-server.ts')
   },
   outdir: out,
   outExtension: { '.js': '.cjs' },
