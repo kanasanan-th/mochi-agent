@@ -16,6 +16,7 @@
 | ติดตั้ง dependency ในโฟลเดอร์งาน และประตูตรวจก่อน Commit | done | ติดตั้งจาก lockfile (ปิด install script เป็นค่าเริ่มต้น), `requireChecks` ต้องผ่านบนไฟล์ชุดเดียวกันก่อน Commit, สคริปต์ที่งานแก้ไม่ถูกเชื่อถือ | เทส `worktree-setup`, `job-checks`, `policy` และ e2e `worktree` |
 | งาน Edit ในสาขาแยก (worktree) + commit/push | done | แต่ละงานมีสาขาและโฟลเดอร์ของตัวเอง, commit เฉพาะไฟล์ที่เลือก, push, ลิงก์หน้า PR, ทิ้งงาน | เทส `git-worktree` และ e2e `worktree` |
 | ผู้ช่วยแบบอ่านอย่างเดียว (Sub Agent) | in-progress | Agent หลักเสนอผู้ช่วย ≤3 ตัว ผู้ใช้อนุญาตทุกครั้ง Mochi ตรวจผลก่อนรวม และมีปุ่ม “ทำอะไรต่อ” (เฉพาะ `agy`) | เทส `helpers-validation`, `helpers-flow`; ไฟล์ในโปรเจกต์ไม่เปลี่ยน |
+| บันทึกของแชท (สรุปประวัติอัตโนมัติ) | done | Agent จำข้อตกลงได้เมื่อแชทยาว โดยไม่เรียกโมเดลเพิ่ม ดู แก้ และล้างได้ในการ์ด Context | เทส `chat-notes` และ e2e `chat-notes`; ถามเรื่องที่ตกลงไว้ 20 ข้อความก่อนแล้วตอบถูก |
 | Memory ข้ามแชท | done | จำสิ่งที่ผู้ใช้บอกเอง ลบได้ (`/memory`) | เทส `database`, `cli-runner` |
 | ภาพหน้าจอเป็น context | done | แคปจอ/วางรูปเป็นไฟล์แนบ (Ctrl+Alt+S) | เทส `capture` |
 | สไลม์ 3 มิติและฉากต่อสู้ | done | สไลม์โปร่งแสง, มอนสเตอร์ 5 ชนิด, พื้นป่า, intro วาร์ป | ตรวจใน sandbox + e2e `system` |

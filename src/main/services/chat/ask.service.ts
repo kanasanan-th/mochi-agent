@@ -35,6 +35,7 @@ export async function askAI({
   scopePath = '',
   text,
   history = [],
+  chatNotes = '',
   providerInfo = null,
   mode = 'edit',
   attachments = [],
@@ -274,7 +275,8 @@ export async function askAI({
     personality,
     aceMode,
     customInstructions,
-    availableTools
+    availableTools,
+    chatNotes
   );
   markTiming(jobId, 'promptReady');
   /* The name after the leading slash, so the adapter can check that the CLI really expanded it. */
@@ -283,6 +285,7 @@ export async function askAI({
     prompt,
     text,
     history,
+    chatNotes,
     memories,
     attachments,
     model,
@@ -368,7 +371,8 @@ export async function askAI({
             personality,
             aceMode,
             customInstructions,
-            policyText
+            policyText,
+            chatNotes
           )
         });
         parsed = parseSlimeJson(second);
@@ -411,7 +415,8 @@ export async function askAI({
                 personality,
                 aceMode,
                 customInstructions,
-                toolsWithoutHelpers
+                toolsWithoutHelpers,
+                chatNotes
               )
             })
           );

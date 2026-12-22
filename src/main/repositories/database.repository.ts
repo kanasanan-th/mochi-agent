@@ -11,6 +11,8 @@ import type {
   SessionListItem,
   SessionPatch
 } from '../types/database.types';
+import type { ChatNotes } from '../../shared/types/chat-notes';
+import { parseStoredNotes } from '../validation/chat-notes.validation';
 import { MemoriesRepository } from './memories.repository';
 import { MessagesRepository } from './messages.repository';
 import { ProjectsRepository } from './projects.repository';
@@ -114,6 +116,23 @@ class SlimeDatabase {
 
   clearMessages(sessionId: number | null = null): void {
     this.messages.clear(sessionId);
+  }
+
+  // Notes of a chat
+  getChatNotes(sessionId: number): ChatNotes | null {
+    return parseStoredNotes(this.sessions.getNotes(sessionId));
+  }
+
+  setChatNotes(sessionId: number, notes: ChatNotes | null): void {
+    this.sessions.setNotes(sessionId, notes ? JSON.stringify(notes) : null);
+  }
+
+  hasSession(id: number): boolean {
+    return this.sessions.exists(id);
+  }
+
+  olderUserMessages(sessionId: number, skip: number): { role: string; content: string }[] {
+    return this.messages.olderFromUser(sessionId, skip);
   }
 
   // Long-term memory

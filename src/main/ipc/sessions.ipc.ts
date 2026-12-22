@@ -6,6 +6,9 @@ import * as progression from '../services/progression.service';
 import { sanitizeCachedProviders, setLastProviders } from '../libs/provider-cache';
 import { emitProvidersToRenderer, isLayoutFlipped } from '../services/window.service';
 import { asId, asRecord, asString, isRecord, isUsableDir } from '../validation/ipc-input';
+import { parseNotesChange } from '../validation/chat-notes.validation';
+import { applyNotesChange, quoteOlder, recentCount } from '../services/chat/notes.service';
+import type { ChatNotesView } from '../../shared/types/chat-notes';
 import type { NewSessionInput, Session } from '../types/database.types';
 
 /* App start-up state, settings, chat sessions and message history. */
@@ -121,6 +124,23 @@ export function registerSessionsIpc({ db }: IpcDeps): void {
     const activeSessionId = sessions[0].id;
     db.setSetting('active_session_id', activeSessionId);
     return { sessions, activeSessionId, messages: db.getMessages(activeSessionId, 80) };
+  });
+
+  const notesView = (sessionId: number): ChatNotesView => ({
+    notes: db.getChatNotes(sessionId),
+    quotes: quoteOlder(db.olderUserMessages(sessionId, recentCount(db.getSetting<string>('provider', '') ?? '')))
+  });
+
+  ipcMain.handle('chat:notes', (_event, sessionId: unknown) => {
+    const id = asId(sessionId);
+    return id === null ? { notes: null, quotes: [] } : notesView(id);
+  });
+
+  ipcMain.handle('chat:notes-change', (_event, payload: unknown) => {
+    const change = parseNotesChange(payload);
+    if (!change || !db.hasSession(change.sessionId)) throw new Error('Invalid notes change');
+    db.setChatNotes(change.sessionId, applyNotesChange(db.getChatNotes(change.sessionId), change));
+    return notesView(change.sessionId);
   });
 
   ipcMain.handle('chat:clear-history', (_event, sessionId: unknown) => {

@@ -4711,6 +4711,76 @@ html.reduce-motion {
   color: var(--muted);
 }
 
+/* Notes of the chat, inside the Context card */
+.cn-sec {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cn-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cn-hd {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cn-text,
+.cn-list,
+.cn-quote {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.cn-list {
+  padding-left: 16px;
+}
+
+.cn-quote {
+  margin-top: 6px;
+  padding-left: 9px;
+  border-left: 2px solid var(--line);
+}
+
+summary.cn-text {
+  cursor: pointer;
+}
+
+.cn-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.cn-link:hover {
+  text-decoration: underline;
+}
+
+.cn-warn {
+  color: var(--syn-command);
+}
+
+.cn-bad {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--syn-bad);
+}
+
+.cn-sec .mw-text {
+  width: 100%;
+  margin: 6px 0;
+}
+
 .us-foot {
   margin-top: 12px;
   padding-top: 8px;

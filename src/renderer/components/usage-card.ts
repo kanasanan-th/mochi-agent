@@ -1,6 +1,7 @@
 import { dd } from '../store/elements';
 import { api } from '../libs/api';
 import { contextLevel, contextShare, formatCost, formatTokens, summarizeReplies } from '../logic/usage-format';
+import { bindChatNotes, isEditingNotes, loadChatNotes, notesLine, openNotesPage } from './chat-notes';
 import type { ChatMessage, UsageTotals } from '../../shared/types/slime-api';
 
 /* A small ring in the bottom bar and a card behind it: how full the model's window is after the latest reply, what
@@ -48,6 +49,12 @@ function render(): void {
     ? `Context: ${formatTokens(share.used)}${share.window ? ` of ${formatTokens(share.window)}` : ''}`
     : 'Context and token usage';
 
+  if (isEditingNotes()) return;
+  const notes = openNotesPage();
+  if (notes) {
+    menu.replaceChildren(...notes);
+    return;
+  }
   menu.replaceChildren();
   const hd = el('div', 'us-hd', 'Context');
   menu.append(hd);
@@ -70,6 +77,7 @@ function render(): void {
   } else {
     menu.append(el('div', 'us-note', 'Appears after the first reply that reports token counts (Claude Code does).'));
   }
+  menu.append(notesLine());
   menu.append(el('div', 'us-hd', 'This chat'), ...totalsRows(totals));
   menu.append(el('div', 'us-hd', 'Today'), ...(today ? totalsRows(today) : [el('div', 'us-note', 'Loading…')]));
   menu.append(
@@ -85,6 +93,7 @@ function render(): void {
 export function setUsageReplies(messages: readonly ChatMessage[] | null | undefined): void {
   replies = messages ? messages.filter((m) => m.role === 'assistant') : [];
   render();
+  void loadChatNotes();
 }
 
 export function noteReply(msg: ChatMessage): void {
@@ -92,6 +101,7 @@ export function noteReply(msg: ChatMessage): void {
     replies = [...replies, msg];
     today = null;
     render();
+    void loadChatNotes();
   }
 }
 
@@ -105,9 +115,18 @@ async function loadToday(): Promise<void> {
 }
 
 export function bindUsageCard(): void {
+  /* The user's own click asked for this redraw, so it also happens while a part is being edited. */
+  bindChatNotes(() => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement.id === 'cn-edit')
+      document.activeElement.blur();
+    render();
+  });
   dd.usage.btn.addEventListener('click', () => {
     /* the dropdown's own handler runs first, so 'open' means it was just opened */
-    if (dd.usage.root.classList.contains('open')) void loadToday();
+    if (dd.usage.root.classList.contains('open')) {
+      void loadToday();
+      void loadChatNotes();
+    }
   });
   render();
 }

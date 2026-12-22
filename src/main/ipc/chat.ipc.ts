@@ -1,3 +1,4 @@
+import { formatChatNotes, mergeReplyNotes, quoteOlder, recentCount } from '../services/chat/notes.service';
 import { ipcMain } from 'electron';
 import type { IpcDeps } from './types';
 import { detectProviders, askAI, cancelJob, getJobsSnapshot, resolveWorkspace } from '../services/cli-runner.service';
@@ -85,6 +86,12 @@ export function registerChatIpc({ db }: IpcDeps): void {
       });
     }
 
+    const chatNotes = sessionId
+      ? formatChatNotes(
+          db.getChatNotes(sessionId),
+          quoteOlder(db.olderUserMessages(sessionId, recentCount(provider) + 1))
+        )
+      : '';
     const providerInfo = getLastProviders().find((p) => p.id === provider) || null;
     const memoryOn = db.getSetting<boolean>('memory_enabled', true) !== false;
     const memories = memoryOn ? db.listMemories(projectPath || null) : [];
@@ -126,6 +133,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         mcpOn: asNames(mcpOn),
         mcpAll: asNames(mcpAll),
         history: historyBefore as HistoryMessage[],
+        chatNotes,
         providerInfo,
         mode,
         attachments: files.map((f) => f.path),
@@ -146,6 +154,12 @@ export function registerChatIpc({ db }: IpcDeps): void {
         changes: aiRes.changes as MessageChanges | null | undefined,
         activity: aiRes.activity
       });
+      /* Read again: the user may have edited the notes, or deleted or cleared the chat, while the agent worked. */
+      if (sessionId && userMsg && db.getMessage(userMsg.id)) {
+        const notesBefore = db.getChatNotes(sessionId);
+        const notesAfter = mergeReplyNotes(notesBefore, aiRes.notes);
+        if (notesAfter) db.setChatNotes(sessionId, notesAfter);
+      }
       /* Only the user's own words may create memories: not when files or tools
          fed the model outside text, which could smuggle instructions in. */
       let memoryAdded: string[] = [];

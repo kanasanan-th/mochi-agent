@@ -15,6 +15,7 @@ import type {
   WorktreeResult
 } from './worktree';
 import type { Activity, ActivityItem } from './activity';
+import type { ChatNotesChange, ChatNotesView } from './chat-notes';
 import type { HelperAnswer, HelperRunView } from './helpers';
 import type {
   McpAgent,
@@ -730,6 +731,8 @@ export interface SlimeAPI {
   createSession(opts?: NewSessionOptions): Promise<CreateSessionResult>;
   selectSession(sessionId: number | null): Promise<SelectSessionResult>;
   deleteSession(sessionId: number): Promise<DeleteSessionResult>;
+  getChatNotes(sessionId: number): Promise<ChatNotesView>;
+  changeChatNotes(change: ChatNotesChange): Promise<ChatNotesView>;
   clearHistory(sessionId: number): Promise<boolean>;
   captureScreen(): Promise<CaptureResult>;
   captureClipboard(): Promise<CaptureResult>;

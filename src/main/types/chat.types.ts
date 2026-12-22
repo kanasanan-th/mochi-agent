@@ -3,6 +3,7 @@ import type { ChangedFile } from './snapshots.types';
 import type { Activity, ActivityItem, ActivityUsage } from '../../shared/types/activity';
 import type { Personality } from '../../shared/prefs';
 import type { HelperProposal } from '../validation/helpers.validation';
+import type { NoteParts } from '../../shared/types/chat-notes';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
 export type ChatMode = 'ask' | 'edit';
@@ -134,6 +135,8 @@ export interface SlimePayload {
   browserActions?: BrowserAction[];
   /* Read-only helpers the model proposes (checked, not yet allowed by the user). */
   helpers?: HelperProposal;
+  /* Notes of the chat as the model sees them after this reply. */
+  notes?: NoteParts;
   /* Button labels for what the user may want next. */
   next?: string[];
   changes?: ChangeSet | null;
@@ -151,6 +154,8 @@ export interface AskParams {
   scopePath?: string;
   text: string;
   history?: HistoryMessage[];
+  /* Notes and older user messages of this chat, ready for the prompt. */
+  chatNotes?: string;
   personality?: Personality;
   aceMode?: boolean;
   customInstructions?: Array<{ title: string; content: string }>;
@@ -173,6 +178,7 @@ export interface RunContext {
   prompt: string;
   text: string;
   history: HistoryMessage[];
+  chatNotes?: string;
   memories: Memory[];
   attachments: Attachment[];
   model: string | undefined;

@@ -31,6 +31,9 @@ process.stdin.on('end', () => {
   };
 
   if (/ask-test/.test(user)) {
+  } else if (/notes-test/.test(user)) {
+    out.reply = 'noted';
+    out.notes = { goal: ['Build a login'], decided: ['Email only'], done: [], open: ['Reset page'] };
     out.reply =
       'Let me ask first.\n' +
       fence('mochi-ask', {

@@ -109,6 +109,22 @@ export class SessionsRepository {
     this.store.save();
   }
 
+  exists(id: number): boolean {
+    return this.store.isOpen && this.store.query('SELECT id FROM sessions WHERE id = ?', [id]).length > 0;
+  }
+
+  getNotes(id: number): string | null {
+    if (!this.store.isOpen) return null;
+    return asNullableString(this.store.query('SELECT notes FROM sessions WHERE id = ?', [id])[0]?.notes ?? null);
+  }
+
+  /* Does not count as activity in the chat, so the chat list keeps its order. */
+  setNotes(id: number, notes: string | null): void {
+    if (!this.store.isOpen) return;
+    this.store.run('UPDATE sessions SET notes = ? WHERE id = ?', [notes, id]);
+    this.store.save();
+  }
+
   delete(id: number): void {
     if (!this.store.isOpen || !id) return;
     this.store.run('DELETE FROM messages WHERE session_id = ?', [id]);

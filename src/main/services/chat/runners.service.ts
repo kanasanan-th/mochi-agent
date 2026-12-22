@@ -29,6 +29,7 @@ interface OllamaCallParams {
   model: string | undefined;
   userText: string;
   history: HistoryMessage[];
+  chatNotes?: string;
   memories: Memory[];
   attachments: Attachment[];
   effort: Effort;
@@ -44,6 +45,7 @@ interface DemoParams {
   jobId: number;
   onLog?: LogHandler;
 }
+import { recentCount } from './notes.service';
 import { SYSTEM_PROMPT, formatMemories, imagePaths, ollamaImages } from './prompt.service';
 import { resolveAgyModelId, waitForInFlightProviders } from './providers.service';
 import { getLastProviders } from '../../libs/provider-cache';
@@ -56,6 +58,7 @@ export function callOllamaApi({
   model,
   userText,
   history,
+  chatNotes,
   memories,
   attachments,
   effort,
@@ -69,9 +72,9 @@ export function callOllamaApi({
     const messages = [
       {
         role: 'system',
-        content: `${SYSTEM_PROMPT}\nEffort: ${effort.toUpperCase()}.${formatMemories(memories) ? `\n\n${formatMemories(memories)}` : ''}`
+        content: `${SYSTEM_PROMPT}\nEffort: ${effort.toUpperCase()}.${formatMemories(memories) ? `\n\n${formatMemories(memories)}` : ''}${chatNotes ? `\n\n${chatNotes}` : ''}`
       },
-      ...history.slice(-8).map((m) => ({
+      ...history.slice(-recentCount('ollama')).map((m) => ({
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.content
       })),
@@ -542,12 +545,13 @@ export async function runGemini(ctx: RunContext): Promise<string> {
 }
 
 export async function runOllama(ctx: RunContext): Promise<string> {
-  const { prompt, model, history, memories, attachments, effort, workspace, text, cwd, jobId, onLog } = ctx;
+  const { prompt, model, history, chatNotes, memories, attachments, effort, workspace, text, cwd, jobId, onLog } = ctx;
   try {
     return await callOllamaApi({
       model,
       userText: text,
       history,
+      chatNotes,
       memories,
       attachments,
       effort,

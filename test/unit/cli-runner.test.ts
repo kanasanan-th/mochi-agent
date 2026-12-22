@@ -167,8 +167,8 @@ test('[edge] prompt: only the last 12 messages are sent and long ones are clippe
   assert.match(p, /msg-8\b/);
   assert.match(p, /msg-19\b/);
   const long = prompt({ history: [{ role: 'user', content: 'x'.repeat(5000) }] });
-  /* The message is cut to 1500 characters, however long the rest of the prompt is. */
-  assert.doesNotMatch(long, /x{1501}/, 'a very long message must be clipped');
+  /* The message is cut to 3000 characters (the newest ones; older ones to less), however long the rest of the prompt is. */
+  assert.doesNotMatch(long, /x{3001}/, 'a very long message must be clipped');
   assert.match(long, /x{1000}/);
 });
 

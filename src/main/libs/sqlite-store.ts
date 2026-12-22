@@ -98,6 +98,11 @@ export class SqliteStore {
     if (!colNames.includes('activity')) {
       this.run('ALTER TABLE messages ADD COLUMN activity TEXT');
     }
+    // Notes of the chat (JSON), see shared/types/chat-notes.ts.
+    const sessionCols = (this.requireDb().exec('PRAGMA table_info(sessions)')[0]?.values || []).map((row) => row[1]);
+    if (!sessionCols.includes('notes')) {
+      this.run('ALTER TABLE sessions ADD COLUMN notes TEXT');
+    }
   }
 
   private requireDb(): Database {

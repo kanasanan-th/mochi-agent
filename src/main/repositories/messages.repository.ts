@@ -131,6 +131,23 @@ export class MessagesRepository {
     return rows.map(toMessage);
   }
 
+  /* The first message of the user and the latest ones, without the newest `skip` messages of the chat (oldest first). */
+  olderFromUser(sessionId: number, skip: number, limit = 40): { role: string; content: string }[] {
+    if (!this.store.isOpen) return [];
+    return this.store
+      .query(
+        `WITH older AS (
+           SELECT id, content FROM messages WHERE session_id = ?1 AND role = 'user'
+             AND id NOT IN (SELECT id FROM messages WHERE session_id = ?1 ORDER BY id DESC LIMIT ?2)
+         )
+         SELECT content FROM older
+         WHERE id = (SELECT MIN(id) FROM older) OR id IN (SELECT id FROM older ORDER BY id DESC LIMIT ?3)
+         ORDER BY id ASC`,
+        [sessionId, skip, limit]
+      )
+      .map((r) => ({ role: 'user', content: asString(r.content) }));
+  }
+
   /* The stored Activity JSON of replies since `since` (ms) that carry token counts. */
   usageRowsSince(since: number): string[] {
     if (!this.store.isOpen) return [];
@@ -145,8 +162,10 @@ export class MessagesRepository {
     if (!this.store.isOpen) return;
     if (sessionId) {
       this.store.run('DELETE FROM messages WHERE session_id = ?', [sessionId]);
+      this.store.run('UPDATE sessions SET notes = NULL WHERE id = ?', [sessionId]);
     } else {
       this.store.run('DELETE FROM messages');
+      this.store.run('UPDATE sessions SET notes = NULL');
     }
     this.store.save();
   }

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mock-up: บันทึกของแชทนี้</title>
+    <style>
+      /* Token values copied from src/renderer/styles.css (dark theme). */
+      :root {
+        color-scheme: dark;
+        --surface-2: #1d2027;
+        --surface-3: #2a2f3a;
+        --menu-bg: #22262f;
+        --code-bg: #0f1115;
+        --line: rgba(255, 255, 255, 0.08);
+        --tint-2: rgba(255, 255, 255, 0.08);
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --warn: #e8b77a;
+        --bad: #f08a8a;
+        --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        background: var(--code-bg);
+        color: var(--text);
+        font: 13px/1.6 var(--font);
+        padding: 24px;
+      }
+      button,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .page {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 340px);
+        gap: 28px;
+        justify-content: start;
+      }
+      h1 {
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      nav button {
+        display: block;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        text-align: left;
+      }
+      nav button:hover,
+      nav button[aria-current='true'] {
+        background: var(--tint-2);
+      }
+      .why {
+        margin-bottom: 10px;
+        color: var(--muted);
+      }
+      .card {
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--menu-bg);
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .hd {
+        font-weight: 600;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .bar {
+        height: 5px;
+        margin: 6px 0 14px;
+        border-radius: 3px;
+        background: var(--surface-3);
+      }
+      .bar i {
+        display: block;
+        width: 34%;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--accent);
+      }
+      .sec {
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .sec ul {
+        padding-left: 18px;
+      }
+      .link {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 12px;
+        color: var(--accent);
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .btn {
+        padding: 5px 13px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: none;
+      }
+      .btn:hover {
+        background: var(--tint-2);
+      }
+      .btn.main {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+      textarea {
+        width: 100%;
+        min-height: 84px;
+        margin-top: 4px;
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+        resize: vertical;
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      blockquote {
+        margin: 6px 0;
+        padding-left: 10px;
+        border-left: 2px solid var(--line);
+      }
+      summary {
+        cursor: pointer;
+      }
+      @media (max-width: 620px) {
+        body {
+          padding: 14px;
+        }
+        .page {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <nav aria-label="สถานะ">
+        <h1>บันทึกของแชทนี้</h1>
+        <div id="tabs"></div>
+      </nav>
+      <main>
+        <p class="why" id="why"></p>
+        <div class="card" id="card"></div>
+      </main>
+    </div>
+    <script>
+      const DATA = {
+        goal: ['เป้าหมาย', ['เพิ่มระบบล็อกอินให้แอปร้านกาแฟ']],
+        decided: ['ตัดสินใจแล้ว', ['ใช้อีเมลกับรหัสผ่าน ยังไม่ทำล็อกอินผ่าน Google', 'เก็บ session 7 วัน']],
+        done: ['ทำเสร็จแล้ว', ['หน้าเข้าสู่ระบบ', 'ตรวจอีเมลซ้ำตอนสมัคร']],
+        open: ['ยังค้าง', ['หน้าลืมรหัสผ่าน', 'เทสของการหมดอายุ session']]
+      };
+      const section = (key, o = {}) => {
+        const [name, items] = DATA[key];
+        if (o.edit)
+          return `<div class="sec"><label class="hd" for="edit">${name}</label><div class="sub">หนึ่งบรรทัดต่อหนึ่งเรื่อง</div>
+            <textarea id="edit" ${o.busy ? 'disabled' : ''}>${items.join('\n')}</textarea>
+            ${o.error ? '<div class="bad" role="alert">บันทึกไม่สำเร็จ ข้อความที่พิมพ์ยังอยู่ ลองอีกครั้ง</div>' : ''}
+            <div class="btns"><button class="btn main" data-go="mine" ${o.busy ? 'disabled' : ''}>${o.busy ? 'กำลังบันทึก' : 'บันทึก'}</button>
+            <button class="btn" data-go="view" ${o.busy ? 'disabled' : ''}>ยกเลิก</button></div></div>`;
+        const body =
+          key === 'goal' ? `<div>${items[0]}</div>` : `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+        return `<div class="sec"><div class="row"><span class="hd">${name}</span><button class="link" data-go="edit" aria-label="แก้ไข${name}">แก้ไข</button></div>${body}
+          ${o.mine ? '<div class="sub">คุณแก้เอง Agent จะไม่เขียนทับ <button class="link" data-go="view">ให้ Agent อัปเดตต่อ</button></div>' : ''}</div>`;
+      };
+      const quotes = `<details class="sec"><summary>ข้อความเดิมของคุณที่ส่งให้ Agent (2)</summary>
+        <blockquote>ขอระบบล็อกอินแบบอีเมล ยังไม่ต้องมี Google</blockquote><blockquote>session อยู่ได้ 7 วันพอ</blockquote></details>`;
+      const head = (sub) =>
+        `<div class="row"><span class="hd">บันทึกของแชทนี้</span><button class="link" data-go="closed">กลับ</button></div><div class="sub" style="margin-bottom:10px">${sub}</div>`;
+      const foot = '<div class="sec"><button class="link" data-go="confirm">ล้างบันทึก</button></div>';
+      const view = (over = {}, sub = 'อัปเดตจากคำตอบล่าสุด') =>
+        head(sub) +
+        Object.keys(DATA)
+          .map((k) => section(k, over[k]))
+          .join('') +
+        quotes +
+        foot;
+      const context = (
+        line
+      ) => `<div class="row"><span class="hd">Context</span><span class="sub">68k / 200k</span></div><div class="bar"><i></i></div>
+        <div class="sec"><div class="row"><span class="hd">บันทึกของแชทนี้</span>${line[1] ? '<button class="link" data-go="view">ดูและแก้ไข</button>' : ''}</div><div class="sub">${line[0]}</div></div>
+        <div class="sec"><div class="hd">This chat</div><div class="row"><span class="sub">Replies</span><span>14</span></div></div>`;
+      const STATES = {
+        closed: [
+          '1. ในการ์ด Context',
+          'กดวงแหวนที่แถบล่าง จะเห็นส่วนนี้ใต้ Context',
+          () => context(['7 เรื่อง อัปเดตจากคำตอบล่าสุด', true])
+        ],
+        view: ['2. ดูบันทึก', 'เปิดในการ์ดเดิม ไม่มีหน้าต่างใหม่', () => view()],
+        edit: ['3. กำลังแก้ไข', 'แก้ทีละส่วน ถ้าการ์ดปิดไปก่อน ข้อความที่พิมพ์ยังอยู่', () => view({ decided: { edit: true } })],
+        busy: ['4. กำลังบันทึก', 'กดซ้ำไม่ได้ระหว่างบันทึก', () => view({ decided: { edit: true, busy: true } })],
+        mine: ['5. ส่วนที่คุณแก้เอง', 'Agent จะไม่เขียนทับส่วนนี้ จนกว่าคุณจะอนุญาต', () => view({ decided: { mine: true } })],
+        empty: ['6. แชทใหม่ ยังไม่มีบันทึก', 'ยังไม่มีอะไรให้แก้ จึงไม่มีปุ่ม', () => context(['เริ่มจดหลังคำตอบแรก', false])],
+        old: [
+          '7. แชทเก่า',
+          'แชทที่คุยก่อนมีฟีเจอร์นี้ มีแต่ข้อความเดิมของคุณ',
+          () => head('Agent จะเริ่มจดเมื่อคุยต่อ') + quotes.replace('<details', '<details open')
+        ],
+        stale: [
+          '8. Agent ไม่ได้ส่งบันทึก',
+          'ใช้บันทึกเดิมต่อ และบอกตรงๆ ว่าเก่าแค่ไหน',
+          () => view({}, '<span class="warn">! ยังไม่อัปเดตมา 3 คำตอบ ใช้บันทึกเดิมอยู่</span>')
+        ],
+        error: ['9. บันทึกไม่สำเร็จ', 'ข้อความที่พิมพ์ไม่หาย', () => view({ decided: { edit: true, error: true } })],
+        confirm: [
+          '10. ยืนยันการล้าง',
+          'ข้อความในแชทไม่ถูกลบ',
+          () =>
+            head('ยืนยันก่อนล้าง') +
+            '<div class="sec"><div>ล้างบันทึกทั้งหมดของแชทนี้ไหม รวมส่วนที่คุณแก้เอง</div><div class="sub">ข้อความในแชทยังอยู่ครบ แต่บันทึกที่ล้างแล้วเรียกคืนไม่ได้</div><div class="btns"><button class="btn main" data-go="empty">ล้างบันทึก</button><button class="btn" data-go="view">ยกเลิก</button></div></div>'
+        ]
+      };
+      const $ = (id) => document.getElementById(id);
+      function go(key) {
+        const [, why, draw] = STATES[key];
+        $('why').textContent = why;
+        $('card').innerHTML = draw();
+        for (const b of $('tabs').children) b.setAttribute('aria-current', String(b.dataset.go === key));
+      }
+      $('tabs').innerHTML = Object.entries(STATES)
+        .map(([k, s]) => `<button data-go="${k}">${s[0]}</button>`)
+        .join('');
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-go]');
+        if (b) go(b.dataset.go);
+      });
+      go('closed');
+    </script>
+  </body>
+</html>
