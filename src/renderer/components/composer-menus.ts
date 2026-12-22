@@ -6,6 +6,7 @@ import { slime } from '../store/slime';
 import { queueSettingsSummary } from '../pages/shell';
 import { refreshEmptyState } from '../pages/chat';
 import { api } from '../libs/api';
+import { renderSteps, stepModeLabel, stepsEnabled, toggleSteps } from './step-bar';
 import { closePopups, menuItem, popupOpen, togglePopup } from './popup-menu';
 import { addFilesFromDialog, attachClipboardImage, attachScreenshot } from './attachments';
 import { pickProjectFolder } from '../context/project';
@@ -22,7 +23,7 @@ import type { ChatMode } from '../../shared/types/slime-api';
 export const modeBtn = els.btnMode;
 export function renderModeButton() {
   const ask = state.settings.mode === 'ask';
-  modeBtn.innerHTML = `${iconSvg(ask ? 'eye' : 'edit', 13)}${ask ? 'Ask' : 'Edit'}<span class="chev"></span>`;
+  modeBtn.innerHTML = `${iconSvg(ask ? 'eye' : 'edit', 13)}${ask ? 'Ask' : `Edit${stepModeLabel()}`}<span class="chev"></span>`;
   modeBtn.classList.toggle('ask', ask);
   modeBtn.title = ask
     ? 'Ask mode: Mochi only reads and answers, it will not change files.'
@@ -35,7 +36,7 @@ export function renderModeButton() {
 export function setMode(mode: ChatMode) {
   state.settings.mode = mode;
   slime.setMode(mode);
-  renderModeButton();
+  renderSteps();
   refreshEmptyState();
   queueSettingsSummary();
   api.saveSettings({ mode });
@@ -89,6 +90,14 @@ export function renderModeMenu() {
     desc: 'Changes files inside the scope. Every change can be reviewed and undone.',
     selected: state.settings.mode !== 'ask',
     onPick: pick('edit')
+  });
+  menuItem(m, {
+    icon: 'check',
+    label: `ทำตามขั้นตอน: ${stepsEnabled() ? 'เปิด' : 'ปิด'}`,
+    desc: 'งานใหม่ในโหมด Edit ต้องผ่าน ถาม แผน และ mock-up ก่อนแก้ไฟล์ (เปิดแยกแต่ละโปรเจกต์)',
+    selected: stepsEnabled(),
+    disabled: !state.settings.project_path,
+    onPick: () => void toggleSteps()
   });
   menuItem(m, {
     icon: 'lock',

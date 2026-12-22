@@ -162,10 +162,10 @@ export class MessagesRepository {
     if (!this.store.isOpen) return;
     if (sessionId) {
       this.store.run('DELETE FROM messages WHERE session_id = ?', [sessionId]);
-      this.store.run('UPDATE sessions SET notes = NULL WHERE id = ?', [sessionId]);
+      this.store.run('UPDATE sessions SET notes = NULL, steps = NULL WHERE id = ?', [sessionId]);
     } else {
       this.store.run('DELETE FROM messages');
-      this.store.run('UPDATE sessions SET notes = NULL');
+      this.store.run('UPDATE sessions SET notes = NULL, steps = NULL');
     }
     this.store.save();
   }

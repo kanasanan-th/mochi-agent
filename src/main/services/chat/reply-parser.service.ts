@@ -144,6 +144,7 @@ export function normalizeSlimePayload(obj: unknown): SlimePayload {
   const helpers = parseHelperProposal(o.helpers);
   const next = parseNext(o.next);
   const notes = parseNoteParts(o.notes);
+  const small = typeof o.small === 'string' ? o.small.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const useSkill = /^[\w.:-]{1,64}$/.test(rawSkill) ? rawSkill : '';
 
   return {
@@ -156,7 +157,8 @@ export function normalizeSlimePayload(obj: unknown): SlimePayload {
     ...(browserActions.length ? { browserActions } : {}),
     ...(helpers ? { helpers } : {}),
     ...(next.length ? { next } : {}),
-    ...(notes ? { notes } : {})
+    ...(notes ? { notes } : {}),
+    ...(small ? { small } : {})
   };
 }
 

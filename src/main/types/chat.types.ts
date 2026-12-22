@@ -122,6 +122,12 @@ export type BrowserAction =
   | { type: 'wait'; ms: number }
   | { type: 'observe' };
 
+/* Result of comparing the changed files with what the step allows. */
+export interface StepCheck {
+  undone: string[];
+  failed: string[];
+}
+
 export interface SlimePayload {
   reply: string;
   emotion: string;
@@ -137,6 +143,10 @@ export interface SlimePayload {
   helpers?: HelperProposal;
   /* Notes of the chat as the model sees them after this reply. */
   notes?: NoteParts;
+  /* The task is small enough to skip the steps, and why. Only a proposal: the user decides. */
+  small?: string;
+  /* What Mochi put back because the step did not allow it. */
+  stepCheck?: StepCheck;
   /* Button labels for what the user may want next. */
   next?: string[];
   changes?: ChangeSet | null;
@@ -154,6 +164,8 @@ export interface AskParams {
   scopePath?: string;
   text: string;
   history?: HistoryMessage[];
+  /* The step this run belongs to: its rights are checked after the run. */
+  step?: { phase: number } | null;
   /* Notes and older user messages of this chat, ready for the prompt. */
   chatNotes?: string;
   personality?: Personality;

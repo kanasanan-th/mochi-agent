@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mock-up: ทำตามขั้นตอน</title>
+    <style>
+      /* Token values copied from src/renderer/styles.css (dark theme). */
+      :root {
+        color-scheme: dark;
+        --surface-2: #1d2027;
+        --surface-3: #2a2f3a;
+        --menu-bg: #22262f;
+        --code-bg: #0f1115;
+        --line: rgba(255, 255, 255, 0.08);
+        --tint-2: rgba(255, 255, 255, 0.08);
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --warn: #e8b77a;
+        --bad: #f08a8a;
+        --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        background: var(--code-bg);
+        color: var(--text);
+        font: 13px/1.6 var(--font);
+        padding: 24px;
+      }
+      button,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .page {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 480px);
+        gap: 28px;
+        justify-content: start;
+      }
+      h1 {
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      nav button {
+        display: block;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        text-align: left;
+      }
+      nav button:hover,
+      nav button[aria-current='true'] {
+        background: var(--tint-2);
+      }
+      .why {
+        margin-bottom: 10px;
+        color: var(--muted);
+      }
+      .chat {
+        display: flex;
+        flex-direction: column;
+        min-height: 430px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface-2);
+      }
+      .steps {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .steps ol {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 0;
+        list-style: none;
+      }
+      .step {
+        padding: 2px 9px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: none;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .step.done {
+        color: var(--text);
+      }
+      .step.now {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .hd {
+        font-weight: 600;
+      }
+      .msgs {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+      }
+      .me {
+        align-self: flex-end;
+        max-width: 85%;
+        padding: 7px 12px;
+        border-radius: 12px;
+        background: var(--surface-3);
+      }
+      .box {
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .box ul,
+      .box ol {
+        padding-left: 18px;
+      }
+      .mono {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .btn {
+        padding: 5px 13px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: none;
+      }
+      .btn:hover {
+        background: var(--tint-2);
+      }
+      .btn.main {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+      .input {
+        margin: 0 14px 14px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      .mode {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: var(--surface-3);
+        font-size: 12px;
+        color: var(--text);
+      }
+      .menu {
+        align-self: flex-start;
+        width: 290px;
+        max-width: 100%;
+        margin-top: auto;
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--menu-bg);
+      }
+      .item {
+        display: block;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        text-align: left;
+      }
+      .item:hover {
+        background: var(--tint-2);
+      }
+      .item + .switch {
+        margin-top: 6px;
+        border-top: 1px solid var(--line);
+        border-radius: 0 0 8px 8px;
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      @media (max-width: 620px) {
+        body {
+          padding: 14px;
+        }
+        .page {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <nav aria-label="สถานะ">
+        <h1>ทำตามขั้นตอน</h1>
+        <div id="tabs"></div>
+      </nav>
+      <main>
+        <p class="why" id="why"></p>
+        <div class="chat" id="chat"></div>
+      </main>
+    </div>
+    <script>
+      const NAMES = ['ถาม', 'แผน', 'Mock-up', 'เอกสาร', 'Implement', 'สรุป'];
+      const btn = (label, go, main) =>
+        `<button class="btn${main ? ' main' : ''}" ${go ? `data-go="${go}"` : 'disabled'}>${label}</button>`;
+      /* The step bar: what may be changed now, and one main button. */
+      const steps = (now, rule, action = '') =>
+        `<div class="steps"><ol>${NAMES.map((n, i) => {
+          const at = i + 1;
+          const cls = at < now ? 'done' : at === now ? 'now' : '';
+          const tip = at > now ? 'ยังไม่ถึงขั้นนี้' : at < now ? 'กลับไปขั้นนี้' : 'ขั้นปัจจุบัน';
+          return `<li><button class="step ${cls}" title="${tip}" ${at < now ? 'data-go="back"' : ''} ${at > now ? 'disabled' : ''} ${at === now ? 'aria-current="step"' : ''}>${at < now ? '✓' : at} ${n}</button></li>`;
+        }).join('')}</ol><div class="row"><span class="sub">${rule}</span>${action}</div></div>`;
+      const chat = (top, msgs, mode = 'Edit') =>
+        `${top}<div class="msgs">${msgs}</div><div class="input">Give Mochi a task...<br /><span class="mode">${mode}</span></div>`;
+      const me = (t) => `<div class="me">${t}</div>`;
+      const box = (t, inner, buttons = '') =>
+        `<div class="box"><div class="hd">${t}</div>${inner}${buttons ? `<div class="btns">${buttons}</div>` : ''}</div>`;
+      const READ = 'อ่านอย่างเดียว ยังแก้ไฟล์ไม่ได้';
+      const DOCS = 'แก้ได้เฉพาะไฟล์เอกสาร';
+      const LOCKED = 'Edit · ยังอ่านอย่างเดียว';
+      const job = me('เพิ่มระบบล็อกอินให้แอป');
+      const missing =
+        '<div class="sub">โปรเจกต์นี้มีแล้ว 11 จาก 14 ไฟล์ Mochi จะไม่เขียนทับไฟล์เดิม</div><ul class="mono"><li>WORKFLOW.md</li><li>SECURITY.md</li><li>docs/README.md</li></ul>';
+
+      const STATES = {
+        on: [
+          '1. เปิดใช้',
+          'อยู่ในเมนูโหมดเดิม เปิดแยกแต่ละโปรเจกต์ ค่าเริ่มต้นคือปิด',
+          () =>
+            chat(
+              '',
+              `<div class="menu"><button class="item">Ask<div class="sub">อ่านอย่างเดียว</div></button><button class="item">✓ Edit<div class="sub">แก้ไฟล์ในโปรเจกต์ได้</div></button><button class="item switch" role="switch" aria-checked="false" data-go="docs">ทำตามขั้นตอน: ปิด<div class="sub">งานใหม่ในโหมด Edit ต้องผ่าน ถาม แผน และ mock-up ก่อนแก้ไฟล์</div></button></div>`
+            )
+        ],
+        docs: [
+          '2. เอกสารเริ่มต้นไม่ครบ',
+          'แสดงก่อนเริ่มงานแรก สร้างเฉพาะไฟล์ในรายการที่กำหนด',
+          () =>
+            chat(
+              steps(1, READ),
+              job + box('ขาดเอกสารเริ่มต้น 3 ไฟล์', missing, btn('สร้าง 3 ไฟล์', 'ask', 1) + btn('เริ่มโดยไม่สร้าง', 'ask')),
+              LOCKED
+            )
+        ],
+        docsError: [
+          '3. สร้างไฟล์ไม่สำเร็จ',
+          'บอกว่าไฟล์ใดสร้างไม่ได้ และยังเริ่มงานต่อได้',
+          () =>
+            chat(
+              steps(1, READ),
+              job +
+                box(
+                  'สร้างได้ 2 จาก 3 ไฟล์',
+                  '<div class="bad" role="alert">สร้าง <span class="mono">docs/README.md</span> ไม่ได้: ไม่มีสิทธิ์เขียนโฟลเดอร์ docs</div>',
+                  btn('ลองอีกครั้ง', 'ask', 1) + btn('เริ่มโดยไม่สร้าง', 'ask')
+                ),
+              LOCKED
+            )
+        ],
+        ask: [
+          '4. ขั้น 1 ถาม',
+          'ปุ่มไปต่อใช้ได้หลัง Agent สรุปความต้องการแล้ว',
+          () =>
+            chat(
+              steps(1, READ),
+              job +
+                box(
+                  'ขอถามก่อน',
+                  '<div>ให้ล็อกอินด้วยวิธีไหน</div><div><label><input type="radio" name="a" checked /> อีเมลกับรหัสผ่าน (แนะนำ)</label></div><div><label><input type="radio" name="a" /> บัญชี Google</label></div>',
+                  btn('ส่งคำตอบ', 'brief', 1)
+                ),
+              LOCKED
+            )
+        ],
+        brief: [
+          '5. ยืนยันความต้องการ',
+          'คุณเป็นคนกดผ่านขั้น Agent เลื่อนเองไม่ได้',
+          () =>
+            chat(
+              steps(1, READ, btn('ยืนยัน ไปขั้นแผน', 'plan', 1)),
+              job +
+                '<div><div class="hd">สรุปความต้องการ</div>ล็อกอินด้วยอีเมลกับรหัสผ่าน session อยู่ 7 วัน ยังไม่ทำล็อกอินผ่าน Google</div>',
+              LOCKED
+            )
+        ],
+        small: [
+          '6. งานเล็ก',
+          'Agent เสนอได้ แต่ต้องรอคุณกด',
+          () =>
+            chat(
+              steps(1, READ),
+              me('แก้คำผิดในหัวข้อ README') +
+                box(
+                  'งานนี้น่าจะเล็ก',
+                  '<div>แก้คำเดียวใน <span class="mono">README.md</span> ไม่กระทบโค้ด</div>',
+                  btn('งานเล็ก แก้เลย', 'build', 1) + btn('ทำครบทุกขั้น', 'ask')
+                ),
+              LOCKED
+            )
+        ],
+        plan: [
+          '7. ขั้น 2 แผน',
+          'อนุมัติที่การ์ดแผน จึงไม่มีปุ่มซ้ำบนแถบ',
+          () =>
+            chat(
+              steps(2, READ),
+              box(
+                'แผน: ระบบล็อกอิน',
+                '<ol><li>ตารางผู้ใช้และการตรวจรหัสผ่าน</li><li>API เข้าสู่ระบบและออกจากระบบ</li><li>หน้าเข้าสู่ระบบ</li></ol>',
+                btn('อนุมัติแผน', 'mock', 1) + btn('ขอแก้แผน', 'plan')
+              ),
+              LOCKED
+            )
+        ],
+        mock: [
+          '8. ขั้น 3 Mock-up',
+          'ข้ามได้เมื่องานไม่มีหน้าจอ',
+          () =>
+            chat(
+              steps(3, READ, btn('งานนี้ไม่มีหน้าจอ', 'write')),
+              box(
+                'Mock-up: หน้าเข้าสู่ระบบ',
+                '<div class="sub">4 สถานะ: ปกติ กำลังโหลด รหัสผิด บัญชีถูกล็อก</div>',
+                btn('ใช้แบบนี้', 'write', 1) + btn('ขอแก้', 'mock')
+              ),
+              LOCKED
+            )
+        ],
+        write: [
+          '9. ขั้น 4 กำลังทำงาน',
+          'ระหว่าง Agent ทำงาน ปุ่มไปต่อปิดอยู่',
+          () =>
+            chat(
+              steps(4, DOCS, btn('รอ Agent ทำเสร็จ')),
+              '<div class="sub">กำลังแก้ FEATURE.md<br />ช่วงนี้อย่าเพิ่งแก้ไฟล์โค้ดเอง ไฟล์นอกรายการอาจถูกย้อน</div>',
+              'Edit · เฉพาะเอกสาร'
+            )
+        ],
+        undone: [
+          '10. แก้ไฟล์นอกขั้น',
+          'บอกชื่อไฟล์ที่ถูกย้อน และทำต่อได้',
+          () =>
+            chat(
+              steps(4, DOCS, btn('ไปขั้น Implement', 'build', 1)),
+              '<div>อัปเดต FEATURE.md และ ARCHITECTURE.md แล้ว</div>' +
+                box(
+                  '<span class="warn">! ย้อน 1 ไฟล์ที่ยังไม่ถึงขั้นแก้</span>',
+                  '<div class="mono">src/login.ts</div><div class="sub">ขั้นนี้แก้ได้เฉพาะเอกสาร ถ้าคุณเป็นคนแก้ไฟล์นี้เอง ให้แก้อีกครั้ง</div>'
+                ),
+              'Edit · เฉพาะเอกสาร'
+            )
+        ],
+        undoFail: [
+          '11. ย้อนไฟล์ไม่สำเร็จ',
+          'ไปต่อไม่ได้จนกว่าคุณตรวจไฟล์',
+          () =>
+            chat(
+              steps(4, DOCS),
+              box(
+                '<span class="bad">ย้อนไฟล์ไม่ได้ 1 ไฟล์</span>',
+                '<div class="mono">src/login.ts</div><div class="sub">ไฟล์เปลี่ยนอีกครั้งหลัง Agent ทำเสร็จ Mochi จึงไม่เขียนทับ</div>',
+                btn('ดูการแก้ไข', 'undoFail', 1) + btn('ตรวจแล้ว เก็บไฟล์ไว้', 'undone')
+              ),
+              'Edit · เฉพาะเอกสาร'
+            )
+        ],
+        build: [
+          '12. ขั้น 5 Implement',
+          'แก้ไฟล์ได้ตามโหมด Edit เดิม',
+          () =>
+            chat(
+              steps(5, 'แก้ไฟล์ในโปรเจกต์ได้', btn('ไปขั้นสรุป', 'report', 1)),
+              '<div>เพิ่ม API เข้าสู่ระบบและเทสแล้ว</div><div class="sub">แก้ 6 ไฟล์</div>'
+            )
+        ],
+        report: [
+          '13. ขั้น 6 สรุป',
+          'ปิดงานแล้วงานใหม่จะเริ่มที่ขั้น 1',
+          () =>
+            chat(
+              steps(6, DOCS, btn('ปิดงาน', 'closed', 1)),
+              '<div><div class="hd">สรุปงาน</div>ล็อกอินด้วยอีเมลใช้งานได้ ยังไม่มีหน้าลืมรหัสผ่าน</div>',
+              'Edit · เฉพาะเอกสาร'
+            )
+        ],
+        back: [
+          '14. ย้อนกลับ',
+          'กดขั้นที่ผ่านแล้วบนแถบ จะถามก่อน',
+          () =>
+            chat(
+              steps(5, 'แก้ไฟล์ในโปรเจกต์ได้'),
+              box(
+                'กลับไปขั้นแผนไหม',
+                '<div>ไฟล์ที่แก้แล้วยังอยู่ แต่จะแก้ต่อไม่ได้จนกว่าจะอนุมัติแผนใหม่</div>',
+                btn('กลับไปขั้นแผน', 'plan', 1) + btn('อยู่ขั้นนี้ต่อ', 'build')
+              )
+            )
+        ],
+        closed: [
+          '15. ปิดงานแล้ว',
+          'แถบหายไป รองานใหม่',
+          () =>
+            chat(
+              '',
+              '<div class="sub">ปิดงาน “เพิ่มระบบล็อกอินให้แอป” แล้ว ข้อความถัดไปจะเริ่มงานใหม่ที่ขั้น 1</div>',
+              'Edit · ตามขั้นตอน'
+            )
+        ]
+      };
+      const tabs = document.getElementById('tabs');
+      const show = (id) => {
+        const [, why, draw] = STATES[id];
+        document.getElementById('why').textContent = why;
+        document.getElementById('chat').innerHTML = draw();
+        for (const b of tabs.children) b.setAttribute('aria-current', String(b.dataset.go === id));
+      };
+      tabs.innerHTML = Object.entries(STATES)
+        .map(([id, s]) => `<button data-go="${id}">${s[0]}</button>`)
+        .join('');
+      document.addEventListener('click', (e) => {
+        const go = e.target.closest('[data-go]')?.dataset.go;
+        if (go) show(go);
+      });
+      show('ask');
+    </script>
+  </body>
+</html>

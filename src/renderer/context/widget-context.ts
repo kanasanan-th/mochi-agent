@@ -5,6 +5,7 @@ import { queueEvent } from '../pages/progression';
 import { submitPromptText } from '../pages/chat';
 import { activePlaybook, playbookKey, savePlaybooks } from '../pages/playbook';
 import { openFileInInspector } from '../components/right-inspector';
+import { activeStep, approveStep } from '../components/step-bar';
 import type { WidgetContext } from '../types/ui';
 
 // What the interactive blocks in a reply can do.
@@ -21,6 +22,8 @@ export const widgetContext: WidgetContext = {
   openFile: (href: string) => void openFileInInspector(href),
   // Approving a plan (step 2) or a mock-up (step 3) moves the Playbook on and asks for the next step in the same message.
   sendApproved: (kind: string, text: string) => {
+    if (state.isBusy) return widgetContext.send(text);
+    if (activeStep()) return approveStep(kind, text) || widgetContext.send(text);
     const pb = activePlaybook();
     const want = kind === 'plan' ? 2 : 3;
     if (!pb || pb.phase !== want) return widgetContext.send(text);

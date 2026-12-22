@@ -125,6 +125,17 @@ export class SessionsRepository {
     this.store.save();
   }
 
+  getSteps(id: number): string | null {
+    if (!this.store.isOpen) return null;
+    return asNullableString(this.store.query('SELECT steps FROM sessions WHERE id = ?', [id])[0]?.steps ?? null);
+  }
+
+  setSteps(id: number, steps: string | null): void {
+    if (!this.store.isOpen) return;
+    this.store.run('UPDATE sessions SET steps = ? WHERE id = ?', [steps, id]);
+    this.store.save();
+  }
+
   delete(id: number): void {
     if (!this.store.isOpen || !id) return;
     this.store.run('DELETE FROM messages WHERE session_id = ?', [id]);

@@ -1,4 +1,5 @@
 import { renderMarkdown } from '../libs/markdown';
+import { holdForDocs, loadSteps, renderSteps, resetSteps } from '../components/step-bar';
 import { stripBlocks, withoutNext } from '../logic/playbook';
 import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
@@ -82,6 +83,7 @@ export function refreshEmptyState(): void {
 
 export function renderMessages(messages: ChatMessage[] | null | undefined) {
   state.currentMessages = Array.isArray(messages) ? [...messages] : [];
+  resetSteps();
   setUsageReplies(messages);
   refreshInspector();
   els.chatMessages.innerHTML = '';
@@ -277,6 +279,8 @@ export async function submitPromptText(
     }
   }
 
+  if (!auto && holdForDocs(text)) return;
+
   const sentFiles = state.attached;
   state.attached = [];
   renderAttachments();
@@ -289,6 +293,7 @@ export async function submitPromptText(
   autoGrowInput();
 
   appendUserBubble(sentFiles.length ? `${text}\n\nAttached: ${sentFiles.map((f) => f.name).join(', ')}` : text);
+  renderSteps();
   clearLiveTimeline();
   const activeProv = state.providers.find((p) => p.id === state.settings.provider);
   activeTimeline = mountLiveTimeline({
@@ -393,6 +398,7 @@ export async function submitPromptText(
     clearLiveTimeline();
     void refreshBranches(); /* the agent may have switched branch */
     state.isBusy = false;
+    await loadSteps();
     els.btnSend.disabled = false;
     if (els.spSend) els.spSend.disabled = false;
     if (state.settings.chat_open) els.chatInput.focus();

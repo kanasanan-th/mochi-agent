@@ -103,6 +103,10 @@ export class SqliteStore {
     if (!sessionCols.includes('notes')) {
       this.run('ALTER TABLE sessions ADD COLUMN notes TEXT');
     }
+    // The step the chat's task is in (JSON), see shared/types/steps.ts.
+    if (!sessionCols.includes('steps')) {
+      this.run('ALTER TABLE sessions ADD COLUMN steps TEXT');
+    }
   }
 
   private requireDb(): Database {

@@ -1,3 +1,4 @@
+import { renderSteps, resetSteps } from '../components/step-bar';
 import { formatModelLabel, reconcileSelection } from '../logic/model-format';
 import { refreshBranches } from '../components/branch-menu';
 import { soundEngine } from '../libs/sound';
@@ -67,6 +68,7 @@ export function applyProject(res: ProjectResult) {
   renderProjectDropdown();
   renderScopeDropdown();
   refreshEmptyState();
+  resetSteps();
   syncNavDrawer();
   refreshInspector();
   void refreshBranches();
@@ -138,6 +140,7 @@ export function renderProviderDropdown() {
         disabled: !p.available,
         onPick: () => {
           state.settings.provider = p.id;
+          renderSteps(); /* some providers never change files */
           const first = p.models?.[0]?.id || 'default';
           state.settings.model = p.models?.some((m) => m.id === state.settings.model) ? state.settings.model : first;
           renderProviderDropdown();

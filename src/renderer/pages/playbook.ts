@@ -6,6 +6,7 @@ import { showNotice } from '../components/notice';
 import { submitPromptText } from './chat';
 import { closePopups, menuItem, togglePopup } from '../components/popup-menu';
 import { autoGrowInput } from '../components/composer';
+import { activeStep, stepsEnabled } from '../components/step-bar';
 import { esc } from '../utils/format';
 
 /* Playbooks are stored per chat, keyed by the chat id. */
@@ -16,6 +17,7 @@ export function savePlaybooks() {
   renderPlaybookUi();
 }
 export function renderPlaybookUi() {
+  if (activeStep()) return; /* the step bar uses the same place */
   const pb = activePlaybook();
   els.btnPlaybook.textContent = pb ? `Playbook · ${pb.phase}/6` : 'Playbook';
   els.btnPlaybook.classList.toggle('on', Boolean(pb));
@@ -55,6 +57,14 @@ export async function renderPlaybookMenu() {
   const m = els.playbookMenu;
   const pb = activePlaybook();
   m.innerHTML = '';
+  if (stepsEnabled()) {
+    menuItem(m, {
+      label: 'โปรเจกต์นี้ทำตามขั้นตอนอยู่แล้ว',
+      desc: 'พิมพ์งานในโหมด Edit ได้เลย หรือปิด “ทำตามขั้นตอน” ในเมนูโหมดก่อนใช้ Playbook',
+      disabled: true
+    });
+    return;
+  }
   const add = (cls: string, html: string) => {
     const d = document.createElement('div');
     d.className = cls;

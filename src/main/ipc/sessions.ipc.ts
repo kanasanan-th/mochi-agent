@@ -94,7 +94,8 @@ export function registerSessionsIpc({ db }: IpcDeps): void {
 
   ipcMain.handle('app:save-settings', (_event, partial: unknown) => {
     if (partial && typeof partial === 'object') {
-      for (const [k, v] of Object.entries(partial)) db.setSetting(k, v);
+      for (const [k, v] of Object.entries(partial))
+        if (k !== 'steps_projects') db.setSetting(k, v); /* only steps.ipc changes it */
     }
     return true;
   });

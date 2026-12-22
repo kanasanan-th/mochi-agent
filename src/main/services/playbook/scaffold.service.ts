@@ -111,4 +111,11 @@ function scaffoldDocs(projectPath: string, { templatesDir, name }: ScaffoldOptio
   return { created, skipped };
 }
 
-export { DOC_FILES, POINTER_FILES, scaffoldDocs, docsStatus, detectCommands, fill };
+/* Everything scaffoldDocs would create in this project now. */
+function missingDocs(projectPath: string): string[] {
+  return [...DOC_FILES, ...Object.keys(POINTER_FILES), 'docs/README.md'].filter(
+    (rel) => !fs.existsSync(path.join(projectPath, rel))
+  );
+}
+
+export { missingDocs, DOC_FILES, POINTER_FILES, scaffoldDocs, docsStatus, detectCommands, fill };

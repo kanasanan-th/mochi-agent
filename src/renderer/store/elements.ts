@@ -32,6 +32,7 @@ export const els = {
   plusMenu: $('plus-menu'),
   btnMode: byId('btn-mode', HTMLButtonElement),
   modeMenu: $('mode-menu'),
+  stepCard: $('step-card'),
   attachments: $('attachments'),
   btnTools: byId('btn-tools', HTMLButtonElement),
   btnPlaybook: byId('btn-playbook', HTMLButtonElement),

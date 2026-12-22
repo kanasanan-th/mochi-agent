@@ -1,4 +1,7 @@
 import * as snapshots from '../snapshots.service';
+import { rightsOf } from '../../../shared/types/steps';
+import type { StepCheck } from '../../types/chat.types';
+import { enforceDocsOnly } from '../steps.service';
 import { appendNextSteps } from './next-steps.service';
 import { clip, errorMessage } from '../../libs/process';
 import { ACTIVITY_LIMITS, type Activity, type ActivityLogLine } from '../../../shared/types/activity';
@@ -37,6 +40,7 @@ export async function askAI({
   text,
   history = [],
   chatNotes = '',
+  step = null,
   providerInfo = null,
   mode = 'edit',
   attachments = [],
@@ -63,6 +67,8 @@ export async function askAI({
     );
   }
   const policy = policyState.policy;
+  const docsOnly = Boolean(step) && rightsOf(step?.phase ?? 0) === 'docs' && mode === 'edit';
+  let stepCheck: StepCheck | undefined;
   const policyText = mode === 'edit' ? policyPrompt(policy) : '';
   /* Only an Edit job in a real project changes files (demo and ollama never do). */
   const editsProject = mode === 'edit' && Boolean(userRoot) && !['demo', 'ollama'].includes(provider);
@@ -194,12 +200,14 @@ export async function askAI({
   /* Edit mode: snapshot the scope before the agent runs, so the files it
      changes can be listed, diffed and reverted afterwards. */
   let before: string | null = null;
+  /* In a documents step the whole project is watched, not only the scope. */
+  const watched = docsOnly ? '' : workspace.scope;
   const canEdit = mode === 'edit' && workspace.root && !['demo', 'ollama'].includes(provider);
   if (canEdit && workspace.root) {
     if (await snapshots.isAvailable()) {
       try {
         emit({ jobId, level: 'info', text: 'snapshot of files before the job', time: Date.now() });
-        before = await snapshots.snapshot(workspace.root, workspace.scope);
+        before = await snapshots.snapshot(workspace.root, watched);
       } catch (err) {
         emit({ jobId, level: 'warn', text: `snapshot skipped: ${clip(errorMessage(err), 120)}`, time: Date.now() });
       }
@@ -208,11 +216,18 @@ export async function askAI({
     }
   }
   markTiming(jobId, 'snapshotBefore');
+  /* Without a snapshot nothing could be put back, so a step with limited rights does not start. */
+  if (docsOnly && !before) {
+    job.status = 'error';
+    job.endedAt = Date.now();
+    takeTimings(jobId);
+    throw new Error('ขั้นนี้แก้ได้เฉพาะเอกสาร แต่ Mochi บันทึกสภาพไฟล์ก่อนเริ่มไม่ได้ จึงยังไม่เริ่มงาน (ต้องมี git ในเครื่อง)');
+  }
   const collectChanges = async (): Promise<ChangeSet | null> => {
     const root = workspace.root;
     if (!before || !root) return null;
     try {
-      const after = await snapshots.snapshot(root, workspace.scope);
+      const after = await snapshots.snapshot(root, watched);
       const files = await snapshots.changedFiles(root, before, after);
       emit({ jobId, level: 'info', text: `${files.length} file(s) changed`, time: Date.now() });
       if (!files.length) return null;
@@ -223,16 +238,24 @@ export async function askAI({
         (file) => snapshots.revertFile(root, before, after, file),
         (text) => emit({ jobId, level: 'warn', text, time: Date.now() })
       );
+      if (docsOnly)
+        stepCheck = await enforceDocsOnly(
+          files,
+          (file) => snapshots.revertFile(root, before, after, file),
+          (text) => emit({ jobId, level: 'warn', text, time: Date.now() })
+        );
       return {
         ...(worktree ? { worktree: { branch: worktree.branch, path: worktree.path } } : {}),
         root,
-        scope: workspace.scope,
+        scope: watched,
         before,
         after,
         files: files.slice(0, 300),
         total: files.length
       };
     } catch (err) {
+      /* Unknown is not the same as allowed: the user has to look before the next step. */
+      if (docsOnly) stepCheck = { undone: [], failed: ['(ตรวจรายการไฟล์ที่เปลี่ยนไม่ได้)'] };
       emit({
         jobId,
         level: 'warn',
@@ -429,10 +452,15 @@ export async function askAI({
       helperChanges = parsed.changes ?? null;
     }
     delete parsed.helpers;
-    parsed.reply = appendNextSteps(parsed.reply, parsed.next, Boolean(parsed.browserActions?.length));
+    parsed.reply = appendNextSteps(
+      parsed.reply,
+      parsed.next /* the step bar has the way on */,
+      Boolean(parsed.browserActions?.length) || (step !== null && step.phase !== 5)
+    );
     delete parsed.next;
     markTiming(jobId, 'cliDone');
     parsed.changes = (await collectChanges()) ?? helperChanges;
+    if (stepCheck) parsed.stepCheck = stepCheck;
     markTiming(jobId, 'changes');
     job.filesChanged = parsed.changes?.total || 0;
     job.status = 'done';
@@ -458,8 +486,9 @@ export async function askAI({
       emit({ jobId, level: 'err', text: clip(errorMessage(err), 200), time: Date.now() });
     }
     // A failed or stopped job may still have changed files.
-    const failure = err as Error & { changes?: ChangeSet | null; activity?: Activity | null };
+    const failure = err as Error & { changes?: ChangeSet | null; activity?: Activity | null; stepCheck?: StepCheck };
     failure.changes = await collectChanges();
+    failure.stepCheck = stepCheck;
     failure.activity = buildActivity();
     job.filesChanged = failure.changes?.total || 0;
     throw err;

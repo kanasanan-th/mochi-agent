@@ -11,6 +11,8 @@ import type {
   SessionListItem,
   SessionPatch
 } from '../types/database.types';
+import type { StepsState } from '../../shared/types/steps';
+import { parseStoredSteps } from '../validation/steps.validation';
 import type { ChatNotes } from '../../shared/types/chat-notes';
 import { parseStoredNotes } from '../validation/chat-notes.validation';
 import { MemoriesRepository } from './memories.repository';
@@ -125,6 +127,15 @@ class SlimeDatabase {
 
   setChatNotes(sessionId: number, notes: ChatNotes | null): void {
     this.sessions.setNotes(sessionId, notes ? JSON.stringify(notes) : null);
+  }
+
+  // The step a chat's task is in
+  getSteps(sessionId: number): StepsState | null {
+    return parseStoredSteps(this.sessions.getSteps(sessionId));
+  }
+
+  setSteps(sessionId: number, steps: StepsState | null): void {
+    this.sessions.setSteps(sessionId, steps ? JSON.stringify(steps) : null);
   }
 
   hasSession(id: number): boolean {

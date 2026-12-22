@@ -3508,6 +3508,54 @@ button {
 .playbook-bar.hidden {
   display: none;
 }
+/* "Follow the steps": two rows, the steps and what may change now */
+.playbook-bar.steps {
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow: visible;
+}
+.st-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.st-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pb-step:disabled {
+  cursor: default;
+}
+/* Only the text scrolls, so the buttons are always in sight. */
+.step-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 60%;
+  padding: 0 14px 6px;
+}
+.st-card {
+  min-height: 0;
+}
+.st-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.step-card:empty {
+  display: none;
+}
+.st-bad {
+  color: var(--syn-bad);
+}
 .pb-step {
   flex: none;
   border: 1px solid var(--line);

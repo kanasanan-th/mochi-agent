@@ -1,11 +1,3 @@
-export interface PhaseInfo {
-  id: number;
-  key: string;
-  title: string;
-  short: string;
-  goal: string;
-}
-
 export interface BlockOption {
   value: string;
   label: string;

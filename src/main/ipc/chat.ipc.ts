@@ -10,7 +10,9 @@ import { describeFiles } from '../utils/attachments';
 import { emitJobsToRenderer, emitLogToRenderer, notifyIfHidden } from '../services/window.service';
 import { asId, asNames, asRecord, asString, errorMessage } from '../validation/ipc-input';
 import type { MessageChanges } from '../types/database.types';
-import type { HistoryMessage } from '../types/chat.types';
+import { rightsOf, stepsApply, type StepsState } from '../../shared/types/steps';
+import { afterRun, sameRoot, startSteps, stepNote, stepsEnabled } from '../services/steps.service';
+import type { HistoryMessage, StepCheck } from '../types/chat.types';
 import { sanitizeActivity } from '../validation/activity';
 import type { Activity } from '../../shared/types/activity';
 import { getActiveInstructionsForPrompt } from '../services/plugins.service';
@@ -52,7 +54,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
     const provider = asString(input.provider);
     const model = asString(input.model);
     const effort = asString(input.effort);
-    const mode = input.mode === 'ask' ? 'ask' : 'edit';
+    const askedMode = input.mode === 'ask' ? 'ask' : 'edit';
     const attachments = input.attachments;
     const mcpOn = input.mcpOn;
     const mcpAll = input.mcpAll;
@@ -63,6 +65,27 @@ export function registerChatIpc({ db }: IpcDeps): void {
 
     const cleanText = String(text || '').trim();
     if (!cleanText) return { error: 'Empty message' };
+
+    /* With "follow the steps" on, the step decides what this run may change, whatever mode the page asked for. */
+    let step: StepsState | null = null;
+    if (
+      sessionId &&
+      stepsApply(provider, askedMode) &&
+      stepsEnabled(db.getSetting('steps_projects', null), projectPath)
+    ) {
+      const known = db.getSteps(sessionId);
+      step = {
+        ...(known && sameRoot(known.root, projectPath) ? known : startSteps(cleanText, projectPath)),
+        undone: []
+      };
+      db.setSteps(sessionId, step);
+    }
+    const mode = step && rightsOf(step.phase) === 'read' ? 'ask' : askedMode;
+    /* Read again: the user may have stopped the task or gone back while the agent worked. */
+    const recordStep = (result: { ok: boolean; small?: string; check?: StepCheck }): void => {
+      const now = step && sessionId ? db.getSteps(sessionId) : null;
+      if (step && sessionId && now && now.root === step.root) db.setSteps(sessionId, afterRun(now, step.phase, result));
+    };
 
     const historyBefore = db.getMessages(sessionId, 12);
     const isFirstMessage = historyBefore.length === 0;
@@ -123,7 +146,8 @@ export function registerChatIpc({ db }: IpcDeps): void {
         effort,
         projectPath,
         scopePath,
-        text: mentionNote ? `${expanded.text}\n\n${mentionNote}` : expanded.text,
+        text: [expanded.text, mentionNote, step ? stepNote(step) : ''].filter(Boolean).join('\n\n'),
+        step,
         slashFirst: expanded.native === true,
         personality: userPrefs.personality,
         aceMode: userPrefs.aceMode,
@@ -142,6 +166,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         onJobsChange: emitJobsToRenderer
       });
 
+      recordStep({ ok: true, small: aiRes.small, check: aiRes.stepCheck });
       const assistantMsg = db.addMessage({
         session_id: sessionId,
         role: 'assistant',
@@ -205,6 +230,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
       };
     } catch (err) {
       const message = errorMessage(err);
+      recordStep({ ok: false, check: (err as { stepCheck?: StepCheck } | null)?.stepCheck });
       const assistantMsg = db.addMessage({
         session_id: sessionId,
         role: 'assistant',
