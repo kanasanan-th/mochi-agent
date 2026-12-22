@@ -335,7 +335,8 @@ export async function submitPromptText(
       mcpAll: state.toolsData.mcp.map((m) => m.name),
       projectPath: state.settings.project_path,
       scopePath: state.settings.scope_path,
-      sessionId: sentSessionId
+      sessionId: sentSessionId,
+      useWorktree: Boolean(state.settings.use_worktree)
     });
 
     if (res?.sessions) state.sessions = res.sessions;

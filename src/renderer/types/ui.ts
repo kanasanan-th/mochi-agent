@@ -49,6 +49,8 @@ export interface MenuItemOptions {
 export interface DropdownItemOptions {
   html: string;
   selected?: boolean;
+  /* A switch: drawn with a box that is ticked or empty, and read as a checkbox, not as the chosen item of a list. */
+  checked?: boolean;
   disabled?: boolean;
   title?: string;
   onPick?: () => void | Promise<void>;

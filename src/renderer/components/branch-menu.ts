@@ -4,13 +4,16 @@ import { api } from '../libs/api';
 import { addItem, addMenuSep, closeAllDropdowns } from './dropdown';
 import { showNotice } from './notice';
 import { esc } from '../utils/format';
+import { iconSvg } from '../libs/icons';
 import type { BranchList } from '../../shared/types/slime-api';
+import type { PolicyStatus } from '../../shared/types/worktree';
 
 /* The git branch of the project, in the bottom bar. Opening the menu re-reads the branches (they change outside
    Mochi too); picking one runs a plain `git switch` in the main process, which git refuses when changed files
    would be overwritten. Nothing is created, forced or deleted. */
 
 let current: BranchList | null = null;
+let policy: PolicyStatus | null = null;
 let seq = 0;
 
 const ago = (sec: number): string => {
@@ -21,6 +24,50 @@ const ago = (sec: number): string => {
   return `${Math.round(min / 60 / 24)}d`;
 };
 
+function policyText(): { text: string; action?: string; title: string; bad?: boolean; onPick?: () => void } | null {
+  if (!policy) return null;
+  if (policy.status === 'invalid') {
+    return {
+      text: `Policy file has an error: ${policy.error ?? 'unreadable'}`,
+      title: `Edit jobs are refused until ${policy.file} is fixed`,
+      bad: true
+    };
+  }
+  if (policy.status === 'ok') {
+    const parts = [
+      policy.protectedPaths.length ? `${policy.protectedPaths.length} protected` : '',
+      policy.blockedCommands.length
+        ? `${policy.blockedCommands.length} blocked command${policy.blockedCommands.length === 1 ? '' : 's'}`
+        : '',
+      policy.requireChecks.length
+        ? `${policy.requireChecks.length} required check${policy.requireChecks.length === 1 ? '' : 's'}`
+        : ''
+    ].filter(Boolean);
+    return {
+      text: `Policy: ${parts.join(', ') || 'no rules'}`,
+      title: `Rules from ${policy.file} (shared with the team through git)`
+    };
+  }
+  return {
+    text: 'None. Protect files and require checks with a shared policy file.',
+    action: 'Create an example policy file',
+    title: `Creates ${policy.file} with an example you can edit (protected files, blocked commands)`,
+    onPick: () => void createPolicy()
+  };
+}
+
+async function createPolicy(): Promise<void> {
+  const projectPath = state.settings.project_path;
+  if (!projectPath) return;
+  const res = await api.createPolicyExample({ projectPath });
+  showNotice(
+    res.ok
+      ? 'Created .mochi/policy.json. Edit it, then commit it to share it with your team.'
+      : `Could not create the policy: ${res.error}`
+  );
+  await refreshBranches();
+}
+
 function render(): void {
   const { root, val, btn, menu } = dd.branch;
   const repo = current?.isRepo === true;
@@ -28,8 +75,53 @@ function render(): void {
   if (!repo || !current) return;
   const name = current.current || (current.detached ? `@${current.detached}` : 'no branch');
   val.textContent = name;
-  btn.title = `Git branch: ${name}${current.changed ? ` (${current.changed} changed files)` : ''}`;
+  /* The chip says, without opening the menu, that Edit jobs run in their own branch and whether the policy has a problem. */
+  let badge = btn.querySelector<HTMLElement>('.dd-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'dd-badge';
+    val.after(badge);
+  }
+  const wantsIsolation = Boolean(state.settings.use_worktree || policy?.requireWorktree);
+  const policyBad = policy?.status === 'invalid';
+  badge.classList.toggle('hidden', !wantsIsolation && !policyBad);
+  badge.classList.toggle('bad', policyBad);
+  badge.innerHTML = iconSvg(policyBad ? 'alert' : 'shield', 12);
+  badge.title = policyBad
+    ? 'The project policy file has an error: Edit jobs are refused until it is fixed'
+    : 'Edit jobs run in their own branch';
+  btn.title = `Git branch: ${name}${current.changed ? ` (${current.changed} changed files)` : ''}${wantsIsolation ? ' · Edit jobs run in their own branch' : ''}`;
   menu.innerHTML = '';
+  const isolated = Boolean(state.settings.use_worktree || policy?.requireWorktree);
+  addItem(menu, {
+    html: `<span class="dd-left">Separate branch for each Edit job</span>`,
+    checked: isolated,
+    disabled: policy?.requireWorktree === true,
+    title: policy?.requireWorktree
+      ? 'Required by the project policy'
+      : 'Each Edit job works in its own git branch and folder, so it never changes the folder you are working in',
+    onPick: () => {
+      state.settings.use_worktree = !state.settings.use_worktree;
+      void api.saveSettings({ use_worktree: state.settings.use_worktree });
+      render();
+    }
+  });
+  const policyLine = policyText();
+  if (policyLine) {
+    const box = document.createElement('div');
+    box.className = `dd-note${policyLine.bad ? ' bad' : ''}`;
+    box.title = policyLine.title;
+    box.innerHTML = `<span class="dd-note-title">Project policy</span><span>${esc(policyLine.text)}</span>`;
+    menu.appendChild(box);
+    if (policyLine.action && policyLine.onPick) {
+      addItem(menu, {
+        html: `<span class="dd-left">${esc(policyLine.action)}</span>`,
+        title: policyLine.title,
+        onPick: policyLine.onPick
+      });
+    }
+  }
+  addMenuSep(menu);
   if (current.changed > 0) {
     addItem(menu, {
       html: `<span class="dd-left">${current.changed} changed file${current.changed === 1 ? '' : 's'}</span><small>may block a switch</small>`,
@@ -64,13 +156,15 @@ export async function refreshBranches(): Promise<void> {
   const mine = ++seq;
   if (!projectPath) {
     current = null;
+    policy = null;
     render();
     return;
   }
   try {
-    const list = await api.listBranches({ projectPath });
+    const [list, pol] = await Promise.all([api.listBranches({ projectPath }), api.getPolicyStatus({ projectPath })]);
     if (mine !== seq) return;
     current = list;
+    policy = pol;
   } catch {
     if (mine !== seq) return;
     current = null;

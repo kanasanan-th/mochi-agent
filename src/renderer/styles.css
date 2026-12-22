@@ -7601,3 +7601,285 @@ html.reduce-motion {
 .pw-timeline-box[open] > summary {
   margin-bottom: 8px;
 }
+.ch-branch {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ch-branch-line,
+.ch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ch-branch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.ch-act {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ch-act:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.ch-act.armed {
+  background: var(--danger);
+  color: var(--on-color);
+}
+
+.ch-act:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.ch-msg {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ch-branch-note {
+  min-height: 1em;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ch-lock {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ch-scripts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.ch-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.ch-check-name {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.ch-check-state {
+  color: var(--text-2);
+}
+
+.ch-check.pass .ch-check-state {
+  color: var(--add);
+}
+
+.ch-check.fail .ch-check-state,
+.ch-check.timeout .ch-check-state,
+.ch-check.tampered .ch-check-state,
+.ch-check.missing .ch-check-state {
+  color: var(--danger-text);
+}
+
+.ch-tail {
+  flex-basis: 100%;
+  max-height: 140px;
+  margin: 2px 0 4px;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: 7px;
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ch-copy {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ch-copy:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.ch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+}
+
+.ch-step {
+  color: var(--muted);
+}
+
+.ch-step::before {
+  content: '○';
+  margin-right: 4px;
+}
+
+.ch-step.done {
+  color: var(--ok);
+}
+
+.ch-step.done::before {
+  content: '✓';
+}
+
+.ch-step.current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ch-step.current::before {
+  content: '●';
+}
+
+.ch-review:disabled {
+  background: var(--surface-3);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.ch-primary.armed {
+  background: var(--danger);
+  color: var(--on-color);
+}
+
+.ch-reason {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ch-reason:empty {
+  display: none;
+}
+
+.ch-more > summary {
+  display: inline-block;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.ch-more[open] > summary {
+  color: var(--text-2);
+}
+
+.ch-more-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.ch-branch-note {
+  white-space: pre-wrap;
+}
+
+.dd-item.dd-check {
+  gap: 8px;
+  justify-content: flex-start;
+}
+
+.dd-box {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dd-box.on {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.dd-check:disabled .dd-box {
+  opacity: 0.6;
+}
+
+.dd-note {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dd-note-title {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dd-note.bad {
+  color: var(--danger-text);
+}
+
+.dd-badge {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ok);
+}
+
+.dd-badge.bad {
+  color: var(--danger-text);
+}

@@ -55,6 +55,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
     const attachments = input.attachments;
     const mcpOn = input.mcpOn;
     const mcpAll = input.mcpAll;
+    const useWorktree = input.useWorktree === true;
     const projectPath = asString(input.projectPath);
     const scopePath = asString(input.scopePath);
     const sessionId = asId(input.sessionId);
@@ -109,6 +110,7 @@ export function registerChatIpc({ db }: IpcDeps): void {
         content: r.content
       }));
       const aiRes = await askAI({
+        useWorktree,
         provider,
         model,
         effort,

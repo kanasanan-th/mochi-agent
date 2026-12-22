@@ -4,6 +4,17 @@
  */
 
 import type { Activity } from './activity';
+import type {
+  CheckRun,
+  InstallResult,
+  JobFolderInfo,
+  JobWorktree,
+  PolicyStatus,
+  WorktreeCommitData,
+  WorktreePushData,
+  WorktreeRemoteData,
+  WorktreeResult
+} from './worktree';
 import type { Prefs } from '../prefs';
 import type {
   NewHabitInput,
@@ -115,6 +126,8 @@ export interface FileChange {
   reverted?: boolean;
   added?: number | null;
   removed?: number | null;
+  /* The project policy protects this file (the pattern that matched). */
+  blockedBy?: string;
 }
 
 export interface MessageChanges {
@@ -124,6 +137,8 @@ export interface MessageChanges {
   before?: string;
   after?: string;
   total?: number;
+  /* The job's own branch and folder, when it ran in a worktree (root is then that folder). */
+  worktree?: JobWorktree;
 }
 
 /* Ids of stored messages are numbers; the change viewer also accepts strings. */
@@ -247,6 +262,8 @@ export interface AppSettings {
   mcp_on: Record<string, Record<string, boolean>>;
   project_path: string;
   scope_path: string;
+  /* Run each Edit job in its own git branch and folder. */
+  use_worktree?: boolean;
   active_session_id: number | null;
   layout_flipped?: boolean;
   companion?: CompanionPrefs | null;
@@ -535,6 +552,8 @@ export interface SendMessagePayload {
   projectPath: string;
   scopePath: string;
   sessionId: number | null;
+  /* Run an Edit job in its own git branch and folder. */
+  useWorktree?: boolean;
 }
 
 export type OpenAction = { type: 'browser'; url: string } | { type: 'file'; path: string };
@@ -663,6 +682,27 @@ export interface SlimeAPI {
   setProjectFolder(folderPath: string): Promise<SetProjectResult>;
   setProjectScope(payload: { projectPath: string; scopePath: string }): Promise<ScopeResult>;
   /* Files and folders of the working folder, for the "@" menu (relative paths; folders end with "/"). */
+  commitJobFiles(payload: {
+    path: string;
+    files: string[];
+    message: string;
+  }): Promise<WorktreeResult<WorktreeCommitData>>;
+  pushJobBranch(payload: { path: string }): Promise<WorktreeResult<WorktreePushData>>;
+  getJobFolderInfo(payload: { path: string }): Promise<JobFolderInfo | { error: string }>;
+  installJobDependencies(payload: {
+    path: string;
+    allowScripts?: boolean;
+    acceptChanged?: boolean;
+  }): Promise<InstallResult>;
+  runJobChecks(payload: {
+    path: string;
+    acceptChanged?: boolean;
+  }): Promise<{ ok: true; run: CheckRun } | { ok: false; error: string }>;
+  cancelJobOperation(payload: { path: string }): Promise<{ ok: boolean }>;
+  getJobRemote(payload: { path: string }): Promise<WorktreeResult<WorktreeRemoteData>>;
+  discardJobBranch(payload: { path: string }): Promise<WorktreeResult>;
+  getPolicyStatus(payload: { projectPath: string }): Promise<PolicyStatus>;
+  createPolicyExample(payload: { projectPath: string }): Promise<WorktreeResult>;
   listBranches(payload: { projectPath: string }): Promise<BranchList>;
   switchBranch(payload: { projectPath: string; branch: string }): Promise<SwitchResult>;
   usageToday(): Promise<UsageTotals>;

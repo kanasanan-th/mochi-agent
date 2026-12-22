@@ -16,6 +16,7 @@ import { registerProjectIpc } from './project.ipc';
 import { registerSessionsIpc } from './sessions.ipc';
 import { registerToolsIpc } from './tools.ipc';
 import { registerWindowIpc } from './window.ipc';
+import { registerWorktreeIpc } from './worktree.ipc';
 
 export function registerAllIpc(deps: IpcDeps): void {
   registerSessionsIpc(deps);
@@ -31,6 +32,7 @@ export function registerAllIpc(deps: IpcDeps): void {
   registerCaptureIpc();
   registerChangesIpc(deps);
   registerWindowIpc();
+  registerWorktreeIpc();
   registerProgressionIpc(deps);
   registerProductivityIpc(deps);
   registerPluginsIpc(deps.db);

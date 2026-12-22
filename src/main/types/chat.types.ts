@@ -66,6 +66,8 @@ export interface Job {
   mode: ChatMode;
   sessionId: string | number | null;
   filesChanged: number;
+  /* The branch of the job's own worktree, when it has one. */
+  worktree?: string | null;
   status: JobStatus;
   startedAt: number;
   endedAt: number | null;
@@ -86,6 +88,8 @@ export interface ChangedFileRef {
 }
 
 export interface ChangeSet {
+  /* The job's own branch and folder, when the job ran in a worktree (root is then that folder). */
+  worktree?: { branch: string; path: string };
   root: string;
   scope: string;
   before: string;
@@ -131,6 +135,8 @@ export interface SlimePayload {
 }
 
 export interface AskParams {
+  /* Run an Edit job in its own git branch and folder (the project policy can require it). */
+  useWorktree?: boolean;
   provider: string;
   model?: string;
   effort?: Effort;
@@ -168,6 +174,8 @@ export interface RunContext {
   mode: ChatMode;
   mcpOn: string[];
   mcpAll: string[];
+  /* Tool patterns the project policy refuses (for a CLI that can refuse them). */
+  blockedTools?: string[];
   cwd: string;
   providerInfo: Provider | null;
   jobId: number;

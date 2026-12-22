@@ -3,6 +3,7 @@ import { app, globalShortcut } from 'electron';
 import { SlimeDatabase } from './repositories/database.repository';
 import { snapshots } from './services/cli-runner.service';
 import { registerAllIpc } from './ipc';
+import { initWorktrees, sweepWorktrees } from './services/git-worktree.service';
 import {
   createTray,
   createWindow,
@@ -24,6 +25,8 @@ async function startApp(): Promise<void> {
   await db.init(path.join(app.getPath('userData'), 'slime-pet.sqlite'));
   restoreWindowPreferences();
   snapshots.init(app.getPath('userData'));
+  initWorktrees(app.getPath('userData'));
+  void sweepWorktrees();
   registerAllIpc({ db });
   createWindow();
   createTray();

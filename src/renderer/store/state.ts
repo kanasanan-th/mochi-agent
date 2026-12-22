@@ -79,6 +79,7 @@ export const state: UiState = {
     chat_open: false,
     project_path: '',
     scope_path: '',
+    use_worktree: false,
     active_session_id: null
   },
   ready: false,

@@ -242,7 +242,8 @@ export const changesUI = createChangesUI({
   api,
   panel: els.chatPanel,
   onSound: () => soundEngine.playTypePop(),
-  onNotice: (text: string) => showNotice(text)
+  onNotice: (text: string) => showNotice(text),
+  onOpenUrl: (url: string) => openUrlInInspector(url)
 });
 /* Links inside replies: http(s) opens in the right-hand Built-in Browser, mailto opens externally,
    and file:/// or project-relative paths open directly in the right-hand IDE File Viewer. */

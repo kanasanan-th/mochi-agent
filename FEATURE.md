@@ -11,6 +11,9 @@
 | แชทกับ CLI ของ Agent | done | ส่งงานหา Claude Code/Codex/Ollama พร้อมไฟล์แนบ, โหมด Ask/Edit, effort | เทส `cli-runner`; Ask ไม่แก้ไฟล์ |
 | ขอบเขตโปรเจกต์และ scope | done | Agent ทำงานเฉพาะโฟลเดอร์ที่เลือก | เทส `snapshots` และ e2e `workspace` (พาธออกนอกโปรเจกต์ถูกปฏิเสธ) |
 | Snapshot / diff / undo | done | ดูและย้อนการแก้ไขของ Agent | เทส `snapshots` |
+| นโยบายต่อโปรเจกต์ | done | `.mochi/policy.json`: ไฟล์ห้ามแก้ (ย้อนอัตโนมัติ), คำสั่งห้ามรัน, บังคับสาขาแยก | เทส `policy` และ e2e `worktree` |
+| ติดตั้ง dependency ในโฟลเดอร์งาน และประตูตรวจก่อน Commit | done | ติดตั้งจาก lockfile (ปิด install script เป็นค่าเริ่มต้น), `requireChecks` ต้องผ่านบนไฟล์ชุดเดียวกันก่อน Commit, สคริปต์ที่งานแก้ไม่ถูกเชื่อถือ | เทส `worktree-setup`, `job-checks`, `policy` และ e2e `worktree` |
+| งาน Edit ในสาขาแยก (worktree) + commit/push | done | แต่ละงานมีสาขาและโฟลเดอร์ของตัวเอง, commit เฉพาะไฟล์ที่เลือก, push, ลิงก์หน้า PR, ทิ้งงาน | เทส `git-worktree` และ e2e `worktree` |
 | Memory ข้ามแชท | done | จำสิ่งที่ผู้ใช้บอกเอง ลบได้ (`/memory`) | เทส `database`, `cli-runner` |
 | ภาพหน้าจอเป็น context | done | แคปจอ/วางรูปเป็นไฟล์แนบ (Ctrl+Alt+S) | เทส `capture` |
 | สไลม์ 3 มิติและฉากต่อสู้ | done | สไลม์โปร่งแสง, มอนสเตอร์ 5 ชนิด, พื้นป่า, intro วาร์ป | ตรวจใน sandbox + e2e `system` |

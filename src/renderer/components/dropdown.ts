@@ -23,14 +23,19 @@ export function toggleDropdown(d: DropdownRef) {
 }
 export function addItem(
   menu: HTMLElement,
-  { html, selected = false, disabled = false, title = '', onPick }: DropdownItemOptions
+  { html, selected = false, checked, disabled = false, title = '', onPick }: DropdownItemOptions
 ) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = `dd-item${selected ? ' selected' : ''}`;
   btn.disabled = disabled;
   if (title) btn.title = title;
-  btn.innerHTML = html;
+  if (checked !== undefined) {
+    btn.classList.add('dd-check');
+    btn.setAttribute('role', 'menuitemcheckbox');
+    btn.setAttribute('aria-checked', String(checked));
+    btn.innerHTML = `<span class="dd-box${checked ? ' on' : ''}" aria-hidden="true">${checked ? '✓' : ''}</span>${html}`;
+  } else btn.innerHTML = html;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     onPick?.();

@@ -6,6 +6,9 @@ export interface ChangedFile {
   revertible: boolean;
   added?: number | null;
   removed?: number | null;
+  /* The project policy protects this file: the change was put back (reverted) or could not be (blockedBy only). */
+  blockedBy?: string;
+  reverted?: boolean;
 }
 
 export interface RevertOptions {

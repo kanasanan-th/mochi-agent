@@ -5,13 +5,18 @@ import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload, ToolA
 import { expandSlash, listTools } from '../tools.service';
 import { getPwMcpBridge } from '../playwright/mcp-bridge.service';
 import { PW_TESTING_POLICY, buildConversationPrompt, formatAvailableTools } from './prompt.service';
+import { claudeDisallowedTools, enforceProtected, loadPolicy, policyPrompt } from '../policy.service';
 import { parseSlimeJson } from './reply-parser.service';
 import { redactSecrets } from './stream-parser.service';
 import { getJobsSnapshot, jobsList, nextJobId } from './jobs.service';
 import { resolveWorkspace } from './workspace.service';
+import { createJobWorktree, type WorktreeEntry } from '../git-worktree.service';
+import fs from 'fs';
+import path from 'path';
 import { runAgy, runClaude, runCodex, runDemo, runGemini, runOllama, runOpenCode } from './runners.service';
 
 export async function askAI({
+  useWorktree = false,
   provider,
   model,
   effort = 'medium',
@@ -34,7 +39,37 @@ export async function askAI({
   onLog,
   onJobsChange
 }: AskParams): Promise<SlimePayload> {
-  const workspace = resolveWorkspace(projectPath, scopePath);
+  let workspace = resolveWorkspace(projectPath, scopePath);
+  const userRoot = workspace.root;
+  /* The project's own rules (.mochi/policy.json). A file that cannot be understood stops an Edit job: a rule that is
+     half read must not be half applied. Ask mode cannot change files, so it still works. */
+  const policyState = loadPolicy(workspace.root);
+  if (policyState.status === 'invalid' && mode === 'edit') {
+    throw new Error(
+      `The project policy (.mochi/policy.json) cannot be used: ${policyState.error}. Fix the file, or switch to Ask mode.`
+    );
+  }
+  const policy = policyState.policy;
+  const policyText = mode === 'edit' ? policyPrompt(policy) : '';
+  /* Only an Edit job in a real project changes files (demo and ollama never do). */
+  const editsProject = mode === 'edit' && Boolean(userRoot) && !['demo', 'ollama'].includes(provider);
+  const wantsWorktree = editsProject && (useWorktree || policy.requireWorktree);
+  /* Two jobs editing the same folder would overwrite each other: the second one is refused, not queued silently. */
+  const busyEdit = (): Job | undefined =>
+    jobsList.find(
+      (j) =>
+        j.status === 'running' &&
+        j.mode === 'edit' &&
+        j.projectPath === userRoot &&
+        !j.worktree &&
+        !['demo', 'ollama'].includes(j.provider)
+    );
+  const busyMessage = (j: Job): string =>
+    `Another Edit job (#${j.id}) is changing this project. Wait for it to finish, or turn on "separate branch" so jobs do not share one folder.`;
+  if (editsProject && !wantsWorktree) {
+    const busy = busyEdit();
+    if (busy) throw new Error(busyMessage(busy));
+  }
   const jobId = nextJobId();
   const job: Job = {
     id: jobId,
@@ -89,6 +124,57 @@ export async function askAI({
     time: Date.now()
   });
 
+  /* The job's own branch and folder. When the project policy requires it and it cannot be made, the job stops. */
+  let worktree: WorktreeEntry | null = null;
+  if (wantsWorktree && userRoot) {
+    const made = await createJobWorktree(userRoot, jobId, title || text);
+    if (made.ok) {
+      worktree = made.entry;
+      const scoped = workspace.scope ? path.join(made.entry.path, workspace.scope) : made.entry.path;
+      const scopeThere = fs.existsSync(scoped);
+      workspace = {
+        root: made.entry.path,
+        cwd: scopeThere ? scoped : made.entry.path,
+        scope: scopeThere ? workspace.scope : ''
+      };
+      job.worktree = made.entry.branch;
+      emit({ jobId, level: 'info', text: `working in branch ${made.entry.branch}`, time: Date.now() });
+      if (made.dirty) {
+        emit({
+          jobId,
+          level: 'warn',
+          text: `${made.dirty} uncommitted change(s) in your folder are not in this branch (it starts from the last commit)`,
+          time: Date.now()
+        });
+      }
+    } else if (policy.requireWorktree) {
+      job.status = 'error';
+      job.endedAt = Date.now();
+      emit({
+        jobId,
+        level: 'err',
+        text: clip(`separate branch required by policy: ${made.error}`, 200),
+        time: Date.now()
+      });
+      throw new Error(
+        `The project policy requires a separate branch for Edit jobs, but it could not be made: ${made.error}`
+      );
+    } else {
+      emit({
+        jobId,
+        level: 'warn',
+        text: `separate branch not used (${made.error}); the job works in your folder`,
+        time: Date.now()
+      });
+      const busy = busyEdit();
+      if (busy) {
+        job.status = 'error';
+        job.endedAt = Date.now();
+        throw new Error(busyMessage(busy));
+      }
+    }
+  }
+
   /* Edit mode: snapshot the scope before the agent runs, so the files it
      changes can be listed, diffed and reverted afterwards. */
   let before: string | null = null;
@@ -113,7 +199,15 @@ export async function askAI({
       const files = await snapshots.changedFiles(root, before, after);
       emit({ jobId, level: 'info', text: `${files.length} file(s) changed`, time: Date.now() });
       if (!files.length) return null;
+      /* Files the project protects are put back, whatever the agent did: this does not depend on the CLI. */
+      await enforceProtected(
+        policy,
+        files,
+        (file) => snapshots.revertFile(root, before, after, file),
+        (text) => emit({ jobId, level: 'warn', text, time: Date.now() })
+      );
       return {
+        ...(worktree ? { worktree: { branch: worktree.branch, path: worktree.path } } : {}),
         root,
         scope: workspace.scope,
         before,
@@ -135,11 +229,12 @@ export async function askAI({
   /* Listing reads a few folders; a failure must not stop the chat. */
   let availableTools = '';
   try {
-    availableTools = formatAvailableTools(listTools(provider, workspace.root), mcpOn);
+    availableTools = formatAvailableTools(listTools(provider, userRoot), mcpOn);
   } catch {}
   if (provider === 'claude' && workspace.root && getPwMcpBridge()) {
     availableTools = [availableTools, PW_TESTING_POLICY].filter(Boolean).join('\n\n');
   }
+  availableTools = [availableTools, policyText].filter(Boolean).join('\n\n');
 
   const prompt = buildConversationPrompt(
     text,
@@ -169,6 +264,7 @@ export async function askAI({
     mode,
     mcpOn,
     mcpAll,
+    blockedTools: mode === 'edit' ? claudeDisallowedTools(policy) : [],
     cwd: workspace.cwd,
     providerInfo,
     jobId,
@@ -216,8 +312,8 @@ export async function askAI({
        turn, only a listed skill the model may call itself, and never when the user already started with a slash. */
     if (parsed.useSkill && !slashFirst) {
       const wanted = parsed.useSkill;
-      const listed = listTools(provider, workspace.root).skills.find((s) => s.name === wanted);
-      const expanded = listed && !listed.userOnly ? expandSlash(`/${wanted} ${text}`, workspace.root, provider) : null;
+      const listed = listTools(provider, userRoot).skills.find((s) => s.name === wanted);
+      const expanded = listed && !listed.userOnly ? expandSlash(`/${wanted} ${text}`, userRoot, provider) : null;
       if (expanded?.used?.kind === 'skill') {
         emit({ jobId, level: 'info', text: `skill /${wanted} (requested by the agent)`, time: Date.now() });
         const native = expanded.native === true;
@@ -237,7 +333,7 @@ export async function askAI({
             personality,
             aceMode,
             customInstructions,
-            ''
+            policyText
           )
         });
         parsed = parseSlimeJson(second);

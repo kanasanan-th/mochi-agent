@@ -73,6 +73,7 @@ export function registerSessionsIpc({ db }: IpcDeps): void {
         mcp_on: isRecord(settings.mcp_on) ? settings.mcp_on : {},
         project_path: projectPath,
         scope_path: scopePath,
+        use_worktree: settings.use_worktree === true,
         active_session_id: activeSessionId,
         layout_flipped: isLayoutFlipped(),
         companion: isRecord(settings.companion) ? settings.companion : null,

@@ -163,6 +163,7 @@ export async function runClaude(ctx: RunContext): Promise<string> {
   else args.push('--permission-mode', 'acceptEdits');
   if (model && model !== 'default') args.push('--model', model);
   if (effort) args.push('--effort', effort);
+  if (ctx.blockedTools?.length) args.push('--disallowedTools', ...ctx.blockedTools);
   // MCP servers the user switched off: start Claude with only the others.
   /* Mochi's own Playwright server: the agent can run the test of the feature it built (see mcp-bridge.service). */
   const pwReg = ctx.workspace.root
