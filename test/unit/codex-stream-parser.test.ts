@@ -160,3 +160,52 @@ test('[perf] 5,000 events parse in well under a second', () => {
   assert.equal(out.items.length, ACTIVITY_LIMITS.items);
   assert.ok(performance.now() - t0 < 1000);
 });
+
+test('[happy] the output of a finished command, an MCP call and a failed call is kept (redacted and clipped)', () => {
+  const lines = [
+    item('started', { id: 'c1', type: 'command_execution', command: 'npm test' }),
+    item('completed', {
+      id: 'c1',
+      type: 'command_execution',
+      command: 'npm test',
+      exit_code: 0,
+      aggregated_output: 'all 12 passed'
+    }),
+    item('started', { id: 'm1', type: 'mcp_tool_call', server: 'mochi-playwright', tool: 'run_test', arguments: {} }),
+    item('completed', {
+      id: 'm1',
+      type: 'mcp_tool_call',
+      server: 'mochi-playwright',
+      tool: 'run_test',
+      status: 'completed',
+      result: { content: [{ type: 'text', text: 'PASSED · boot.e2e.ts' }] }
+    }),
+    item('started', { id: 'c2', type: 'command_execution', command: 'bad' }),
+    item('completed', {
+      id: 'c2',
+      type: 'command_execution',
+      command: 'bad',
+      exit_code: 1,
+      aggregated_output: 'token=sk-abcdefghijklmnopqrstuvwxyz0123 failed'
+    })
+  ].map((i) => JSON.stringify(i));
+  const out = parseCodexEvents(lines.join('\n'));
+  const byId = Object.fromEntries(out.items.map((i) => [i.id, i]));
+  assert.equal(byId.c1.output, 'all 12 passed');
+  assert.equal(byId.m1.output, 'PASSED · boot.e2e.ts');
+  assert.equal(byId.c2.status, 'error');
+  assert.doesNotMatch(byId.c2.output ?? '', /sk-abcdefghijklmnopqrstuvwxyz0123/);
+});
+
+test('[edge] a finished call with no output leaves the field out', () => {
+  const lines = [
+    item('started', { id: 'f1', type: 'file_change', changes: [{ kind: 'update', path: 'a.ts' }] }),
+    item('completed', {
+      id: 'f1',
+      type: 'file_change',
+      status: 'completed',
+      changes: [{ kind: 'update', path: 'a.ts' }]
+    })
+  ].map((i) => JSON.stringify(i));
+  assert.equal(parseCodexEvents(lines.join('\n')).items[0].output, undefined);
+});

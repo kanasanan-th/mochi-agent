@@ -189,6 +189,7 @@ export async function runClaude(ctx: RunContext): Promise<string> {
 
   const parser = new ClaudeStreamParser({
     onItem: (item, phase) => {
+      ctx.recordJobItem?.(item, phase);
       if (phase === 'start') {
         if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
         onLog({ jobId, level: 'tool', text: formatToolLog(item), time: Date.now() });
@@ -262,6 +263,7 @@ export async function runCodex(ctx: RunContext): Promise<string> {
 
   const parser = new CodexEventParser({
     onItem: (item, phase) => {
+      ctx.recordJobItem?.(item, phase);
       if (phase !== 'start') return;
       if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
       const prefix = item.kind === 'skill' ? '[skill] ' : item.kind === 'mcp' ? '[mcp] ' : '';
@@ -392,6 +394,7 @@ export async function runAgy(ctx: RunContext): Promise<string> {
   const makeParser = () =>
     new AgyStreamParser({
       onItem: (item, phase) => {
+        ctx.recordJobItem?.(item, phase);
         if (phase === 'start') {
           if (item.kind === 'skill' || item.kind === 'mcp') ctx.recordJobTool?.(item.kind, item.name);
           const prefix = item.kind === 'skill' ? '[skill] ' : item.kind === 'mcp' ? '[mcp] ' : '';

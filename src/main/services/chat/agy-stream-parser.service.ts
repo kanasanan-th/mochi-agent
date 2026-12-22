@@ -322,9 +322,10 @@ export class AgyStreamParser {
       if (typeof step.text_delta === 'string') this.deltas += step.text_delta;
       return;
     }
-    if (type !== 'tool') return;
+    /* agy reports its own sub-agents as a step type of their own, with the task in subagent_info. */
+    if (type !== 'tool' && type !== 'subagent') return;
     const info = isRecord(step.tool_info) ? step.tool_info : {};
-    const name = str(step.tool_name) || str(info.name);
+    const name = str(step.tool_name) || str(info.name) || (type === 'subagent' ? 'invoke_subagent' : '');
     if (name === 'ask_question' && !this.askQuestionBlock) {
       this.askQuestionBlock = convertAskQuestion(info.parameters);
     }
@@ -334,7 +335,7 @@ export class AgyStreamParser {
         if (state === 'ACTIVE') this.truncated++;
         return;
       }
-      const label = classifyAgyTool(name, info.parameters);
+      const label = classifyAgyTool(name, info.parameters ?? step.subagent_info);
       item = { id: `s${index}`, ...label, status: 'pending', startedAt: this.now(), ms: null };
       this.items.push(item);
       if (index >= 0) this.bySteps.set(index, item);

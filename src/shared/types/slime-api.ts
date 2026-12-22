@@ -3,7 +3,6 @@
  * (`window.slimeAPI`, exposed by the preload script).
  */
 
-import type { Activity } from './activity';
 import type {
   CheckRun,
   InstallResult,
@@ -15,6 +14,7 @@ import type {
   WorktreeRemoteData,
   WorktreeResult
 } from './worktree';
+import type { Activity, ActivityItem } from './activity';
 import type {
   McpAgent,
   McpGlobalDraft,
@@ -225,6 +225,7 @@ export interface Job {
   lastLog: string;
   skills?: string[];
   mcps?: string[];
+  tools?: ActivityItem[];
 }
 
 export interface AgentLogEntry {

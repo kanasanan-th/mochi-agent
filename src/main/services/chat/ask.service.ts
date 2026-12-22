@@ -10,6 +10,7 @@ import { claudeDisallowedTools, enforceProtected, loadPolicy, policyPrompt } fro
 import { parseSlimeJson } from './reply-parser.service';
 import { redactSecrets } from './stream-parser.service';
 import { getJobsSnapshot, jobsList, nextJobId } from './jobs.service';
+import { formatTimings, markTiming, takeTimings } from '../../libs/job-timing';
 import { resolveWorkspace } from './workspace.service';
 import { createJobWorktree, type WorktreeEntry } from '../git-worktree.service';
 import fs from 'fs';
@@ -93,6 +94,7 @@ export async function askAI({
   };
   jobsList.unshift(job);
   if (jobsList.length > 25) jobsList.length = 25;
+  markTiming(jobId, 'start');
 
   /* The job log is kept with the reply, so the chat can show it on demand. */
   const logLines: ActivityLogLine[] = [];
@@ -151,6 +153,7 @@ export async function askAI({
     } else if (policy.requireWorktree) {
       job.status = 'error';
       job.endedAt = Date.now();
+      takeTimings(jobId);
       emit({
         jobId,
         level: 'err',
@@ -171,6 +174,7 @@ export async function askAI({
       if (busy) {
         job.status = 'error';
         job.endedAt = Date.now();
+        takeTimings(jobId);
         throw new Error(busyMessage(busy));
       }
     }
@@ -192,6 +196,7 @@ export async function askAI({
       emit({ jobId, level: 'warn', text: 'git not found: changed files will not be tracked', time: Date.now() });
     }
   }
+  markTiming(jobId, 'snapshotBefore');
   const collectChanges = async (): Promise<ChangeSet | null> => {
     const root = workspace.root;
     if (!before || !root) return null;
@@ -250,6 +255,7 @@ export async function askAI({
     customInstructions,
     availableTools
   );
+  markTiming(jobId, 'promptReady');
   /* The name after the leading slash, so the adapter can check that the CLI really expanded it. */
   const expectSlash = slashFirst ? (/^\/([\w.:-]+)/.exec(text)?.[1] ?? null) : null;
   const ctx: RunContext = {
@@ -272,6 +278,14 @@ export async function askAI({
     expectSlash,
     recordActivity: (outcome) => {
       toolActivity = outcome;
+    },
+    recordJobItem: (item) => {
+      const list = (job.tools ??= []);
+      const copy = { ...item };
+      const at = list.findIndex((t) => t.id === item.id);
+      if (at >= 0) list[at] = copy;
+      else if (list.length < 40) list.push(copy);
+      onJobsChange?.(getJobsSnapshot());
     },
     recordJobTool: (kind, name) => {
       const clean = redactSecrets(clip(name, 60));
@@ -348,9 +362,14 @@ export async function askAI({
       delete parsed.useSkill;
     }
     parsed.changes = await collectChanges();
+    markTiming(jobId, 'cliDone');
+    markTiming(jobId, 'changes');
     job.filesChanged = parsed.changes?.total || 0;
     job.status = 'done';
     job.endedAt = Date.now();
+    markTiming(jobId, 'end', job.endedAt);
+    const timing = formatTimings(takeTimings(jobId));
+    if (timing) emit({ jobId, level: 'info', text: timing, time: Date.now() });
     emit({
       jobId,
       level: 'ok',
@@ -360,6 +379,9 @@ export async function askAI({
     parsed.activity = buildActivity();
     return parsed;
   } catch (err) {
+    markTiming(jobId, 'end');
+    const failedTiming = formatTimings(takeTimings(jobId));
+    if (failedTiming) emit({ jobId, level: 'info', text: failedTiming, time: Date.now() });
     if (job.status !== 'cancelled') {
       job.status = 'error';
       job.endedAt = Date.now();

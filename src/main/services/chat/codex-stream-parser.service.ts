@@ -1,5 +1,11 @@
 import { ACTIVITY_LIMITS, type ActivityItem } from '../../../shared/types/activity';
-import { clipText, redactSecrets, type StreamParserOptions, type ToolLabel } from './stream-parser.service';
+import {
+  clipText,
+  extractToolOutput,
+  redactSecrets,
+  type StreamParserOptions,
+  type ToolLabel
+} from './stream-parser.service';
 
 /* Reads `codex exec --json`: one JSON event per line on stdout.
      {"type":"item.started"|"item.updated"|"item.completed","item":{"id","type":"command_execution"|"file_change"|
@@ -30,6 +36,20 @@ function describe(item: Record<string, unknown>): ToolLabel | null {
     default:
       return null;
   }
+}
+
+/* What a finished call returned: a command's output, an MCP result's text, or the error. Redacted and clipped. */
+function resultOf(item: Record<string, unknown>): string {
+  const candidates: unknown[] = [item.aggregated_output, item.output];
+  if (isRecord(item.result)) candidates.push(item.result.content ?? item.result);
+  else candidates.push(item.result);
+  const err = isRecord(item.error) ? item.error.message : item.error;
+  candidates.push(err);
+  for (const c of candidates) {
+    const text = extractToolOutput(c);
+    if (text) return text;
+  }
+  return '';
 }
 
 export class CodexEventParser {
@@ -114,6 +134,8 @@ export class CodexEventParser {
         status === 'failed' || (typeof item.exit_code === 'number' && item.exit_code !== 0) || item.error != null;
       entry.status = failed ? 'error' : 'ok';
       entry.ms = Math.max(0, this.now() - entry.startedAt);
+      const out = resultOf(item);
+      if (out) entry.output = out;
       this.options.onItem?.(entry, 'end');
     }
   }

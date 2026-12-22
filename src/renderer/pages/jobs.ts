@@ -8,16 +8,65 @@ import { api } from '../libs/api';
 import { openSession, renderSessions } from './sessions';
 import { pushLiveTimelineLog } from './chat';
 import { formatElapsed } from '../logic/live-timeline';
+import { formatToolMs, reportsTools, summarizeToolKinds, toolStatusMark } from '../logic/job-tools';
 import { LOG_TAGS } from '../store/constants';
 import { switchTab } from './shell';
 import { refreshInspector } from '../components/right-inspector';
 import { slime } from '../store/slime';
 import { query } from '../utils/dom';
 import type { AgentLogEntry, Job } from '../../shared/types/slime-api';
+import type { ActivityItem } from '../../shared/types/activity';
 
 // ---------------------------------------------------------------------------
 // Jobs + activity log
 // ---------------------------------------------------------------------------
+/* Every tool call of a job: what it is, what it was asked, whether it worked, how long it took, and what it returned
+   (open a call to read the output). Text goes in with textContent only. */
+function toolCallList(tools: ActivityItem[]): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'tc-list';
+  for (const t of tools) {
+    const head = document.createElement('div');
+    head.className = `tc-row ${t.status}`;
+    const kind = document.createElement('span');
+    kind.className = `tc-kind k-${t.kind}`;
+    kind.textContent = t.kind;
+    const name = document.createElement('span');
+    name.className = 'tc-name';
+    name.textContent = t.name;
+    const detail = document.createElement('span');
+    detail.className = 'tc-detail';
+    detail.textContent = t.detail;
+    const meta = document.createElement('span');
+    meta.className = 'tc-meta';
+    meta.textContent = `${toolStatusMark(t.status)} ${formatToolMs(t.ms)}`.trim();
+    head.append(kind, name, detail, meta);
+    if (t.output) {
+      const box = document.createElement('details');
+      box.className = 'tc-item';
+      const sum = document.createElement('summary');
+      sum.appendChild(head);
+      const out = document.createElement('pre');
+      out.className = 'tc-out';
+      out.textContent = t.output;
+      box.append(sum, out);
+      list.appendChild(box);
+    } else {
+      list.appendChild(head);
+    }
+  }
+  return list;
+}
+
+/* Shown when a job has no tool calls: a CLI that prints plain text cannot tell Mochi what it called. */
+function noToolsNote(j: Job): HTMLElement | null {
+  if (reportsTools(j.provider)) return null;
+  const note = document.createElement('div');
+  note.className = 'tc-note';
+  note.textContent = `${j.provider} ไม่ส่งข้อมูลการเรียก tool ให้ Mochi จึงแสดงรายการ skill/MCP ไม่ได้`;
+  return note;
+}
+
 export function renderJobs() {
   const running = state.jobs.filter((j) => j.status === 'running');
   syncMinis();
@@ -93,6 +142,12 @@ export function renderJobs() {
       }
       card.appendChild(strip);
     }
+    const calls = j.tools || [];
+    if (calls.length) card.appendChild(toolCallList(calls));
+    else {
+      const note = noToolsNote(j);
+      if (note) card.appendChild(note);
+    }
     els.jobsList.appendChild(card);
   }
 
@@ -125,6 +180,15 @@ export function renderJobs() {
       });
     }
     els.jobsList.appendChild(row);
+    const calls = j.tools || [];
+    if (calls.length) {
+      const box = document.createElement('details');
+      box.className = 'job-detail';
+      const sum = document.createElement('summary');
+      sum.textContent = `tools · ${summarizeToolKinds(calls)}`;
+      box.append(sum, toolCallList(calls));
+      els.jobsList.appendChild(box);
+    }
   }
   if (state.activeTab === 'history') renderSessions();
 }

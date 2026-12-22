@@ -75,6 +75,8 @@ export interface Job {
   lastLog: string;
   skills?: string[];
   mcps?: string[];
+  /* Every tool call of this job as it happens (skill, MCP, file, command...), with status, time and a short output. */
+  tools?: ActivityItem[];
 }
 
 export type JobSnapshot = Job;
@@ -186,6 +188,8 @@ export interface RunContext {
   recordActivity?: (outcome: ToolActivity) => void;
   /* Records a skill or MCP server.tool used live so the running job card can display it. */
   recordJobTool?: (kind: 'skill' | 'mcp', name: string) => void;
+  /* A tool call started or finished: the Jobs tab shows the list while the job runs. */
+  recordJobItem?: (item: ActivityItem, phase: 'start' | 'end') => void;
 }
 
 export interface RunProcessOptions {

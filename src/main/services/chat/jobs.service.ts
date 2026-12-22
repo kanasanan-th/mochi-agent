@@ -7,12 +7,15 @@ let nextJobSeq = 1;
 export const jobsList: Job[] = [];
 export const activeProcesses = new Map<number, ChildProcess>();
 
+const SNAPSHOT_JOBS_WITH_TOOLS = 6;
+const SNAPSHOT_TOOLS = 30;
+
 export function nextJobId(): number {
   return nextJobSeq++;
 }
 
 export function getJobsSnapshot(): JobSnapshot[] {
-  return jobsList.slice(0, 15).map((j) => ({
+  return jobsList.slice(0, 15).map((j, idx) => ({
     id: j.id,
     title: j.title,
     provider: j.provider,
@@ -29,7 +32,12 @@ export function getJobsSnapshot(): JobSnapshot[] {
     pid: j.pid,
     lastLog: j.lastLog,
     skills: j.skills ? [...j.skills] : [],
-    mcps: j.mcps ? [...j.mcps] : []
+    mcps: j.mcps ? [...j.mcps] : [],
+    /* Sent with every log line, so only the newest jobs carry their tool list and each output is cut short. */
+    tools:
+      idx < SNAPSHOT_JOBS_WITH_TOOLS && j.tools
+        ? j.tools.slice(-SNAPSHOT_TOOLS).map((t) => ({ ...t, ...(t.output ? { output: t.output.slice(0, 200) } : {}) }))
+        : []
   }));
 }
 

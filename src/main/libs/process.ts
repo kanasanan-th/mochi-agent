@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'child_process';
+import { markTiming } from './job-timing';
 import type { ChildProcess, SpawnOptions } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -220,6 +221,7 @@ export function runProcess({
     }
 
     activeProcesses.set(jobId, child);
+    markTiming(jobId, 'spawn');
     const job = jobsList.find((j) => j.id === jobId);
     if (job) job.pid = child.pid || null;
 
@@ -279,6 +281,7 @@ export function runProcess({
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer) => {
+      markTiming(jobId, 'firstOutput');
       lastActivityAt = Date.now();
       const text = chunk.toString();
       stdout += text;
@@ -309,6 +312,7 @@ export function runProcess({
     });
 
     child.on('close', (code) => {
+      markTiming(jobId, 'close');
       if (finished) return;
       finished = true;
       clearTimeout(timer);
