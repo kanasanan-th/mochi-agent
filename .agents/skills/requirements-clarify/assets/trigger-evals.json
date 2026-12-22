@@ -1,0 +1,82 @@
+[
+  {
+    "query": "อยากทำระบบจัดการโน้ตสักตัว ช่วยคิดให้หน่อยว่าควรมีอะไรบ้าง",
+    "should_trigger": true
+  },
+  {
+    "query": "เพิ่มฟีเจอร์ export เป็น PDF ในแอปนี้ แต่ยังไม่รู้ว่าอยากได้หน้าตาแบบไหน",
+    "should_trigger": true
+  },
+  {
+    "query": "interview me about this dashboard idea before you write any code",
+    "should_trigger": true
+  },
+  {
+    "query": "I want an admin page like Notion but simpler, can you gather the requirements first?",
+    "should_trigger": true
+  },
+  {
+    "query": "ช่วยเก็บ requirement ของระบบจองห้องประชุมให้หน่อย",
+    "should_trigger": true
+  },
+  {
+    "query": "make the settings screen better",
+    "should_trigger": true
+  },
+  {
+    "query": "เริ่ม Playbook ขั้นที่ 1 สำหรับฟีเจอร์ shadcn-canvas",
+    "should_trigger": true
+  },
+  {
+    "query": "we need login for the app, not sure about SSO vs passwords — what should we decide first?",
+    "should_trigger": true
+  },
+  {
+    "query": "ขอบเขตงานนี้ยังไม่ชัด ช่วยถามผมให้ครบก่อนวางแผนที",
+    "should_trigger": true
+  },
+  {
+    "query": "Build a CLI tool that syncs my notes. Ask whatever you need first.",
+    "should_trigger": true
+  },
+  {
+    "query": "fix the typo in README line 12",
+    "should_trigger": false
+  },
+  {
+    "query": "อธิบายหน่อยว่าฟังก์ชัน parseSlimeJson ทำอะไร",
+    "should_trigger": false
+  },
+  {
+    "query": "this test fails with TypeError at chat.ts:88, here is the stack trace, please fix it",
+    "should_trigger": false
+  },
+  {
+    "query": "rename the variable foo to userCount in src/main/index.ts",
+    "should_trigger": false
+  },
+  {
+    "query": "ช่วยแปลข้อความ error นี้เป็นภาษาไทย",
+    "should_trigger": false
+  },
+  {
+    "query": "write unit tests for the formatAvailableTools function",
+    "should_trigger": false
+  },
+  {
+    "query": "what is the difference between Promise.all and Promise.allSettled?",
+    "should_trigger": false
+  },
+  {
+    "query": "รัน npm run lint แล้วสรุปผลให้หน่อย",
+    "should_trigger": false
+  },
+  {
+    "query": "change the button color to the accent token in styles.css",
+    "should_trigger": false
+  },
+  {
+    "query": "review this pull request for bugs",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 132" width="1000" height="132" role="img" aria-labelledby="t">
+<title id="t">WORKFLOW: ขั้นตอนทำงาน 6 ขั้นและเคสที่ต้องทดสอบ</title>
+<rect x="1" y="1" width="998" height="130" rx="20" fill="#15171c" stroke="rgba(255,255,255,0.08)"/>
+<rect x="28" y="30" width="72" height="72" rx="18" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<g transform="translate(46 48) scale(2.25)" fill="none" stroke="#7cc4f2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></g>
+<text x="124" y="60" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="700" fill="#ffffff">WORKFLOW</text>
+<text x="124" y="86" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#9aa3b2">ขั้นตอนทำงาน 6 ขั้นและเคสที่ต้องทดสอบ</text>
+<rect x="124" y="98" width="48" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="148.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">ถาม</text>
+<rect x="180" y="98" width="48" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="204.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">แผน</text>
+<rect x="236" y="98" width="80" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="276.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">Mock-up</text>
+<rect x="324" y="98" width="72" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="360.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">เอกสาร</text>
+<rect x="404" y="98" width="96" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="452.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">Implement</text>
+<rect x="508" y="98" width="56" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="536.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">สรุป</text>
+</svg>

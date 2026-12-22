@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Requirements brief</title>
+    <style>
+      :root {
+        --bg: #15171c;
+        --surface: #1f232b;
+        --line: rgba(255, 255, 255, 0.12);
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --edit: #f0b95a;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f3f5f8;
+          --surface: #ffffff;
+          --line: rgba(15, 23, 42, 0.16);
+          --text: #1a2230;
+          --muted: #4f5b6f;
+          --accent: #1d5f94;
+          --edit: #8a5a00;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.6 Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 20px;
+      }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+      }
+      h2 {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 6px;
+      }
+      ul,
+      ol {
+        margin: 0;
+        padding-left: 20px;
+      }
+      .gwt li {
+        margin-bottom: 6px;
+      }
+      .tag {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .open {
+        border-color: var(--edit);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Requirements brief: [ชื่อฟีเจอร์]</h1>
+      <p class="sub">ยืนยันแล้วเมื่อ: [วันที่] · ผู้ยืนยัน: [ชื่อ] · สถานะ: รอยืนยัน</p>
+
+      <section>
+        <h2>Goal</h2>
+        <p>[ใครใช้ และแก้ปัญหาอะไร ในสองประโยค]</p>
+      </section>
+
+      <section>
+        <h2>Scope</h2>
+        <ul>
+          <li>[สิ่งที่อยู่ในเวอร์ชันแรก]</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Non-goals</h2>
+        <ul>
+          <li>[สิ่งที่ตั้งใจไม่ทำตอนนี้]</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Constraints</h2>
+        <ul>
+          <li>[stack, เวลา, license, ประสิทธิภาพ, ความเป็นส่วนตัว]</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Acceptance criteria</h2>
+        <ol class="gwt">
+          <li><span class="tag">Given</span> [เงื่อนไขเริ่มต้น] <span class="tag">When</span> [ผู้ใช้ทำอะไร] <span class="tag">Then</span> [ผลที่เห็น ตรวจด้วยเทส คำสั่ง หรือภาพหน้าจอได้]</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Risks</h2>
+        <ul>
+          <li>[ความปลอดภัย ข้อมูลส่วนบุคคล ข้อมูลหาย ค่าใช้จ่าย]</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Assumptions</h2>
+        <ul>
+          <li>[สิ่งที่ Agent ตัดสินใจเอง ผู้ใช้แก้ได้]</li>
+        </ul>
+      </section>
+
+      <section class="open">
+        <h2>Open questions</h2>
+        <ul>
+          <li>[สิ่งที่ยังไม่รู้ ถ้าไม่มีให้เขียนว่า ไม่มี]</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

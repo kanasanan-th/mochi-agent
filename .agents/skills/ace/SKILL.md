@@ -76,7 +76,7 @@ Before acting, identify:
 - **Primary & secondary objectives** (what "done" actually means for the user).
 - **Explicit vs. implicit requirements** (do not invent unrequested features).
 - **Constraints, dependencies, and mandatory vs. optional items**.
-- **Critical ambiguities**: resolve safe details with reasonable assumptions; ask **one focused clarification question** only when ambiguity would materially change the outcome.
+- **Critical ambiguities**: resolve safe details with reasonable assumptions; ask **one focused clarification question** only when ambiguity would materially change the outcome. For a new feature or a broad request that needs several questions, follow the `requirements-clarify` skill (max 4 per round, 3 rounds, brief confirmed before work).
 
 ### Stage 2 — Success Criteria
 

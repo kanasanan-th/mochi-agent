@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 132" width="1000" height="132" role="img" aria-labelledby="t">
+<title id="t">SECURITY: กฎความปลอดภัย OWASP Top 10:2025 และ LLM Top 10</title>
+<rect x="1" y="1" width="998" height="130" rx="20" fill="#15171c" stroke="rgba(255,255,255,0.08)"/>
+<rect x="28" y="30" width="72" height="72" rx="18" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<g transform="translate(46 48) scale(2.25)" fill="none" stroke="#7cc4f2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/></g>
+<text x="124" y="60" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="700" fill="#ffffff">SECURITY</text>
+<text x="124" y="86" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="15" fill="#9aa3b2">กฎความปลอดภัย OWASP Top 10:2025 และ LLM Top 10</text>
+<rect x="124" y="98" width="64" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="156.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">OWASP</text>
+<rect x="196" y="98" width="48" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="220.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">LLM</text>
+<rect x="252" y="98" width="64" height="22" rx="11" fill="#1f232b" stroke="rgba(255,255,255,0.08)"/>
+<text x="284.0" y="113" font-family="Inter, 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif" font-size="12" fill="#e6e9ef" text-anchor="middle">Mochi</text>
+</svg>

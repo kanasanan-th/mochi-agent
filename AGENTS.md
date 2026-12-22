@@ -37,6 +37,8 @@ npm run lint:fix       # แก้ lint ที่แก้อัตโนมั�
 npm run format         # Prettier เขียนทับ
 npm run icons          # สร้าง build/icon.png และ build/icon.ico จาก scripts/icon/mochi.svg (ใช้ Electron ที่ติดตั้งอยู่)
 npm run skills:validate
+npm run skills:sync      # คัดลอก .agents/skills ไป .claude/skills (ต้นฉบับคือ .agents/skills)
+npm run skills:check     # ตรวจว่าสำเนาของแต่ละ Agent ตรงกับต้นฉบับ (exit 1 ถ้าไม่ตรง)
 ```
 
 ## Folder Structure
@@ -66,7 +68,7 @@ test/e2e/                 เทสเปิดแอป Electron จริง�
 test/unit/                เทสหน่วยทั้งหมดเป็น `*.test.ts` (สะท้อนชื่อโมดูล, รันด้วย tsx, helpers/ สำหรับตัวช่วยเทส)
 scripts/                  เครื่องมือ dev (ตรวจ/ซิงก์ skills)
 .agents/skills/           skills ของโปรเจกต์ (ace, project-map, plan-build-verify, test-matrix,
-                          doc-workflow, ui-ux-design, design-check, doc-check)
+                          doc-workflow, ui-ux-design, design-check, doc-check, requirements-clarify, upsert-skills)
 docs/                     เอกสารเสริมของ ARCHITECTURE.md
 ```
 

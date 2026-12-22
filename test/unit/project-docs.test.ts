@@ -105,12 +105,30 @@ test('[happy] CODE_STYLE.md explains every standard folder, the comment rule and
   assert.match(t, /Prettier/);
 });
 
+/* What this repository's copy has and a new project cannot use: its banner images, links to files that only exist
+   here, and diagrams of Mochi itself. Everything else must be the same as the template. */
+const BANNER = /^<p align="center">\n.*?\n<\/p>\n\n/ms;
+const WORKFLOW_ONLY_HERE = [
+  BANNER,
+  /^- [^\n]*\.agents\/skills\/requirements-clarify[^\n]*\n/m,
+  / ใช้ผังและภาพตาม \[docs\/visual-guide\.md\][^\n]*?เท่านั้น\)/
+];
+const SECURITY_ONLY_HERE = [BANNER, /^> \*\*TL;DR\*\*[^\n]*\n\n/m, /^## ภาพรวม: ขอบเขตความเชื่อถือ\n.*?(?=^## กฎพื้นฐาน)/ms];
+const without = (text: string, parts: RegExp[]) =>
+  parts.reduce((t, re) => {
+    assert.match(t, re, 'a part listed as only-here is gone: update the list');
+    return t.replace(re, '');
+  }, text);
+
 test('[happy] the shared documents stay in sync with the templates new projects receive', () => {
   const tpl = (f: string) =>
     fs.readFileSync(path.join(ROOT, 'src/main/services/playbook/templates', f), 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(read('WORKFLOW.md'), tpl('WORKFLOW.md'));
+  assert.equal(without(read('WORKFLOW.md'), WORKFLOW_ONLY_HERE), tpl('WORKFLOW.md'));
   assert.equal(read('CODE_STYLE.md'), tpl('CODE_STYLE.md'));
-  assert.ok(read('SECURITY.md').startsWith(tpl('SECURITY.md')), 'SECURITY.md = template + Mochi-specific section');
+  assert.ok(
+    without(read('SECURITY.md'), SECURITY_ONLY_HERE).startsWith(tpl('SECURITY.md')),
+    'SECURITY.md = template + Mochi-specific sections'
+  );
 });
 
 test('[happy] every npm script CI calls exists in package.json', () => {

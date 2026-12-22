@@ -1,22 +1,49 @@
 # ARCHITECTURE.md
 
+<p align="center">
+  <img src="docs/media/banner-architecture.svg" alt="ARCHITECTURE: สถาปัตยกรรมและโมดูลของ Mochi" width="100%" />
+</p>
+
+> **TL;DR** สองโพรเซสของ Electron คุยกันผ่าน IPC แคบๆ: renderer แสดงผล, main ทำทุกอย่างที่แตะเครื่อง · **อ่านเมื่อ:** เพิ่มโมดูล เปลี่ยนโครงสร้าง หรือจะรู้ว่าอะไรอยู่ตรงไหน · **กฎสำคัญ:** หน้าเว็บเรียก main ผ่าน `window.slimeAPI` เท่านั้น และกฎล้วนอยู่ในไฟล์ที่ไม่แตะ DOM/Electron
+
 สถาปัตยกรรมของ Mochi ปรับปรุงทุกครั้งที่โครงสร้างหรือการไหลของข้อมูลเปลี่ยน (ดู [WORKFLOW.md](WORKFLOW.md) ขั้นที่ 4 และ 5) รายละเอียดการไหลของข้อมูลแต่ละฟีเจอร์อยู่ใน [docs/](docs/README.md)
 
 ## ภาพรวม
 
 แอปมี 2 โพรเซสของ Electron ที่คุยกันผ่าน IPC แคบๆ หน้าเว็บ (renderer) แสดงผลและรับคำสั่ง ส่วน main ทำทุกอย่างที่แตะเครื่อง (ไฟล์, โพรเซส CLI, ฐานข้อมูล)
 
+```mermaid
+flowchart LR
+  subgraph R["Renderer (หน้าเว็บ)"]
+    UI["pages / components: แชท Jobs Inspector"]
+    L["logic: กฎบริสุทธิ์ (playbook, companion ...)"]
+    SC["scene: three.js สไลม์และ VFX"]
+  end
+  PB["preload: window.slimeAPI (contextBridge)"]
+  subgraph M["Main (โพรเซสหลัก)"]
+    IPC["ipc/*.ipc.ts: ตรวจ input ทุกตัว"]
+    SV["services: chat (ask + runners), snapshots, tools, progression, playwright"]
+    RP["repositories: sessions messages settings memories"]
+  end
+  UI --> PB
+  PB --> IPC
+  IPC --> SV
+  SV --> RP
+  RP --> DB[("SQLite (sql.js)")]
+  SV --> CLI["CLI / Ollama (โพรเซสลูก)"]
+  SV --> GIT["git object store (snapshot)"]
+  SV --> PW["Playwright และเบราว์เซอร์"]
+  CLI -. "MCP mochi-playwright (127.0.0.1 + token)" .-> SV
+  IPC -. "events: log, jobs, pw:event" .-> PB
 ```
- หน้าเว็บ (src/renderer)             preload/index.ts           main (electron/)
- ┌──────────────────────┐   window.slimeAPI   ┌──────────────────────────────┐
- │ main.js  UI/แชท      │ ──────────────────▶ │ main.cjs  IPC handlers       │
- │ slime3d  ฉาก 3D      │   (contextBridge)   │  ├ cli-runner → CLI / Ollama │
- │ playbook*, companion*│ ◀────────────────── │  ├ database   → SQLite       │
- │ (logic บริสุทธิ์     │      events         │  ├ snapshots  → git object   │
- │  แยกจาก DOM)         │                     │  ├ progression/achievements  │
- └──────────────────────┘                     │  ├ tools      → MCP/skills   │
-                                              │  └ playbook/scaffold         │
-                                              └──────────────────────────────┘
+
+ผังนี้บอกว่า: หน้าเว็บคุยกับ main ผ่าน preload เท่านั้น IPC ตรวจ input แล้วเรียก services ซึ่งเป็นผู้เดียวที่แตะ SQLite, CLI, git และ Playwright และ main ส่งเหตุการณ์ (log, งาน, ผลเทส) กลับไปหน้าเว็บ ส่วน CLI เรียกกลับเข้า main ได้ทางเดียวคือ MCP `mochi-playwright` ที่ฟังเฉพาะ `127.0.0.1` ด้วย token ต่อรอบ
+
+ลำดับชั้นที่สร้างฟีเจอร์ (ตาม [WORKFLOW.md](WORKFLOW.md) ขั้นที่ 5) ให้แต่ละชั้นพึ่งพาชั้นก่อนหน้าเท่านั้น:
+
+```mermaid
+flowchart LR
+  T["types/"] --> V["validation/"] --> RP["repositories/"] --> SV["services/"] --> IP["ipc/"] --> PB["preload"] --> UI["renderer"]
 ```
 
 หลักการ: logic ที่เป็นกฎล้วนอยู่ในไฟล์ที่ไม่แตะ DOM/Electron (`logic/companion.ts`, `logic/playbook.ts`, `progression.service.ts`, `achievements.service.ts`) เพื่อให้เทสได้โดยตรง ส่วนไฟล์ที่ต่อกับโลกภายนอกเป็นชั้นบางที่เรียกกฎเหล่านั้น
@@ -49,7 +76,8 @@
 | `src/renderer/logic/companion.ts` + `companion-runtime.ts` | เลือกว่าจะพูดอะไรตอนว่าง + ตัวรัน | ไม่มี / companion.ts |
 | `src/renderer/logic/playbook.ts` + `components/playbook-ui.ts` | ขั้นตอน Playbook, schema ของบล็อก, ตัววาด widget | DOMPurify |
 | `src/shared/types/productivity.ts` + `main/validation/productivity.validation.ts` + `main/services/productivity.service.ts` + `main/ipc/productivity.ipc.ts` + `renderer/logic/pomodoro.ts` + `renderer/pages/productivity.ts` | Productivity Companion: Pomodoro timer, Focus Mode, Tasks & Daily Goals, Quick Notes, สถิติ 7 วัน เก็บใน settings store และเชื่อม XP กับ progression | settings, progression |
-| `src/shared/types/playwright.ts` + `main/validation/playwright.validation.ts` + `main/services/playwright/*` + `main/ipc/playwright.ipc.ts` + `renderer/logic/playwright.ts` + `renderer/components/playwright-panel.ts` | Playwright Testing: ตรวจ browser runtime, ซิงก์ไฟล์เทสของโปรเจกต์, จัดการ Auth Profile เข้ารหัสด้วย `safeStorage` ใน `userData`, รันเทสพร้อมบันทึกวิดีโอ `.webm`, เล่น Video Replay และเปิดเป้าหมายเว็บใน Built-in Browser | playwright, safeStorage, child_process |
+| `src/shared/types/playwright.ts` + `main/validation/playwright.validation.ts` + `main/services/playwright/*` + `main/ipc/playwright.ipc.ts` + `renderer/logic/playwright.ts` + `renderer/components/playwright-panel.ts` + `main/services/playwright/mcp-bridge.service.ts` | Playwright Testing: ตรวจ browser runtime, ซิงก์ไฟล์เทสของโปรเจกต์, จัดการ Auth Profile เข้ารหัสด้วย `safeStorage` ใน `userData`, รันเทสพร้อมบันทึกวิดีโอ `.webm`, เล่น Video Replay เปิดเป้าหมายเว็บใน Built-in Browser, แสดงไทม์ไลน์ความคืบหน้าของการรัน และเปิด MCP `mochi-playwright` ให้ Agent ทดสอบเฉพาะฟีเจอร์ (รันทั้งชุดต้องขออนุญาตผู้ใช้) | playwright, safeStorage, child_process |
+
 - `src/main/services/web/*`: MCP `mochi-web` (web_search, web_fetch) เป็นโพรเซส stdio แยกที่ Agent เรียก (`mochi-web-server.ts` build เป็น `dist-electron/mochi-web-mcp.cjs`): `ip-guard.ts` และ `safe-fetch.service.ts` กัน SSRF, `html-text.ts` แปลงหน้าเว็บเป็นข้อความ, `web-search.service.ts` ค้นแบบไม่ใช้คีย์, `web-mcp.service.ts` นิยามเครื่องมือ
 
 ## การไหลของข้อมูลทางธุรกิจ
@@ -72,4 +100,4 @@
 
 - ยังไม่ได้ทดสอบกับ Electron จริงครบทุกฟีเจอร์ใหม่ (การเทสทำที่ระดับหน่วยและใน sandbox)
 - โมเดล 3D ทั้งหมดเป็นสัญญา Sketchfab Standard (ดู `src/renderer/models/CREDITS.md`) ต้องตรวจก่อนแจกจ่าย
-- ไม่มีเทส e2e ของ UI อัตโนมัติ (ตรวจด้วยมือผ่านเบราว์เซอร์ในเครื่อง)
+- เทส e2e (`npm run test:e2e`) เปิดแอป Electron จริงกับ CLI ปลอม แต่ยังไม่ครอบภาพของสกิล VFX รายตัวและ tray การตรวจรูปลักษณ์ 3D ยังต้องดูด้วยมือ

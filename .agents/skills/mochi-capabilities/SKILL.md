@@ -42,6 +42,7 @@ When you are running inside **Mochi**, the user sees your reply in a floating ch
 
 ## 4. Ask Before Acting & Interactive Questions (`mochi-ask`)
 - Whenever you have any doubt, ambiguity, or decision that affects files or behavior, **ask the user first** before acting or deciding on your own.
+- Ask only what changes the work, after reading the project; the `requirements-clarify` skill has the method (max 4 questions per round, recommended option first, confirm a brief before editing).
 - Native interactive CLI tools like `ask_question` cannot open inside Mochi's headless runner. Always emit a fenced `mochi-ask` JSON block inside `"reply"` instead (up to 4 questions, preferring `"choice"` or `"multi"` options with optional `"text"`):
   ````markdown
   ```mochi-ask

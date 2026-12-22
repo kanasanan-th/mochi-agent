@@ -15,6 +15,7 @@
     "icons": "node scripts/make-icons.mjs",
     "skills:validate": "node scripts/validate-skills.mjs",
     "skills:sync": "node scripts/sync-skills.mjs --to claude",
+    "skills:check": "node scripts/sync-skills.mjs --to claude --check",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

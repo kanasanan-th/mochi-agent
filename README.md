@@ -179,6 +179,7 @@ MOCHI_LIVE=1 MOCHI_LIVE_ONLY=codex,agy npm run test:live
 | [SECURITY.md](SECURITY.md) | กฎความปลอดภัย (OWASP Top 10:2025 และ LLM Top 10 2025) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | สถาปัตยกรรมและการไหลของข้อมูล |
 | [DESIGN.md](DESIGN.md) | หลักการออกแบบ UI, design tokens และแนวทาง mock-up |
+| [docs/visual-guide.md](docs/visual-guide.md) | คู่มือการใช้ Mermaid, ตาราง และ SVG ในเอกสาร |
 | [CODE_STYLE.md](CODE_STYLE.md) | โครงโฟลเดอร์ การตั้งชื่อ comment และ strict TypeScript |
 | [FEATURE.md](FEATURE.md) | รายการฟีเจอร์ทั้งหมดและสถานะ |
 | [ROADMAP.md](ROADMAP.md) | แผนงาน Now / Next / Later |
