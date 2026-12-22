@@ -29,6 +29,7 @@
 | `src/main/services/window.service.ts` | หน้าต่าง, layout, tray, hotkey, การแจ้งเตือน | electron, layout.service |
 | `src/main/services/chat/*` + `cli-runner.service.ts` | สร้าง prompt (ประวัติ, memory, ไฟล์แนบ), เรียก CLI/Ollama, parse JSON ของคำตอบ, งานเบื้องหลัง | child_process, libs/process |
 | `src/main/repositories/*` + `database.repository.ts` | sessions, messages, settings, memories, recent projects (SQLite) | libs/sqlite-store, sql.js |
+| `src/main/services/playwright/*` (ภาพหน้าจอ) | เก็บภาพของเคสที่ล้ม (จากรายงาน JSON หรือถ่ายเองในรันตรง) แล้วให้ MCP แนบ ≤3 ภาพ ย่อแล้ว เมื่อผู้ใช้อนุญาต | Playwright |
 | `src/main/services/policy.service.ts` | อ่าน `.mochi/policy.json`, ตรวจไฟล์ที่ Agent เปลี่ยนกับ `protectedPaths` แล้วย้อนกลับ, สร้างข้อความนโยบายให้ prompt | ไฟล์ในโปรเจกต์ |
 | `src/main/services/worktree-setup.service.ts` | ตรวจตัวจัดการแพ็กเกจ, คำสั่งติดตั้ง/รันสคริปต์ที่คงที่, เทียบไฟล์กับ commit ฐาน, ติดตั้ง dependency ในโฟลเดอร์งาน | npm/pnpm/yarn |
 | `src/main/services/job-checks.service.ts` | รัน `requireChecks`, ผูกผลกับเนื้อหาไฟล์, ประตูก่อน Commit | npm/pnpm/yarn |

@@ -7905,3 +7905,11 @@ html.reduce-motion {
 .dd-badge.bad {
   color: var(--danger-text);
 }
+
+.pw-shot {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}

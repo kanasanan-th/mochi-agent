@@ -8,6 +8,8 @@ import type {
   PwProgressEntry,
   PwProgressPhase,
   PwRunResult,
+  PwShotArtifact,
+  PwShotReadResult,
   PwStepBookmark,
   PwTestCaseResult,
   PwVideoArtifact,
@@ -18,6 +20,7 @@ import {
   isAllowedWebUrl,
   redactPlaywrightLog,
   resolveInsideProject,
+  sniffShotType,
   validateArtifactId,
   validateRunRequest
 } from '../../validation/playwright.validation';
@@ -86,6 +89,8 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
     filePath: string;
     durationMs: number;
   }>;
+  /* A picture of each failed case that has one (paths as the report gave them: checked before use). */
+  shotPaths: Array<{ caseIndex: number; testTitle: string; filePath: string }>;
 } | null {
   const start = rawOutput.indexOf('{');
   const end = rawOutput.lastIndexOf('}');
@@ -100,6 +105,7 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
   if (!Array.isArray(report.suites)) return null;
 
   const cases: PwTestCaseResult[] = [];
+  const shotPaths: Array<{ caseIndex: number; testTitle: string; filePath: string }> = [];
   const videoPaths: Array<{
     caseIndex: number;
     testTitle: string;
@@ -131,6 +137,14 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
           const error = lastResult?.error?.message ? redactPlaywrightLog(lastResult.error.message, 2000) : null;
           const title = runs.length > 1 && run?.projectName ? `${specTitle} [${run.projectName}]` : specTitle;
 
+          /* The screenshot of a failure: the one named "screenshot" if there is one, else the first picture. */
+          if (status === 'failed' || status === 'timedOut') {
+            const pics = (lastResult?.attachments ?? []).filter(
+              (a) => a.path && (/^image\/(png|jpeg)$/.test(a.contentType ?? '') || /\.(png|jpe?g)$/i.test(a.path))
+            );
+            const pic = pics.find((a) => a.name === 'screenshot') ?? pics[0];
+            if (pic?.path) shotPaths.push({ caseIndex: cases.length, testTitle: title, filePath: pic.path });
+          }
           for (const att of lastResult?.attachments ?? []) {
             if (att.path && (att.contentType === 'video/webm' || att.path.toLowerCase().endsWith('.webm'))) {
               videoPaths.push({
@@ -153,7 +167,7 @@ export function parsePlaywrightJsonReport(rawOutput: string): {
   };
 
   for (const s of report.suites) walk(s, '');
-  return { cases, videoPaths };
+  return { cases, videoPaths, shotPaths };
 }
 
 /* One line of node:test output -> a finished case, or null when the line is not a result. */
@@ -233,6 +247,10 @@ export class PlaywrightRunnerService {
   private activeBrowser: { close(): Promise<void> } | null = null;
   private cancelled = false;
   private readonly videoRegistry = new Map<string, { filePath: string; fileName: string; sizeBytes: number }>();
+  private readonly shotRegistry = new Map<
+    string,
+    { filePath: string; fileName: string; sizeBytes: number; mime: 'image/png' | 'image/jpeg' }
+  >();
 
   constructor(opts: PlaywrightRunnerOptions) {
     this.artifactsDir = path.resolve(opts.artifactsDir);
@@ -297,6 +315,99 @@ export class PlaywrightRunnerService {
       return { id, fileName, testTitle, status, sizeBytes: stat.size, durationMs };
     } catch {
       return null;
+    }
+  }
+
+  /* Keeps a screenshot of a failed case: a copy in the run's own folder, so it outlives the project's test-results.
+     A path from a test report is only used when it is a real PNG or JPEG inside the project or the run folder. */
+  registerShotFile(
+    runId: string,
+    srcPath: string,
+    testTitle: string,
+    artifactDir: string,
+    allowedRoots: string[],
+    count: number
+  ): PwShotArtifact | null {
+    try {
+      if (count >= PW_LIMITS.maxShotsPerRun) return null;
+      const real = fs.realpathSync(srcPath);
+      const inside = allowedRoots.some((root) => {
+        try {
+          const rel = path.relative(fs.realpathSync(root), real);
+          return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+        } catch {
+          return false;
+        }
+      });
+      if (!inside) return null;
+      const stat = fs.statSync(real);
+      if (!stat.isFile() || stat.size <= 0 || stat.size > PW_LIMITS.maxShotBytes) return null;
+      const fd = fs.openSync(real, 'r');
+      const head = Buffer.alloc(12);
+      try {
+        fs.readSync(fd, head, 0, 12, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
+      const kind = sniffShotType(head);
+      if (!kind) return null;
+      const id = `shot_${crypto.randomBytes(6).toString('hex')}`;
+      const fileName = `${id}.${kind === 'png' ? 'png' : 'jpg'}`;
+      const dest = path.join(artifactDir, fileName);
+      fs.copyFileSync(real, dest);
+      this.shotRegistry.set(`${runId}:${id}`, {
+        filePath: dest,
+        fileName,
+        sizeBytes: stat.size,
+        mime: kind === 'png' ? 'image/png' : 'image/jpeg'
+      });
+      return { id, fileName, testTitle, sizeBytes: stat.size };
+    } catch {
+      return null;
+    }
+  }
+
+  /* The bytes of a screenshot Mochi took itself (the direct web run) are written to the run folder first. */
+  registerShotBytes(
+    runId: string,
+    bytes: Buffer,
+    testTitle: string,
+    artifactDir: string,
+    count: number
+  ): PwShotArtifact | null {
+    try {
+      if (count >= PW_LIMITS.maxShotsPerRun || bytes.length <= 0 || bytes.length > PW_LIMITS.maxShotBytes) return null;
+      if (sniffShotType(bytes) !== 'png') return null;
+      const id = `shot_${crypto.randomBytes(6).toString('hex')}`;
+      const fileName = `${id}.png`;
+      const dest = path.join(artifactDir, fileName);
+      fs.writeFileSync(dest, bytes);
+      this.shotRegistry.set(`${runId}:${id}`, { filePath: dest, fileName, sizeBytes: bytes.length, mime: 'image/png' });
+      return { id, fileName, testTitle, sizeBytes: bytes.length };
+    } catch {
+      return null;
+    }
+  }
+
+  readShotArtifact(runId: string, shotId: string): PwShotReadResult {
+    const rCheck = validateArtifactId(runId);
+    const sCheck = validateArtifactId(shotId);
+    if (!rCheck.ok || !sCheck.ok) return { ok: false, error: 'Invalid screenshot identifier' };
+    const entry = this.shotRegistry.get(`${rCheck.value}:${sCheck.value}`);
+    if (!entry || !fs.existsSync(entry.filePath)) return { ok: false, error: 'Screenshot not found' };
+    try {
+      const buf = fs.readFileSync(entry.filePath);
+      if (buf.length > PW_LIMITS.maxShotBytes || !sniffShotType(buf))
+        return { ok: false, error: 'Screenshot is not usable' };
+      return {
+        ok: true,
+        mime: entry.mime,
+        base64: buf.toString('base64'),
+        fileName: entry.fileName,
+        sizeBytes: buf.length
+      };
+    } catch {
+      return { ok: false, error: 'Failed to read screenshot' };
     }
   }
 
@@ -494,6 +605,8 @@ export class PlaywrightRunnerService {
         Date.now() - t0
       );
       await page.waitForTimeout(600);
+      /* Taken before the browser closes; kept only when the run failed. */
+      const pageShot = await page.screenshot({ type: 'png', timeout: 5000 }).catch(() => null);
 
       const videoHandle = page.video();
       await context.close();
@@ -522,6 +635,8 @@ export class PlaywrightRunnerService {
         }
       }
 
+      const caseTitle = `Open ${profile.name} (${profile.targetUrl})`;
+      const shot = failed && pageShot ? this.registerShotBytes(runId, pageShot, caseTitle, artifactDir, 0) : null;
       logs.push(`URL: ${profile.targetUrl} (HTTP ${statusCode || 'n/a'})`, `Title: ${title}`);
       if (consoleErrors.length) logs.push(`Page errors:\n${consoleErrors.join('\n')}`);
 
@@ -532,6 +647,7 @@ export class PlaywrightRunnerService {
         durationMs,
         error: failed ? redactPlaywrightLog(consoleErrors.join('\n') || `HTTP status ${statusCode}`, 2000) : null,
         videoId,
+        screenshotId: shot?.id ?? null,
         steps
       };
 
@@ -551,6 +667,7 @@ export class PlaywrightRunnerService {
         skipped: 0,
         cases: [testCase],
         videos,
+        screenshots: shot ? [shot] : [],
         traceAvailable: false,
         output: redactPlaywrightLog(logs.join('\n'))
       };
@@ -689,7 +806,9 @@ export class PlaywrightRunnerService {
       ...(extraEnv ?? {}),
       MOCHI_PW_VIDEO_DIR: artifactDir,
       MOCHI_PW_VIDEO_MODE: videoMode,
-      MOCHI_PW_HEADED: mode === 'headed' ? '1' : '0'
+      MOCHI_PW_HEADED: mode === 'headed' ? '1' : '0',
+      /* A project whose Playwright config reads this takes a picture when a test fails (see docs/playwright-screenshots.md). */
+      MOCHI_PW_SCREENSHOT: 'only-on-failure'
     };
     if (storageStatePath) env.MOCHI_PW_STORAGE_STATE = storageStatePath;
     if (profile) {
@@ -747,6 +866,7 @@ export class PlaywrightRunnerService {
     }
 
     const videos: PwVideoArtifact[] = [];
+    const screenshots: PwShotArtifact[] = [];
     const parsedJson = parsePlaywrightJsonReport(stdout);
     let cases: PwTestCaseResult[] = [];
 
@@ -758,6 +878,21 @@ export class PlaywrightRunnerService {
           videos.push(reg);
           const matchCase = cases[vp.caseIndex];
           if (matchCase && !matchCase.videoId) matchCase.videoId = reg.id;
+        }
+      }
+      for (const sp of parsedJson.shotPaths) {
+        const shot = this.registerShotFile(
+          runId,
+          sp.filePath,
+          sp.testTitle,
+          artifactDir,
+          [req.projectPath, artifactDir],
+          screenshots.length
+        );
+        const target = cases[sp.caseIndex];
+        if (shot && target) {
+          screenshots.push(shot);
+          target.screenshotId = shot.id;
         }
       }
     } else {
@@ -799,6 +934,7 @@ export class PlaywrightRunnerService {
       skipped,
       cases,
       videos,
+      screenshots,
       traceAvailable: false,
       output: redactPlaywrightLog(`${stdout}\n${stderr}`.trim()),
       error: timedOut

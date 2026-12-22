@@ -74,6 +74,14 @@ export interface PwVideoArtifact {
   durationMs: number;
 }
 
+/* A screenshot of a failed case (taken by the test run). */
+export interface PwShotArtifact {
+  id: string;
+  fileName: string;
+  testTitle: string;
+  sizeBytes: number;
+}
+
 export interface PwStepBookmark {
   title: string;
   offsetMs: number;
@@ -87,6 +95,8 @@ export interface PwTestCaseResult {
   durationMs: number;
   error: string | null;
   videoId: string | null;
+  /* Screenshot of the failure, when the run had one. */
+  screenshotId?: string | null;
   steps: PwStepBookmark[];
 }
 
@@ -116,8 +126,19 @@ export interface PwRunResult {
   skipped: number;
   cases: PwTestCaseResult[];
   videos: PwVideoArtifact[];
+  /* Screenshots of failed cases (at most 10 per run). */
+  screenshots?: PwShotArtifact[];
   traceAvailable: boolean;
   output: string;
+  error?: string;
+}
+
+export interface PwShotReadResult {
+  ok: boolean;
+  mime?: string;
+  base64?: string;
+  fileName?: string;
+  sizeBytes?: number;
   error?: string;
 }
 

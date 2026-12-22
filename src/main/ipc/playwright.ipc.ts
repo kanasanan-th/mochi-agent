@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, shell } from 'electron';
 import type { IpcDeps } from './types';
 import type { PwEvent } from '../../shared/types/playwright';
 import { PlaywrightAuthStore } from '../services/playwright/auth-store.service';
@@ -57,10 +57,27 @@ export function registerPlaywrightIpc(_deps: IpcDeps): void {
       broadcastPwEvent({ type: 'permission', id, title, detail });
     });
 
+  /* Narrower and lighter pictures for the agent: a wide screenshot is cut to 1280 px; a picture that is still big as a
+     PNG is sent as a JPEG. */
+  const shrinkImage = (bytes: Buffer, maxWidth: number): { bytes: Buffer; mime: 'image/png' | 'image/jpeg' } | null => {
+    try {
+      let img = nativeImage.createFromBuffer(bytes);
+      if (img.isEmpty()) return null;
+      if (img.getSize().width > maxWidth) img = img.resize({ width: maxWidth, quality: 'good' });
+      const png = img.toPNG();
+      if (png.length <= 700_000) return { bytes: png, mime: 'image/png' };
+      return { bytes: img.toJPEG(80), mime: 'image/jpeg' };
+    } catch {
+      return null;
+    }
+  };
+
   /* The Mochi Playwright MCP server for agents (see mcp-bridge.service for its safety rules). */
   const mcpBridge = new PwMcpBridge({
     sync: (projectPath) => syncProjectTests(projectPath),
     askPermission,
+    readShot: (runId, shotId) => runner.readShotArtifact(runId, shotId),
+    shrinkImage,
     runTest: async (req) => {
       const result = await runner.run(req, { source: 'agent' });
       broadcastPwEvent({ type: 'result', result });
@@ -141,6 +158,11 @@ export function registerPlaywrightIpc(_deps: IpcDeps): void {
     if (!answer) return { ok: false };
     answer(payload.allow === true);
     return { ok: true };
+  });
+
+  ipcMain.handle('pw:read-shot', (_event, payload: unknown) => {
+    if (!isRecord(payload)) return { ok: false, error: 'Invalid payload' };
+    return runner.readShotArtifact(String(payload.runId ?? ''), String(payload.shotId ?? ''));
   });
 
   ipcMain.handle('pw:read-video', (_event, payload: unknown) => {

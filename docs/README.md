@@ -6,5 +6,6 @@
 - [data-flow-progression.md](data-flow-progression.md) XP, เลเวล, achievement
 - [data-flow-playbook.md](data-flow-playbook.md) Playbook
 - [project-policy.md](project-policy.md): นโยบายต่อโปรเจกต์ (`.mochi/policy.json`) และงาน Edit ในสาขาแยก (commit, push, PR)
+- [playwright-screenshots.md](playwright-screenshots.md): ภาพหน้าจอของเคสที่ล้มที่ Agent เห็นผ่าน `mochi-playwright` (ต้องขออนุญาต) และวิธีเปิดใน config ของโปรเจกต์
 - [agent-tools.md](agent-tools.md): เมื่อไหร่ Agent ควรใช้เครื่องมือไหนของ Mochi (ทะเบียนเดียวกับที่ใส่ใน prompt)
 - [agent-skills.md](agent-skills.md): skill, slash command และ Activity ของแต่ละ Agent (agy, Claude, Codex ฯลฯ)

@@ -58,6 +58,9 @@ let progressRunId = '';
 let lastResult: PwRunResult | null = null;
 let showProfileForm = false;
 let selectedVideoId = '';
+/* Pictures of failed cases that were opened (a data address per picture), and the ones shown right now. */
+const shotImages = new Map<string, string>();
+const shotsOpen = new Set<string>();
 let videoBlobUrl = '';
 let videoLoading = false;
 let videoError = '';
@@ -122,6 +125,8 @@ function ensureEventListener(): void {
     } else if (ev.type === 'result') {
       isRunning = false;
       lastResult = ev.result;
+      shotImages.clear();
+      shotsOpen.clear();
       if (ev.result.videos.length > 0 && !selectedVideoId) {
         selectedVideoId = ev.result.videos[0].id;
       }
@@ -160,6 +165,25 @@ export async function refreshPlaywrightData(force = false): Promise<void> {
   if (profiles.length > 0 && !profiles.some((p) => p.id === selectedProfileId)) {
     selectedProfileId = profiles[0].id;
   }
+  callbacks.onRefresh();
+}
+
+/* Shows or hides the picture of a failed case; it is read from the main process the first time. */
+async function toggleShot(runId: string, shotId: string): Promise<void> {
+  if (shotsOpen.has(shotId)) {
+    shotsOpen.delete(shotId);
+    callbacks.onRefresh();
+    return;
+  }
+  if (!shotImages.has(shotId)) {
+    const res = await api.pwReadShot(runId, shotId).catch(() => null);
+    if (!res?.ok || !res.base64) {
+      showNotice(res?.error || 'เปิดภาพหน้าจอไม่ได้');
+      return;
+    }
+    shotImages.set(shotId, `data:${res.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png'};base64,${res.base64}`);
+  }
+  shotsOpen.add(shotId);
   callbacks.onRefresh();
 }
 
@@ -642,9 +666,24 @@ function renderRunnerTab(body: HTMLElement): void {
         });
         right.append(watchBtn);
       }
+      if (tc.screenshotId && lastResult) {
+        const shotId = tc.screenshotId;
+        const runId = lastResult.runId;
+        const shotBtn = iconBtn('eye', shotsOpen.has(shotId) ? 'Hide shot' : 'Screenshot', 'pw-btn sm');
+        shotBtn.setAttribute('aria-expanded', String(shotsOpen.has(shotId)));
+        shotBtn.addEventListener('click', () => void toggleShot(runId, shotId));
+        right.append(shotBtn);
+      }
       top.append(nameWrap, right);
       row.append(top);
       if (tc.error) row.append(el('div', 'pw-err-box', tc.error));
+      const shotSrc = tc.screenshotId && shotsOpen.has(tc.screenshotId) ? shotImages.get(tc.screenshotId) : undefined;
+      if (shotSrc) {
+        const img = el('img', 'pw-shot') as HTMLImageElement;
+        img.src = shotSrc;
+        img.alt = `Screenshot of the failed case: ${tc.title}`;
+        row.append(img);
+      }
       list.append(row);
     }
     body.append(list);

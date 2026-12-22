@@ -28,6 +28,8 @@ export const PW_LIMITS = {
   maxTimeoutSec: 300,
   defaultTimeoutSec: 90,
   maxVideoBytes: 40 * 1024 * 1024,
+  maxShotBytes: 5 * 1024 * 1024,
+  maxShotsPerRun: 10,
   maxLogChars: 16_000
 } as const;
 
@@ -265,4 +267,13 @@ export function redactPlaywrightLog(input: string, maxChars: number = PW_LIMITS.
     out = `${out.slice(0, maxChars)}\n... [truncated]`;
   }
   return out;
+}
+
+/* The real image type, from the first bytes, never from a name or content type a test report gave. Only the two
+   formats Playwright writes are accepted. */
+export function sniffShotType(head: Uint8Array | Buffer | null | undefined): 'png' | 'jpeg' | null {
+  if (!head || head.length < 12) return null;
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return 'png';
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'jpeg';
+  return null;
 }

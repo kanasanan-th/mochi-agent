@@ -163,6 +163,7 @@ const slimeAPI = {
   pwStop: () => invoke('pw:stop'),
   pwAnswerPermission: (id, allow) => invoke('pw:answer-permission', { id, allow }),
   pwReadVideo: (runId, videoId) => invoke('pw:read-video', { runId, videoId }),
+  pwReadShot: (runId, shotId) => invoke('pw:read-shot', { runId, shotId }),
   pwOpenVideoExternal: (runId, videoId) => invoke('pw:open-video-external', { runId, videoId }),
   onPwEvent: (callback) => subscribe('pw:event', callback),
 

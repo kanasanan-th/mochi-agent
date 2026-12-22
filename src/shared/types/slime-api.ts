@@ -53,6 +53,7 @@ import type {
   PwRunRequest,
   PwRunResult,
   PwRuntimeStatus,
+  PwShotReadResult,
   PwVideoReadResult
 } from './playwright';
 export type {
@@ -64,6 +65,7 @@ export type {
   PwRunRequest,
   PwRunResult,
   PwRuntimeStatus,
+  PwShotReadResult,
   PwVideoReadResult
 };
 export type {
@@ -852,6 +854,7 @@ export interface SlimeAPI {
   pwStop(): Promise<{ ok: boolean }>;
   pwAnswerPermission(id: string, allow: boolean): Promise<{ ok: boolean }>;
   pwReadVideo(runId: string, videoId: string): Promise<PwVideoReadResult>;
+  pwReadShot(runId: string, shotId: string): Promise<PwShotReadResult>;
   pwOpenVideoExternal(runId: string, videoId: string): Promise<{ ok: boolean; error?: string }>;
   onPwEvent(callback: (event: PwEvent) => void): Unsubscribe;
 

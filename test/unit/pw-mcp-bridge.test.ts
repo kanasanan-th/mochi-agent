@@ -51,6 +51,7 @@ function makeDeps(opts: { allow?: boolean; e2eScript?: string | null } = {}) {
       asked.push(title);
       return opts.allow === true;
     },
+    readShot: () => ({ ok: false, error: 'none' }),
     runTest: async (req) => {
       runs.push(req);
       return fakeResult({ targetLabel: req.testFile || 'npm run test:e2e' });

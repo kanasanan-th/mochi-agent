@@ -12,6 +12,7 @@
 | ขอบเขตโปรเจกต์และ scope | done | Agent ทำงานเฉพาะโฟลเดอร์ที่เลือก | เทส `snapshots` และ e2e `workspace` (พาธออกนอกโปรเจกต์ถูกปฏิเสธ) |
 | Snapshot / diff / undo | done | ดูและย้อนการแก้ไขของ Agent | เทส `snapshots` |
 | นโยบายต่อโปรเจกต์ | done | `.mochi/policy.json`: ไฟล์ห้ามแก้ (ย้อนอัตโนมัติ), คำสั่งห้ามรัน, บังคับสาขาแยก | เทส `policy` และ e2e `worktree` |
+| ภาพหน้าจอเคสที่ล้มส่งให้ Agent | done | `run_test` ที่ล้มแนบภาพ ≤3 ภาพ (ย่อแล้ว) เมื่อผู้ใช้อนุญาตทุกครั้ง; ปุ่ม Screenshot ในแผง Playwright | เทส `pw-screenshots`, `pw-mcp-bridge` |
 | ติดตั้ง dependency ในโฟลเดอร์งาน และประตูตรวจก่อน Commit | done | ติดตั้งจาก lockfile (ปิด install script เป็นค่าเริ่มต้น), `requireChecks` ต้องผ่านบนไฟล์ชุดเดียวกันก่อน Commit, สคริปต์ที่งานแก้ไม่ถูกเชื่อถือ | เทส `worktree-setup`, `job-checks`, `policy` และ e2e `worktree` |
 | งาน Edit ในสาขาแยก (worktree) + commit/push | done | แต่ละงานมีสาขาและโฟลเดอร์ของตัวเอง, commit เฉพาะไฟล์ที่เลือก, push, ลิงก์หน้า PR, ทิ้งงาน | เทส `git-worktree` และ e2e `worktree` |
 | Memory ข้ามแชท | done | จำสิ่งที่ผู้ใช้บอกเอง ลบได้ (`/memory`) | เทส `database`, `cli-runner` |
