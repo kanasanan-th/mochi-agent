@@ -3542,6 +3542,17 @@ button {
 .mochi-widget.locked {
   opacity: 1;
 }
+.mw-next {
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: transparent;
+}
+/* Offers under an older reply are out of date. */
+.mw-next.locked {
+  display: none;
+}
 .mochi-widget.collapsed {
   padding: 8px 12px;
   gap: 0;

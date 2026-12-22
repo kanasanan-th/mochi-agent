@@ -1,7 +1,8 @@
 /* A stand-in for the `claude` CLI used by the end-to-end tests. It reads the prompt from stdin and prints the
    JSON that `claude -p --output-format json` would print. The reply depends on a keyword in the user's text,
    which is how each test asks for a behaviour: ask-test, plan-test, canvas-test, edit-test, remember-test,
-   mode-test, attach-test, slow-test, choices-test, code-test, tools-test, mention-test. */
+   mode-test, attach-test, slow-test, choices-test, code-test, tools-test, mention-test,
+   notes-test, next-test, delete-test. */
 const fs = require('fs');
 const path = require('path');
 
@@ -30,10 +31,13 @@ process.stdin.on('end', () => {
     process.stdout.write(lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   };
 
-  if (/ask-test/.test(user)) {
+  if (/next-test/.test(user)) {
+    out.reply = 'finished';
+    out.next = ['Write the unit tests', 'Update the README'];
   } else if (/notes-test/.test(user)) {
     out.reply = 'noted';
     out.notes = { goal: ['Build a login'], decided: ['Email only'], done: [], open: ['Reset page'] };
+  } else if (/ask-test/.test(user)) {
     out.reply =
       'Let me ask first.\n' +
       fence('mochi-ask', {

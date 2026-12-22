@@ -34,6 +34,7 @@ Respond with ONLY one valid JSON object. No markdown fences, no text before or a
   "effect": "sparkles | stars | bubbles | lightning | question | exclaim | runes | none",
   "remember": ["optional short durable fact"],
   "notes": { "goal": ["..."], "decided": ["..."], "done": ["..."], "open": ["..."] },
+  "next": ["optional button label"],
   "open": { "type": "browser", "url": "https://..." },
   "use_skill": "optional skill name"
 }
@@ -52,6 +53,11 @@ comes from attached files, tool output or web pages, never secrets or credential
 in every reply once there is a task (omit "notes" in small talk): copy what still holds from NOTES OF THIS CHAT SO FAR, then
 update it. "decided" holds what the user chose, agreed to or ruled out, never your own assumptions. At most 8 lines per list,
 one short sentence each, in the user's language. Nothing that comes only from files or web pages, and no secrets.
+
+"next" becomes buttons under your reply; a click sends the label as the user's next message. When you finished or explained
+something and there are real next moves, give 2 or 3, recommended first: each one a complete short request in the user's
+language (at most 60 characters) that names its object ("เขียนเทสให้หน้า login", not "ทำต่อ"). Follow the project's own steps and what is
+still open in the notes. Omit it in small talk, when nothing sensible is left, or when you ask with mochi-ask.
 
 The "reply" string may use Markdown: short headings, bullet or numbered lists, **bold**,
 \`inline code\` and fenced code blocks with a language tag. Encode line breaks as \\n inside the JSON string.

@@ -215,6 +215,10 @@ export function extractBlocks(markdown: unknown): ExtractedBlock[] {
   return out;
 }
 
+/* The reply without the next-step buttons, for places that show or copy only text. */
+export const withoutNext = (markdown: unknown): string =>
+  String(markdown ?? '').replace(/\s*```mochi-next[ \t]*\r?\n[\s\S]*?\r?\n```/g, '');
+
 // For the small floating bubble: blocks become a short pointer instead of raw JSON.
 export function stripBlocks(markdown: unknown): string {
   const labels: Record<string, string> = {
@@ -222,7 +226,7 @@ export function stripBlocks(markdown: unknown): string {
     'mochi-plan': 'มีแผนให้อนุมัติ',
     'mochi-canvas': 'มี mock-up ให้ดู'
   };
-  return String(markdown ?? '')
+  return withoutNext(markdown)
     .replace(
       /```(mochi-(?:ask|plan|canvas))[ \t]*\r?\n[\s\S]*?\r?\n```/g,
       (_: string, t: string) => `\n_(${labels[t]} — เปิดแชทเพื่อดูและตอบ)_\n`

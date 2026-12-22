@@ -1,4 +1,5 @@
 import * as snapshots from '../snapshots.service';
+import { appendNextSteps } from './next-steps.service';
 import { clip, errorMessage } from '../../libs/process';
 import { ACTIVITY_LIMITS, type Activity, type ActivityLogLine } from '../../../shared/types/activity';
 import type { AskParams, ChangeSet, Job, JobLog, RunContext, SlimePayload, ToolActivity } from '../../types/chat.types';
@@ -428,6 +429,8 @@ export async function askAI({
       helperChanges = parsed.changes ?? null;
     }
     delete parsed.helpers;
+    parsed.reply = appendNextSteps(parsed.reply, parsed.next, Boolean(parsed.browserActions?.length));
+    delete parsed.next;
     markTiming(jobId, 'cliDone');
     parsed.changes = (await collectChanges()) ?? helperChanges;
     markTiming(jobId, 'changes');

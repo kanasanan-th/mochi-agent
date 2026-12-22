@@ -1,5 +1,5 @@
 import { renderMarkdown } from '../libs/markdown';
-import { stripBlocks } from '../logic/playbook';
+import { stripBlocks, withoutNext } from '../logic/playbook';
 import { soundEngine } from '../libs/sound';
 import { state } from '../store/state';
 import { els } from '../store/elements';
@@ -126,9 +126,11 @@ export function streamAssistantReply(msg: ChatMessage): Promise<void> {
   markTails();
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
 
+  /* The buttons appear when the text is complete, not as code that is being typed. */
+  const typedText = withoutNext(content);
   const units = Intl.Segmenter
-    ? Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(content), (s) => s.segment)
-    : Array.from(content);
+    ? Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(typedText), (s) => s.segment)
+    : Array.from(typedText);
   const step = units.length > 180 ? 10 : units.length > 80 ? 16 : 24;
   /* Long replies are paced by the clock so they always finish in ~4.5 s,
      however slow re-rendering the Markdown gets. */

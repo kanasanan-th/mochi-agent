@@ -1,3 +1,4 @@
+import { withoutNext } from '../logic/playbook';
 import { formatModelName } from '../logic/model-format';
 import { formatErrorLog } from '../logic/live-timeline';
 import { isErrorReply } from '../logic/reply-status';
@@ -114,7 +115,7 @@ export function metaNode(msg: ChatMessage) {
   copyBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     try {
-      await navigator.clipboard.writeText(msg.content || '');
+      await navigator.clipboard.writeText(withoutNext(msg.content));
       copyBtn.innerHTML = `${iconSvg('check', 12)}<span>Copied</span>`;
       setTimeout(() => {
         copyBtn.innerHTML = `${iconSvg('copy', 12)}<span>Copy</span>`;

@@ -3,8 +3,8 @@
    exception is a mock-up page, which is sanitised and shown in a sandboxed,
    script-free, network-free iframe. */
 import DOMPurify from 'dompurify';
-import { validateHelpers } from '../logic/helpers';
-import { helperReport } from './helper-card';
+import { parseNextBlock, validateHelpers } from '../logic/helpers';
+import { helperReport, nextSteps } from './helper-card';
 import { el, widgetButton as button } from './widget-dom';
 import {
   BLOCK_TYPES,
@@ -411,6 +411,11 @@ export function decorateMochiBlocks(root: ParentNode, ctx: WidgetContext): void 
       parsed = validateHelpers(JSON.parse(code.textContent || ''));
     } catch {}
     if (parsed?.ok) code.parentElement?.replaceWith(helperReport(parsed.value, ctx));
+  }
+  for (const code of root.querySelectorAll('pre > code.language-mochi-next')) {
+    const next = parseNextBlock(code.textContent || '');
+    if (next.length) code.parentElement?.replaceWith(nextSteps(next, ctx));
+    else code.parentElement?.remove();
   }
   for (const code of root.querySelectorAll('pre > code')) {
     const type = [...code.classList].map((c) => c.replace(/^language-/, '')).find(isBlockType);

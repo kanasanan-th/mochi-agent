@@ -27,6 +27,7 @@
 | ท่าตอนว่าง ซ้อมสกิล ของกิน | done | fidget 4 ท่า, ซ้อมกับเป้าฝึก, ของกิน 4 ชนิด | ตรวจใน sandbox |
 | Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow, ui-ux-design, design-check, doc-check | `npm run skills:validate` + เทส |
 | Lint/format gate และ CI | in-progress | ESLint + Prettier + GitHub Actions | CI ผ่านบน push |
+| ปุ่ม “ทำอะไรต่อ” ใต้คำตอบ | done | เมื่อจบงานและมีทางไปต่อ Agent เสนอ 2–3 ปุ่ม กดแล้วส่งข้อความบนปุ่มเป็นข้อความของผู้ใช้; ไม่แสดงเมื่อมีคำถาม แผน หรือ mock-up รออยู่ และซ่อนเมื่อคุยต่อแล้ว | เทส `next-steps` และ e2e `next-steps` |
 | Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |
 | แอนิเมชันเปิด/ปิดแชทแบบ wobbly | done | แชทเด้งออกจากสไลม์และถูกดูดกลับ | เทส `wobbly` + e2e `ui` |
 | เทส e2e ใน Electron จริง | in-progress | Playwright เปิดแอปจริงด้วยข้อมูลชั่วคราว + CLI ปลอม | `npm run test:e2e` ผ่าน 34 ข้อ; ยังไม่ครอบภาพของสกิล VFX รายตัว, tray, CI |
