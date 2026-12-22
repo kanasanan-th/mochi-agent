@@ -16,6 +16,7 @@ import type {
 } from './worktree';
 import type { Activity, ActivityItem } from './activity';
 import type { ChatNotesChange, ChatNotesView } from './chat-notes';
+import type { DocHint } from './doc-hints';
 import type { StepsChange, StepsView } from './steps';
 import type { HelperAnswer, HelperRunView } from './helpers';
 import type {
@@ -150,6 +151,7 @@ export interface MessageChanges {
   before?: string;
   after?: string;
   total?: number;
+  docHints?: DocHint[];
   /* The job's own branch and folder, when it ran in a worktree (root is then that folder). */
   worktree?: JobWorktree;
 }

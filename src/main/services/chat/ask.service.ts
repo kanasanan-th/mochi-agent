@@ -1,6 +1,8 @@
 import * as snapshots from '../snapshots.service';
 import { rightsOf } from '../../../shared/types/steps';
 import type { StepCheck } from '../../types/chat.types';
+import { findDocHints } from '../doc-hints.service';
+import type { DocHint } from '../../../shared/types/doc-hints';
 import { enforceDocsOnly } from '../steps.service';
 import { appendNextSteps } from './next-steps.service';
 import { clip, errorMessage } from '../../libs/process';
@@ -244,7 +246,19 @@ export async function askAI({
           (file) => snapshots.revertFile(root, before, after, file),
           (text) => emit({ jobId, level: 'warn', text, time: Date.now() })
         );
+      let docHints: DocHint[] = [];
+      try {
+        docHints = findDocHints(root, files);
+      } catch (err) {
+        emit({
+          jobId,
+          level: 'warn',
+          text: `documents not checked: ${clip(errorMessage(err), 100)}`,
+          time: Date.now()
+        });
+      }
       return {
+        ...(docHints.length ? { docHints } : {}),
         ...(worktree ? { worktree: { branch: worktree.branch, path: worktree.path } } : {}),
         root,
         scope: watched,

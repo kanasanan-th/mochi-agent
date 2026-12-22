@@ -3598,6 +3598,7 @@ button {
   background: transparent;
 }
 /* Offers under an older reply are out of date. */
+.mw-docs-hint.locked .mw-bar,
 .mw-next.locked {
   display: none;
 }

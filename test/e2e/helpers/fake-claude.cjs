@@ -130,6 +130,9 @@ process.stdin.on('end', () => {
   } else if (/edit-test/.test(user)) {
     fs.writeFileSync(path.join(process.cwd(), 'e2e-note.txt'), 'hello from fake claude\n');
     out.reply = 'I created e2e-note.txt';
+  } else if (/delete-test/.test(user)) {
+    fs.rmSync(path.join(process.cwd(), 'src', 'old-store.ts'));
+    out.reply = 'removed the old store';
   } else if (/remember-test/.test(user)) {
     out.reply = 'Noted.';
     out.remember = ['e2e user likes green tea'];

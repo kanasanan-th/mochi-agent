@@ -107,7 +107,19 @@ const hex = (c) =>
    Comments are blanked (keeping offsets so line numbers stay right); @keyframes bodies are skipped. */
 export function parseCss(text) {
   const src = String(text).replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
-  const lineAt = (i) => src.slice(0, i).split('\n').length;
+  /* Offsets of the line breaks once, then a binary search per lookup. */
+  const breaks = [];
+  for (let i = src.indexOf('\n'); i !== -1; i = src.indexOf('\n', i + 1)) breaks.push(i);
+  const lineAt = (i) => {
+    let lo = 0;
+    let hi = breaks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (breaks[mid] < i) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo + 1;
+  };
   const rules = [];
   const stack = [];
   let boundary = 0;

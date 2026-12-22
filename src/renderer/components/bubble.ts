@@ -7,6 +7,7 @@ import { decorateMochiBlocks, lockOldWidgets } from './playbook-ui';
 import { decorateCodeBlocks, renderMarkdown } from '../libs/markdown';
 import { soundEngine } from '../libs/sound';
 import { createChangesUI } from './changes';
+import { docHintsCard } from './doc-hints';
 import { activityCard, hasActivity } from './activity';
 import { state } from '../store/state';
 import { els } from '../store/elements';
@@ -22,6 +23,11 @@ import type { ChatMessage, MessageChanges } from '../../shared/types/slime-api';
 /* A stored reply that changed files (the change viewer needs its id). */
 export function hasChanges(msg: ChatMessage): msg is ChatMessage & { id: number; changes: MessageChanges } {
   return msg.id !== undefined && Boolean(msg.changes?.files?.length);
+}
+/* The changed files, and the documents they may have made wrong. */
+export function changeCards(msg: ChatMessage & { id: number; changes: MessageChanges }): HTMLElement[] {
+  const hints = isErrorReply(msg) ? null : docHintsCard(msg.changes);
+  return hints ? [changesUI.card(msg), hints] : [changesUI.card(msg)];
 }
 export function findPrecedingUserText(bubbleEl: Element | null) {
   let prev = bubbleEl?.previousElementSibling;
@@ -228,7 +234,7 @@ export function bubbleNode(msg: ChatMessage, { collapsed = true }: { collapsed?:
   div.appendChild(body);
   makeCollapsible(div, body, collapsed);
   if (msg.role === 'assistant') {
-    if (hasChanges(msg)) div.appendChild(changesUI.card(msg));
+    if (hasChanges(msg)) div.append(...changeCards(msg));
     if (hasActivity(msg)) div.appendChild(activityCard(msg));
     div.appendChild(metaNode(msg));
     decorateFailedBubble(div, msg);

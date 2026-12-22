@@ -9,7 +9,7 @@ import { refreshBranches } from '../components/branch-menu';
 import { noteReply, setUsageReplies } from '../components/usage-card';
 import {
   bubbleNode,
-  changesUI,
+  changeCards,
   decorateFailedBubble,
   fillBody,
   hasChanges,
@@ -169,7 +169,7 @@ export function streamAssistantReply(msg: ChatMessage): Promise<void> {
       div.removeEventListener('click', skip);
       div.classList.remove('typing');
       fillBody(body, 'assistant', content);
-      if (hasChanges(msg)) div.insertBefore(changesUI.card(msg), meta);
+      if (hasChanges(msg)) for (const card of changeCards(msg)) div.insertBefore(card, meta);
       if (hasActivity(msg)) div.insertBefore(activityCard(msg), meta);
       decorateFailedBubble(div, msg);
       meta.style.opacity = '1';

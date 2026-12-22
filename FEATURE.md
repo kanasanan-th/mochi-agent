@@ -27,6 +27,7 @@
 | ท่าตอนว่าง ซ้อมสกิล ของกิน | done | fidget 4 ท่า, ซ้อมกับเป้าฝึก, ของกิน 4 ชนิด | ตรวจใน sandbox |
 | Skills ของโปรเจกต์ | done | project-map, plan-build-verify, test-matrix, doc-workflow, ui-ux-design, design-check, doc-check | `npm run skills:validate` + เทส |
 | Lint/format gate และ CI | in-progress | ESLint + Prettier + GitHub Actions | CI ผ่านบน push |
+| เตือนให้อัปเดตเอกสาร | done | หลัง Agent แก้โค้ด แสดงเอกสารที่พูดถึงไฟล์ที่ถูกลบหรือแก้มาก และ CHANGELOG ที่ยังไม่มีรายการ พร้อมปุ่มให้ Agent อัปเดต | เทส `doc-hints` และ e2e `doc-hints` |
 | ทำตามขั้นตอน | done | สวิตช์ต่อโปรเจกต์: ถาม → แผน → mock-up → เอกสาร → implement → สรุป; แก้โค้ดได้เฉพาะขั้น implement, ตรวจเอกสารเริ่มต้น, งานเล็กข้ามได้เมื่อผู้ใช้กด | เทส `steps` และ e2e `steps`; สั่งแก้โค้ดในขั้น 1-3 แล้วไฟล์ไม่เปลี่ยน |
 | ปุ่ม “ทำอะไรต่อ” ใต้คำตอบ | done | เมื่อจบงานและมีทางไปต่อ Agent เสนอ 2–3 ปุ่ม กดแล้วส่งข้อความบนปุ่มเป็นข้อความของผู้ใช้; ไม่แสดงเมื่อมีคำถาม แผน หรือ mock-up รออยู่ และซ่อนเมื่อคุยต่อแล้ว | เทส `next-steps` และ e2e `next-steps` |
 | Playbook | in-progress | ปุ่ม Playbook, ถาม/แผน/mock-up เป็น widget, สร้างเอกสารโปรเจกต์ | เทส `playbook*`; ตรวจ UI ใน browser |

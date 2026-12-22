@@ -3,6 +3,7 @@ import type { ChangedFile } from './snapshots.types';
 import type { Activity, ActivityItem, ActivityUsage } from '../../shared/types/activity';
 import type { Personality } from '../../shared/prefs';
 import type { HelperProposal } from '../validation/helpers.validation';
+import type { DocHint } from '../../shared/types/doc-hints';
 import type { NoteParts } from '../../shared/types/chat-notes';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
@@ -100,6 +101,8 @@ export interface ChangeSet {
   after: string;
   files: ChangedFile[];
   total: number;
+  /* Documents that may no longer be true after these changes. */
+  docHints?: DocHint[];
 }
 
 export interface HistoryMessage {
