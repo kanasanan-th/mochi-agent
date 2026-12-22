@@ -3,6 +3,9 @@
    exception is a mock-up page, which is sanitised and shown in a sandboxed,
    script-free, network-free iframe. */
 import DOMPurify from 'dompurify';
+import { validateHelpers } from '../logic/helpers';
+import { helperReport } from './helper-card';
+import { el, widgetButton as button } from './widget-dom';
 import {
   BLOCK_TYPES,
   formatAnswers,
@@ -79,23 +82,6 @@ export function frameDocument(html: unknown): string {
   );
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-};
-
-function button(label: string, cls: string | undefined, onClick: (b: HTMLButtonElement) => void): HTMLButtonElement {
-  const b = el('button', `mw-btn ${cls || ''}`.trim(), label);
-  b.type = 'button';
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onClick(b);
-  });
-  return b;
-}
-
 // Disables everything in a widget once it has been answered (or is out of date), collapsing it cleanly instead of dimming.
 export function lockWidget(w: HTMLElement, summaryText?: string): void {
   if (w.dataset.locked === '1') return;
@@ -129,7 +115,7 @@ export function lockOldWidgets(container: ParentNode): void {
   const bubbles = [...container.querySelectorAll<HTMLElement>('.bubble')];
   const last = bubbles[bubbles.length - 1];
   for (const w of container.querySelectorAll<HTMLElement>('.mochi-widget'))
-    if (!last || !last.contains(w)) lockWidget(w);
+    if (!w.closest('.helper-bubble') && (!last || !last.contains(w))) lockWidget(w); // the live helper card manages itself
 }
 
 function askWidget(data: AskBlock, ctx: WidgetContext): HTMLElement {
@@ -419,6 +405,13 @@ export function appendChatPermissionCard(opts: PermissionCardOptions): HTMLEleme
    fails validation stays a normal code block with a short note. */
 export function decorateMochiBlocks(root: ParentNode, ctx: WidgetContext): void {
   const isBlockType = (c: string): c is BlockType => (BLOCK_TYPES as string[]).includes(c);
+  for (const code of root.querySelectorAll('pre > code.language-mochi-helpers')) {
+    let parsed: ReturnType<typeof validateHelpers> | null = null;
+    try {
+      parsed = validateHelpers(JSON.parse(code.textContent || ''));
+    } catch {}
+    if (parsed?.ok) code.parentElement?.replaceWith(helperReport(parsed.value, ctx));
+  }
   for (const code of root.querySelectorAll('pre > code')) {
     const type = [...code.classList].map((c) => c.replace(/^language-/, '')).find(isBlockType);
     const pre = code.parentElement;

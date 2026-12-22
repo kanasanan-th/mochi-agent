@@ -3,6 +3,7 @@ import { registerChangesIpc } from './changes.ipc';
 import { registerCaptureIpc } from './capture.ipc';
 import { registerChatIpc } from './chat.ipc';
 import { registerCompanionIpc } from './companion.ipc';
+import { registerHelpersIpc } from './helpers.ipc';
 import { registerMemoryIpc } from './memory.ipc';
 import { registerPathsIpc } from './paths.ipc';
 import { registerGitIpc } from './git.ipc';
@@ -27,6 +28,7 @@ export function registerAllIpc(deps: IpcDeps): void {
   registerGitIpc(deps);
   registerPrefsIpc();
   registerChatIpc(deps);
+  registerHelpersIpc();
   registerMemoryIpc(deps);
   registerToolsIpc();
   registerCaptureIpc();

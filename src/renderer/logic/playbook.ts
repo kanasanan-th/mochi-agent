@@ -227,6 +227,7 @@ export function stripBlocks(markdown: unknown): string {
       /```(mochi-(?:ask|plan|canvas))[ \t]*\r?\n[\s\S]*?\r?\n```/g,
       (_: string, t: string) => `\n_(${labels[t]} — เปิดแชทเพื่อดูและตอบ)_\n`
     )
+    .replace(/```mochi-helpers[ \t]*\r?\n[\s\S]*?\r?\n```/g, '')
     .trim();
 }
 

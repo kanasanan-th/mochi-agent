@@ -6,6 +6,15 @@ import { expandSlash, listTools } from '../tools.service';
 import { getPwMcpBridge } from '../playwright/mcp-bridge.service';
 import { buildConversationPrompt, formatAvailableTools } from './prompt.service';
 import { formatToolGuide } from '../tool-guide';
+import {
+  HELPER_GUIDE,
+  appendReport,
+  canUseHelpers,
+  followProposal,
+  readOnlyNote,
+  skippedReport,
+  withoutForgedReport
+} from '../helpers';
 import { claudeDisallowedTools, enforceProtected, loadPolicy, policyPrompt } from '../policy.service';
 import { parseSlimeJson } from './reply-parser.service';
 import { redactSecrets } from './stream-parser.service';
@@ -232,14 +241,26 @@ export async function askAI({
     }
   };
 
+  /* agy refuses shell and MCP in Ask mode (agyLimits), so they are not offered to it. */
+  const agyAsk = provider === 'agy' && mode === 'ask';
   /* Listing reads a few folders; a failure must not stop the chat. */
   let availableTools = '';
   try {
-    availableTools = formatAvailableTools(listTools(provider, userRoot), mcpOn);
+    availableTools = formatAvailableTools(listTools(provider, userRoot), agyAsk ? [] : mcpOn);
   } catch {}
-  const guideOn = new Set<string>(mcpOn || []);
+  const guideOn = new Set<string>(agyAsk ? [] : mcpOn || []);
   if (provider === 'claude' && workspace.root && getPwMcpBridge()) guideOn.add('mochi-playwright');
-  availableTools = [availableTools, formatToolGuide(guideOn, mode), policyText].filter(Boolean).join('\n\n');
+  /* Helpers read the user's own folder, so a job in a separate branch (another copy of the files) does not get them. */
+  const helperRoot = !slashFirst && !worktree && canUseHelpers(provider, workspace.root) ? workspace.root : null;
+  const toolsWithoutHelpers = [
+    availableTools,
+    formatToolGuide(guideOn, mode),
+    policyText,
+    agyAsk ? readOnlyNote(workspace.root, workspace.scope) : ''
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  availableTools = [toolsWithoutHelpers, helperRoot ? HELPER_GUIDE : ''].filter(Boolean).join('\n\n');
 
   const prompt = buildConversationPrompt(
     text,
@@ -361,8 +382,49 @@ export async function askAI({
       }
       delete parsed.useSkill;
     }
-    parsed.changes = await collectChanges();
+    parsed.reply = withoutForgedReport(parsed.reply);
+    let helperChanges: ChangeSet | null = null;
+    if (parsed.helpers?.kind === 'skip') {
+      if (helperRoot) parsed.reply = appendReport(parsed.reply, skippedReport(parsed.helpers.reason));
+    } else if (parsed.helpers && helperRoot) {
+      parsed = await followProposal({
+        proposal: parsed.helpers,
+        lead: job,
+        ctx,
+        root: helperRoot,
+        request: text,
+        again: async (addition) => {
+          const nextText = `${text}${addition}`;
+          const payload = parseSlimeJson(
+            await runProvider({
+              ...ctx,
+              text: nextText,
+              prompt: buildConversationPrompt(
+                nextText,
+                history,
+                effort,
+                workspace,
+                mode,
+                attachments,
+                memories,
+                false,
+                personality,
+                aceMode,
+                customInstructions,
+                toolsWithoutHelpers
+              )
+            })
+          );
+          return { ...payload, reply: withoutForgedReport(payload.reply) };
+        },
+        onLog: emit,
+        onJobsChange
+      });
+      helperChanges = parsed.changes ?? null;
+    }
+    delete parsed.helpers;
     markTiming(jobId, 'cliDone');
+    parsed.changes = (await collectChanges()) ?? helperChanges;
     markTiming(jobId, 'changes');
     job.filesChanged = parsed.changes?.total || 0;
     job.status = 'done';

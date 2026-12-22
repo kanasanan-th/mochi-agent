@@ -1,5 +1,6 @@
 import { stripAnsi } from '../../libs/process';
 import type { BrowserAction, OpenAction, SlimePayload } from '../../types/chat.types';
+import { parseHelperProposal, parseNext } from '../../validation/helpers.validation';
 
 /* Validates an optional "open" UI action from the model: only http(s) URLs for browser or safe relative/file paths. */
 export function sanitizeOpenAction(raw: unknown): OpenAction | null {
@@ -139,6 +140,8 @@ export function normalizeSlimePayload(obj: unknown): SlimePayload {
   const open = sanitizeOpenAction(o.open);
   const browserActions = sanitizeBrowserActions(o.browser_action ?? o.browserActions);
   const rawSkill = typeof o.use_skill === 'string' ? o.use_skill.trim().replace(/^\//, '') : '';
+  const helpers = parseHelperProposal(o.helpers);
+  const next = parseNext(o.next);
   const useSkill = /^[\w.:-]{1,64}$/.test(rawSkill) ? rawSkill : '';
 
   return {
@@ -148,7 +151,9 @@ export function normalizeSlimePayload(obj: unknown): SlimePayload {
     remember,
     ...(useSkill ? { useSkill } : {}),
     ...(open ? { open } : {}),
-    ...(browserActions.length ? { browserActions } : {})
+    ...(browserActions.length ? { browserActions } : {}),
+    ...(helpers ? { helpers } : {}),
+    ...(next.length ? { next } : {})
   };
 }
 

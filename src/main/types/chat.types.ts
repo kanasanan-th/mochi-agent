@@ -2,6 +2,7 @@ import type { ChildProcess } from 'child_process';
 import type { ChangedFile } from './snapshots.types';
 import type { Activity, ActivityItem, ActivityUsage } from '../../shared/types/activity';
 import type { Personality } from '../../shared/prefs';
+import type { HelperProposal } from '../validation/helpers.validation';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | (string & {});
 export type ChatMode = 'ask' | 'edit';
@@ -131,6 +132,10 @@ export interface SlimePayload {
   open?: OpenAction | null;
   /* Optional safe Built-in Browser actions (scroll, navigate, find). */
   browserActions?: BrowserAction[];
+  /* Read-only helpers the model proposes (checked, not yet allowed by the user). */
+  helpers?: HelperProposal;
+  /* Button labels for what the user may want next. */
+  next?: string[];
   changes?: ChangeSet | null;
   /* What the agent did while answering (tool calls and the job log). */
   activity?: Activity | null;
@@ -178,6 +183,9 @@ export interface RunContext {
   mcpAll: string[];
   /* Tool patterns the project policy refuses (for a CLI that can refuse them). */
   blockedTools?: string[];
+  /* The CLI itself must refuse every change in this run (helpers); a runner that cannot do that must not be used. */
+  readOnly?: boolean;
+  timeoutMs?: number;
   cwd: string;
   providerInfo: Provider | null;
   jobId: number;

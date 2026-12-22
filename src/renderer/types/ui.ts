@@ -64,6 +64,7 @@ export interface ShowInsightOptions {
 export interface WidgetContext {
   send: (text: string) => boolean;
   sendApproved: (kind: string, text: string) => boolean;
+  openFile: (href: string) => void;
 }
 
 export type { Insight, InsightAction };

@@ -49,6 +49,7 @@ import { resolveAgyModelId, waitForInFlightProviders } from './providers.service
 import { getLastProviders } from '../../libs/provider-cache';
 import { ClaudeStreamParser } from './stream-parser.service';
 import { AgyStreamParser } from './agy-stream-parser.service';
+import { agyReadOnlySettings } from '../helpers/read-only.service';
 import { CodexEventParser } from './codex-stream-parser.service';
 
 export function callOllamaApi({
@@ -322,10 +323,21 @@ export async function runCodex(ctx: RunContext): Promise<string> {
 /*
  * agy's "--mode accept-edits" only auto-approves file edits and blocks every shell command
  * in headless (-p) mode. Using "--mode auto" together with "--sandbox" allows sandboxed
- * commands and workspace edits in Edit mode while Ask mode stays read-only ("plan").
+ * commands and workspace edits in Edit mode. "plan" alone does not stop edits, so agyLimits adds deny rules in Ask mode.
  */
 export function agyModeFor(mode?: string): 'plan' | 'auto' {
   return mode === 'ask' ? 'plan' : 'auto';
+}
+
+/* The flags that make agy refuse every change: always in Ask mode and for helpers, never in Edit mode. An agy that does
+   not know them fails to start, so Ask never runs without its limits. Helpers also may not read .env files. */
+export function agyLimits(
+  ctx: Pick<RunContext, 'mode' | 'readOnly' | 'workspace' | 'cwd'>,
+  settingsFile?: string
+): string[] {
+  if (ctx.mode !== 'ask' && !ctx.readOnly) return [];
+  const secretsRoot = ctx.readOnly ? (ctx.workspace.root ?? ctx.cwd) : null;
+  return ['--no-server', '--settings', agyReadOnlySettings(secretsRoot, settingsFile)];
 }
 
 export function isUnsupportedAgyAutoMode(run: Pick<RunResult, 'code' | 'stderr'>): boolean {
@@ -345,6 +357,7 @@ export async function runAgy(ctx: RunContext): Promise<string> {
   /* stream-json lists every tool call as it happens and which slash commands agy expanded; the reply comes from the
      final "result" event. */
   const args = ['--sandbox', '--mode', agyModeFor(ctx.mode), '--output-format', 'stream-json'];
+  args.push(...agyLimits(ctx));
 
   if (model && model !== 'default') {
     let agyInfo = providerInfo;
@@ -419,6 +432,7 @@ export async function runAgy(ctx: RunContext): Promise<string> {
     jobId,
     onLog,
     label: 'agy',
+    timeoutMs: ctx.timeoutMs,
     onStdout: (chunk) => parser.push(chunk)
   });
   /* Older agy (< v1.3.5) may not recognise "--mode auto": fall back cleanly to "accept-edits". */

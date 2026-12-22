@@ -18,6 +18,7 @@ import {
 } from '../components/bubble';
 import { mountLiveTimeline, type LiveTimelineHandle } from '../components/live-timeline';
 import { setUnread, setVisualStatus, switchTab } from './shell';
+import { syncHelperCard } from '../components/helper-card';
 import { finishToast, showToast, updateToast } from '../components/toast';
 import { slime } from '../store/slime';
 import { closeAllDropdowns } from '../components/dropdown';
@@ -90,6 +91,7 @@ export function renderMessages(messages: ChatMessage[] | null | undefined) {
   }
   for (const m of messages) els.chatMessages.appendChild(bubbleNode(m));
   markTails();
+  syncHelperCard();
   els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
 }
 export function appendUserBubble(text: string) {

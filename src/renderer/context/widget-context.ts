@@ -4,6 +4,7 @@ import { showNotice } from '../components/notice';
 import { queueEvent } from '../pages/progression';
 import { submitPromptText } from '../pages/chat';
 import { activePlaybook, playbookKey, savePlaybooks } from '../pages/playbook';
+import { openFileInInspector } from '../components/right-inspector';
 import type { WidgetContext } from '../types/ui';
 
 // What the interactive blocks in a reply can do.
@@ -17,6 +18,7 @@ export const widgetContext: WidgetContext = {
     submitPromptText(text);
     return true;
   },
+  openFile: (href: string) => void openFileInInspector(href),
   // Approving a plan (step 2) or a mock-up (step 3) moves the Playbook on and asks for the next step in the same message.
   sendApproved: (kind: string, text: string) => {
     const pb = activePlaybook();

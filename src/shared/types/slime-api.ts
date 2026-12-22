@@ -15,6 +15,7 @@ import type {
   WorktreeResult
 } from './worktree';
 import type { Activity, ActivityItem } from './activity';
+import type { HelperAnswer, HelperRunView } from './helpers';
 import type {
   McpAgent,
   McpGlobalDraft,
@@ -757,6 +758,9 @@ export interface SlimeAPI {
   cancelJob(jobId: number): Promise<unknown>;
   onAgentLog(callback: (entry: AgentLogEntry) => void): Unsubscribe;
   onAgentJobs(callback: (jobs: Job[]) => void): Unsubscribe;
+
+  answerHelpers(answer: HelperAnswer): Promise<{ ok: boolean }>;
+  onHelpersEvent(callback: (view: HelperRunView) => void): Unsubscribe;
 
   setIgnoreMouseEvents(ignore: boolean): void;
   getWindowPosition(): Promise<WindowPosition>;

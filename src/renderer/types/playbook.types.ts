@@ -103,4 +103,5 @@ export interface AdvancedPlaybookState extends PlaybookState {
 export interface WidgetContext {
   send: (text: string) => boolean | void;
   sendApproved?: (kind: 'plan' | 'canvas', text: string) => boolean | void;
+  openFile?: (href: string) => void;
 }

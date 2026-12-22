@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mock-up: Sub Agent แบบอ่านอย่างเดียว</title>
+    <style>
+      /* Token values copied from src/renderer/styles.css (dark theme). */
+      :root {
+        color-scheme: dark;
+        --bg: #15171c;
+        --surface: #1f232b;
+        --surface-2: #1d2027;
+        --surface-3: #2a2f3a;
+        --code-bg: #0f1115;
+        --line: rgba(255, 255, 255, 0.08);
+        --tint-1: rgba(255, 255, 255, 0.04);
+        --tint-2: rgba(255, 255, 255, 0.08);
+        --text: #e6e9ef;
+        --text-2: #cfd5df;
+        --muted: #9aa3b2;
+        --accent: #7cc4f2;
+        --accent-ink: #0f2238;
+        --user: #2a3a4f;
+        --ok: #5fc68a;
+        --warn: #e8b77a;
+        --bad: #f08a8a;
+        --font: 'Inter', 'Leelawadee UI', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+        --mono: 'Cascadia Mono', 'Consolas', 'Leelawadee UI', monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        background: var(--code-bg);
+        color: var(--text);
+        font: 13px/1.6 var(--font);
+        padding: 24px;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .page {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 560px);
+        gap: 28px;
+        max-width: 830px;
+        margin: 0 auto;
+        align-items: start;
+      }
+      h1 {
+        font-size: 16px;
+        line-height: 1.4;
+        margin-bottom: 4px;
+      }
+      .lead {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 14px;
+      }
+      .states {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .states button {
+        text-align: left;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 10px;
+      }
+      .states button:hover {
+        background: var(--tint-1);
+        color: var(--text);
+      }
+      .states button[aria-current='true'] {
+        background: var(--surface-3);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 12px;
+      }
+
+      /* The chat panel */
+      .panel {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .user {
+        align-self: flex-end;
+        max-width: 82%;
+        padding: 9px 13px;
+        border-radius: 16px 16px 4px 16px;
+        background: var(--user);
+      }
+      .reply {
+        position: relative;
+        padding-left: 32px;
+      }
+      .reply::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 2px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50% 50% 44% 44%;
+        background: var(--accent);
+      }
+      .card {
+        margin-top: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--tint-1);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .title {
+        font-weight: 600;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .worker {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .worker label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .worker input {
+        accent-color: var(--accent);
+      }
+      .worker.off {
+        border-style: dashed;
+      }
+      .worker.off > :not(label) {
+        display: none;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        overflow-wrap: anywhere;
+      }
+      details summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-size: 12px;
+        width: fit-content;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        gap: 3px 10px;
+        font-size: 12px;
+        margin-top: 6px;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: transparent;
+        border-radius: 999px;
+        padding: 4px 14px;
+        font-size: 12px;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--tint-2);
+      }
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .btn:disabled {
+        background: var(--surface-3);
+        color: var(--muted);
+        cursor: not-allowed;
+      }
+      .btn.small {
+        padding: 1px 10px;
+        flex: none;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .tag {
+        font-size: 12px;
+        font-weight: 600;
+        flex: none;
+      }
+      .list {
+        list-style: none;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+      }
+      .opt {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 5px 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .opt:has(input:checked) {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+      }
+      .opt input {
+        margin-top: 4px;
+        accent-color: var(--accent);
+      }
+      .line {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 7px 11px;
+        margin-top: 8px;
+        color: var(--text-2);
+        font-size: 12px;
+      }
+      @media (max-width: 720px) {
+        body {
+          padding: 14px;
+        }
+        .page {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 16px;
+        }
+        .states {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <nav aria-label="สถานะของหน้าจอ">
+        <h1>Sub Agent แบบอ่านอย่างเดียว</h1>
+        <p class="lead">Mock-up ข้อมูลตัวอย่าง ยังไม่ใช่ของจริง</p>
+        <div class="states" id="states"></div>
+      </nav>
+
+      <div>
+        <div class="panel">
+          <div class="user">ถ้าจะย้ายสถานะ Playbook ไปไว้ฝั่ง main ต้องแก้ตรงไหนบ้าง</div>
+
+          <section class="reply" data-state="1. ขออนุญาต" data-note="ปกติ: เอาติ๊กออกเพื่อตัดผู้ช่วยบางตัวได้ ไม่ตอบถือว่าไม่อนุญาต">
+            <p>งานนี้แยกสำรวจได้ 2 ส่วนที่ไม่ต้องรอกันครับ</p>
+            <div class="card" role="group" aria-label="ขออนุญาตใช้ผู้ช่วย">
+              <div class="row">
+                <span class="title">ขอใช้ผู้ช่วย 2 ตัว</span>
+                <span class="sub">เหลือเวลาตอบ 1:48</span>
+              </div>
+              <p class="sub">ผู้ช่วยอ่านไฟล์ได้อย่างเดียว ใช้ token เพิ่มจากการทำตัวเดียว</p>
+              <div class="worker">
+                <label><input type="checkbox" checked data-pick />หาจุดที่อ่านและเขียนสถานะ</label>
+                <span class="mono">src/renderer · src/main</span>
+                <span class="sub">agy · โมเดลเดียวกับแชทนี้ · ไม่เกิน 10 นาที</span>
+                <details>
+                  <summary>ดูใบสั่งงาน</summary>
+                  <dl>
+                    <dt>เป้าหมาย</dt>
+                    <dd>หาทุกจุดที่ใช้ <span class="mono">settings.playbook</span></dd>
+                    <dt>ตัดสินใจแล้ว</dt>
+                    <dd>ไม่เปลี่ยนรูปแบบข้อมูลเดิม</dd>
+                    <dt>ผลที่ต้องส่ง</dt>
+                    <dd>ไฟล์และบรรทัด, อ่านหรือเขียน, ผลกระทบ</dd>
+                    <dt>เกณฑ์ผ่าน</dt>
+                    <dd>ทุกจุดมีหลักฐาน และบอกส่วนที่ยังไม่ได้ตรวจ</dd>
+                    <dt>ถ้าไม่ชัด</dt>
+                    <dd>หยุดแล้วถาม ห้ามเดา</dd>
+                  </dl>
+                </details>
+              </div>
+              <div class="worker">
+                <label><input type="checkbox" checked data-pick />หาเทสและเอกสารที่ต้องแก้ตาม</label>
+                <span class="mono">test/unit · docs</span>
+                <span class="sub">agy · โมเดลเดียวกับแชทนี้ · ไม่เกิน 10 นาที</span>
+                <details>
+                  <summary>ดูใบสั่งงาน</summary>
+                  <dl>
+                    <dt>เป้าหมาย</dt>
+                    <dd>หาเทสและเอกสารที่อ้างถึงสถานะ Playbook</dd>
+                    <dt>ตัดสินใจแล้ว</dt>
+                    <dd>ไม่เปลี่ยนรูปแบบข้อมูลเดิม</dd>
+                    <dt>ผลที่ต้องส่ง</dt>
+                    <dd>รายชื่อไฟล์ บรรทัด และสิ่งที่ต้องแก้</dd>
+                    <dt>เกณฑ์ผ่าน</dt>
+                    <dd>ทุกไฟล์มีหลักฐาน และบอกส่วนที่ยังไม่ได้ตรวจ</dd>
+                    <dt>ถ้าไม่ชัด</dt>
+                    <dd>หยุดแล้วถาม ห้ามเดา</dd>
+                  </dl>
+                </details>
+              </div>
+              <div class="bar">
+                <button class="btn primary" id="allow" data-go="2">อนุญาต 2 ตัว</button>
+                <button class="btn" data-go="8">ไม่แบ่ง ให้ Mochi ทำเอง</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="reply" data-state="2. ไม่จำเป็นต้องแบ่ง" data-note="ว่าง: ไม่มีการ์ดขอสิทธิ์ มีเพียงเหตุผลหนึ่งบรรทัด">
+            <p>ผมไล่ดูเองตามลำดับครับ เริ่มจากจุดที่บันทึกสถานะ</p>
+            <div class="line">ไม่ใช้ผู้ช่วย เพราะแต่ละขั้นต้องรอผลของขั้นก่อน</div>
+          </section>
+
+          <section class="reply" data-state="3. กำลังทำงาน" data-note="กำลังโหลด: หยุดเป็นรายตัวหรือทั้งหมดได้">
+            <p>ผู้ช่วยกำลังสำรวจ ผมจะรวมผลเมื่อครบครับ</p>
+            <div class="card" aria-live="polite">
+              <div class="row"><span class="title">ผู้ช่วยกำลังทำงาน 2 ตัว</span><span class="sub">2:14</span></div>
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาจุดที่อ่านและเขียนสถานะ</span>
+                  <button class="btn small" aria-label="หยุดผู้ช่วยหาจุดที่อ่านและเขียนสถานะ">หยุด</button>
+                </div>
+                <span class="sub">กำลังอ่าน <span class="mono">src/renderer/pages/playbook.ts</span></span>
+              </div>
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาเทสและเอกสารที่ต้องแก้ตาม</span>
+                  <button class="btn small" aria-label="หยุดผู้ช่วยหาเทสและเอกสาร">หยุด</button>
+                </div>
+                <span class="sub">กำลังค้นคำว่า <span class="mono">normalizePlaybook</span></span>
+              </div>
+              <div class="bar"><button class="btn" data-go="8">หยุดทั้งหมด</button></div>
+            </div>
+          </section>
+
+          <section class="reply" data-state="4. ผู้ช่วยมีคำถาม" data-note="คำถามที่ผู้ใช้ต้องตัดสินใจ: ผู้ช่วยอีกตัวทำต่อได้">
+            <p>ผู้ช่วยหนึ่งตัวหยุดรอคำตอบครับ</p>
+            <div class="card">
+              <div>
+                <span class="sub">จาก: หาจุดที่อ่านและเขียนสถานะ</span>
+                <p class="title">แชทเก่าที่มี Playbook ค้างอยู่ ต้องใช้ต่อได้ไหม</p>
+              </div>
+              <label class="opt"
+                ><input type="radio" name="q" checked /><span>ใช้ต่อได้ โดยอ่านข้อมูลเดิม (แนะนำ)</span></label
+              >
+              <label class="opt"><input type="radio" name="q" /><span>เริ่ม Playbook ใหม่ทั้งหมด</span></label>
+              <div class="bar">
+                <button class="btn primary" data-go="4">ส่งคำตอบ</button>
+                <button class="btn">พิมพ์คำตอบเอง</button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            class="reply"
+            data-state="5. เสร็จและผ่านเกณฑ์"
+            data-note="สำเร็จ: เห็นหลักฐาน สิ่งที่ยังไม่ได้ตรวจ และทางเลือกถัดไป"
+          >
+            <p>ต้องแก้ 3 ส่วน คือที่เก็บสถานะ หน้า Playbook และเทส ข้อมูลเดิมใช้ต่อได้ครับ</p>
+            <div class="card">
+              <div class="row"><span class="title">ผลจากผู้ช่วย 2 ตัว</span><span class="sub">4:32</span></div>
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาจุดที่อ่านและเขียนสถานะ</span><span class="tag ok">✓ ผ่านเกณฑ์</span>
+                </div>
+                <ul class="list">
+                  <li><span class="mono">src/renderer/main.ts:114</span> อ่านตอนเปิดแอป</li>
+                  <li><span class="mono">src/renderer/pages/playbook.ts:14</span> เขียนเมื่อเปลี่ยนขั้น</li>
+                </ul>
+                <span class="sub">ยังไม่ได้ตรวจ: หน้า sandbox</span>
+              </div>
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาเทสและเอกสารที่ต้องแก้ตาม</span><span class="tag ok">✓ ผ่านเกณฑ์</span>
+                </div>
+                <ul class="list">
+                  <li><span class="mono">test/unit/playbook.test.ts</span></li>
+                  <li><span class="mono">docs/data-flow-playbook.md</span></li>
+                </ul>
+              </div>
+              <p class="sub">“ผ่านเกณฑ์” หมายถึงส่งผลครบตามใบสั่งงาน และไฟล์ที่อ้างมีอยู่จริง</p>
+              <p class="title">ทำอะไรต่อ</p>
+              <div class="bar">
+                <button class="btn primary">ร่างแผนแก้ไข</button>
+                <button class="btn">ตรวจหน้า sandbox เพิ่ม</button>
+                <button class="btn">พอแค่นี้</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="reply" data-state="6. ไม่ผ่านบางส่วน" data-note="ผิดพลาด: ลองใหม่อัตโนมัติ 1 ครั้งแล้ว จึงให้ผู้ใช้เลือก">
+            <p>ได้ผลที่ใช้ได้ 1 จาก 2 ส่วนครับ</p>
+            <div class="card">
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาจุดที่อ่านและเขียนสถานะ</span><span class="tag ok">✓ ผ่านเกณฑ์</span>
+                </div>
+                <span class="sub">พบ 2 จุด</span>
+              </div>
+              <div class="worker">
+                <div class="row">
+                  <span class="title">หาเทสและเอกสารที่ต้องแก้ตาม</span><span class="tag bad">✕ ไม่ผ่าน</span>
+                </div>
+                <span>อ้างไฟล์ที่ไม่มีอยู่จริง: <span class="mono">test/unit/playbook-state.test.ts</span></span>
+                <span class="sub">ลองใหม่แล้ว 1 ครั้ง ผลนี้จะไม่ถูกนำไปใช้</span>
+              </div>
+              <div class="bar">
+                <button class="btn primary">ให้ Mochi ทำส่วนนี้เอง</button>
+                <button class="btn">ใช้เฉพาะส่วนที่ผ่าน</button>
+                <button class="btn" data-go="0">แก้ใบสั่งงาน</button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            class="reply"
+            data-state="7. ไม่พบโฟลเดอร์"
+            data-note="ไม่พบข้อมูล: ตรวจเจอก่อนเปิดผู้ช่วย จึงยังไม่เสีย token ของผู้ช่วย"
+          >
+            <p>ยังเปิดผู้ช่วยไม่ได้ครับ</p>
+            <div class="card">
+              <p class="title">ไม่พบโฟลเดอร์ในใบสั่งงาน</p>
+              <p><span class="mono">src/playbook</span> ไม่มีอยู่ในโปรเจกต์นี้</p>
+              <label class="opt"
+                ><input type="radio" name="path" checked /><span class="mono">src/main/services/playbook</span></label
+              >
+              <label class="opt"><input type="radio" name="path" /><span class="mono">src/renderer/logic</span></label>
+              <div class="bar">
+                <button class="btn primary" data-go="0">ใช้โฟลเดอร์นี้</button>
+                <button class="btn" data-go="8">ไม่แบ่ง ให้ Mochi ทำเอง</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="reply" data-state="8. ไฟล์เปลี่ยนระหว่างทำ" data-note="Mochi แยกไม่ออกว่าใครแก้ จึงไม่ย้อนไฟล์ให้เอง">
+            <p>ผมหยุดผู้ช่วยไว้ก่อน เพราะมีไฟล์เปลี่ยนระหว่างที่ทำงานแบบอ่านอย่างเดียวครับ</p>
+            <div class="card">
+              <p class="title warn">! มีไฟล์เปลี่ยน 1 ไฟล์</p>
+              <p class="mono">src/renderer/logic/playbook.ts</p>
+              <p class="sub">อาจเป็นคุณ โปรแกรมอื่น หรือผู้ช่วย ดูการแก้ไขก่อนตัดสินใจ</p>
+              <div class="bar">
+                <button class="btn primary">ดูการแก้ไข</button>
+                <button class="btn" data-go="2">ฉันแก้เอง ทำต่อ</button>
+                <button class="btn">ย้อนไฟล์นี้</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="reply" data-state="9. ไม่อนุญาตหรือหยุด" data-note="การ์ดพับเหลือหนึ่งบรรทัด และงานเดินต่อได้">
+            <p>ได้ครับ ผมจะสำรวจเองทีละส่วน เริ่มจากจุดที่บันทึกสถานะ</p>
+            <div class="line">ไม่ได้ใช้ผู้ช่วย</div>
+          </section>
+        </div>
+        <p class="note" id="note" aria-live="polite"></p>
+      </div>
+    </main>
+    <script>
+      const sections = [...document.querySelectorAll('[data-state]')];
+      const nav = document.getElementById('states');
+      const show = (i) => {
+        sections.forEach((s, j) => (s.hidden = j !== i));
+        [...nav.children].forEach((b, j) => b.setAttribute('aria-current', String(j === i)));
+        document.getElementById('note').textContent = sections[i].dataset.note;
+      };
+      sections.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = s.dataset.state;
+        b.addEventListener('click', () => show(i));
+        nav.append(b);
+      });
+      document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(+b.dataset.go)));
+      const picks = [...document.querySelectorAll('[data-pick]')];
+      picks.forEach((p) =>
+        p.addEventListener('change', () => {
+          p.closest('.worker').classList.toggle('off', !p.checked);
+          const n = picks.filter((x) => x.checked).length;
+          const allow = document.getElementById('allow');
+          allow.disabled = n === 0;
+          allow.textContent = n ? `อนุญาต ${n} ตัว` : 'เลือกผู้ช่วยอย่างน้อย 1 ตัว';
+        })
+      );
+      show(0);
+    </script>
+  </body>
+</html>

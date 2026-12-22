@@ -15,6 +15,7 @@
 
 ## Next (ถัดไป)
 
+- [ ] Sub Agent ขั้นถัดไป: ผู้ตรวจอิสระ แล้วจึงผู้เขียนทีละตัวในสาขาแยก (ขั้นแรกแบบอ่านอย่างเดียวดู [docs/data-flow-sub-agents.md](docs/data-flow-sub-agents.md))
 - [ ] Playwright Testing Phase 2–3: Multi-role switcher, Interactive Pause/Resume สำหรับ 2FA กลางทาง, Playwright MCP preset ใน Plugin Studio และ Playbook E2E template
 
 - [ ] ขยายเทส e2e: ภาพของสกิล VFX รายตัว, tray, Playbook กับ CLI จริง (ตอนนี้ใช้ CLI ปลอม)

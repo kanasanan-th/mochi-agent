@@ -92,6 +92,10 @@ const slimeAPI = {
   onAgentLog: (callback) => subscribe('agent:log', callback),
   onAgentJobs: (callback) => subscribe('agent:jobs', callback),
 
+  // Read-only helpers (sub-agents)
+  answerHelpers: (answer) => invoke('helpers:answer', answer),
+  onHelpersEvent: (callback) => subscribe('helpers:event', callback),
+
   // Window control & global cursor
   setIgnoreMouseEvents: (ignore) => ipcRenderer.send('window:set-ignore-mouse', ignore),
   getWindowPosition: () => invoke('window:get-position'),

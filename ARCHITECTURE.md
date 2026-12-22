@@ -61,6 +61,7 @@ flowchart LR
 | `src/main/services/worktree-setup.service.ts` | ตรวจตัวจัดการแพ็กเกจ, คำสั่งติดตั้ง/รันสคริปต์ที่คงที่, เทียบไฟล์กับ commit ฐาน, ติดตั้ง dependency ในโฟลเดอร์งาน | npm/pnpm/yarn |
 | `src/main/services/job-checks.service.ts` | รัน `requireChecks`, ผูกผลกับเนื้อหาไฟล์, ประตูก่อน Commit | npm/pnpm/yarn |
 | `src/main/services/git-worktree.service.ts` | สาขา+worktree ต่องาน Edit, commit เฉพาะไฟล์ที่เลือก, push สาขาของงาน, ที่อยู่หน้า PR | git |
+| `src/main/services/helpers/*` + `validation/helpers.validation.ts` + `ipc/helpers.ipc.ts` + `renderer/components/helper-card.ts` | ผู้ช่วยแบบอ่านอย่างเดียว: ตรวจใบสั่งงาน, ขออนุญาต, รัน, ตรวจผล, การ์ดในแชท | chat/runners, snapshots |
 | `src/main/services/snapshots.service.ts` | จดสถานะก่อน/หลังงานของ Agent, ดู diff, undo | git (object store แยก) |
 | `src/main/services/progression.service.ts` / `achievements.service.ts` | XP, เลเวล, ภารกิจ, สตรีค, ความสำเร็จ, ตำรามอนสเตอร์ | ไม่มี (บริสุทธิ์) |
 | `src/main/services/git-insights.service.ts` | สถานะ git แบบอ่านอย่างเดียว ให้ companion | git |
@@ -83,6 +84,7 @@ flowchart LR
 ## การไหลของข้อมูลทางธุรกิจ
 
 - ส่งข้อความหาโมเดลและรับผล (Ask/Edit, snapshot, memory): [docs/data-flow-chat.md](docs/data-flow-chat.md)
+- ผู้ช่วยแบบอ่านอย่างเดียว (เสนอ → อนุญาต → รัน → ตรวจ → รวม): [docs/data-flow-sub-agents.md](docs/data-flow-sub-agents.md)
 - XP, เลเวล, achievement และเหตุการณ์ในเกม: [docs/data-flow-progression.md](docs/data-flow-progression.md)
 - Playbook (ถาม → แผน → mock-up → เอกสาร → implement → สรุป): [docs/data-flow-playbook.md](docs/data-flow-playbook.md)
 
@@ -93,6 +95,7 @@ flowchart LR
 | ครอบ CLI ของ Agent แทนการเรียก API เอง | ใช้บัญชีและเครื่องมือที่ผู้ใช้มีอยู่แล้ว ไม่ต้องจัดการคีย์ | เรียก API โดยตรง |
 | ผลของโมเดลส่งกลับเป็น JSON + บล็อก ```mochi-*``` ใน Markdown | ใช้ได้กับทุก CLI โดยไม่ต้องมีโปรโตคอลเพิ่ม และอยู่ในประวัติแชทเอง | เครื่องมือ (tool call) เฉพาะของแต่ละ CLI |
 | snapshot ผ่าน git object store แยก | ไม่แตะ `.git` ของผู้ใช้ และใช้ได้กับโฟลเดอร์ที่ไม่ใช่ repo | คัดลอกไฟล์ทั้งโฟลเดอร์ |
+| ผู้ช่วยอ่านอย่างเดียว และ Mochi เป็นคนรัน | ขออนุญาต จำกัดสิทธิ์ และตรวจผลได้ก่อนนำไปใช้ | ให้ Agent เปิด sub agent เอง, ผู้ช่วยหลายตัวเขียนพร้อมกัน |
 | หน้าเว็บไม่มี framework | แอปเล็ก โหลดเร็ว ควบคุม 3D ได้เต็มที่ | React/Vue |
 | โมเดล 3D ฝังเป็น data URI และโหลดแบบ lazy | ใช้ได้จาก `file://` และไม่ทำให้ bundle แรกโต | ไฟล์แยกบนดิสก์ |
 
